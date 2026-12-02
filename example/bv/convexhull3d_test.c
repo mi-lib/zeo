@@ -43,8 +43,7 @@ void output_convexhull(zPH3D *ph, const char shapename[], const char colorname[]
   fprintf( fp, "ambient: 0.8 0.8 0.8\n" );
   fprintf( fp, "diffuse: %g %g %g\n", r, g, b );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "opacity: 0.6\n" );
-  fprintf( fp, "esr: 1.0\n\n" );
+  fprintf( fp, "opacity: 0.6\n\n" );
 
   fprintf( fp, "[%s]\n", ZTK_TAG_ZEO_SHAPE );
   fprintf( fp, "name: %s\n", shapename );

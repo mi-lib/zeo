@@ -17,7 +17,6 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zOpticalInfo ){
   zRGB ambient;     /*!< \brief coefficients of reflection for ambient */
   zRGB diffuse;     /*!< \brief coefficients of diffuse reflection */
   zRGB specular;    /*!< \brief coefficients of specular reflection */
-  double esr;       /*!< \brief Phong's exponential for specular reflection */
   double shininess; /*!< \brief shininess */
   double opacity;   /*!< \brief opacity (1 for opaque, 0 for fully transparent) */
 #ifdef __cplusplus
@@ -25,7 +24,7 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zOpticalInfo ){
   ~zOpticalInfo();
   zOpticalInfo *init();
   void destroy();
-  zOpticalInfo *create(float ar, float ag, float ab, float dr, float dg, float db, float sr, float sg, float sb, double esr, double shininess, double opacity, char *name);
+  zOpticalInfo *create(float ar, float ag, float ab, float dr, float dg, float db, float sr, float sg, float sb, double shininess, double opacity, char *name);
   zOpticalInfo *create(float red, float green, float blue, char *name);
   zOpticalInfo *create(float red, float green, float blue);
   zOpticalInfo *copy(zOpticalInfo *dest);
@@ -45,11 +44,9 @@ __BEGIN_DECLS
  * \a ar, \a ag and \a ab are for coefficients of ambient reflection.
  * \a dr, \a dg and \a db are for coefficients of diffuse reflection.
  * \a sr, \a sg and \a sb are for coefficients of specular reflection.
- * \a esr is Phong's exponential for specular reflection.
  * \a sns is the shininess.
  * \a opacity is the opacity, which is 1 for an opaque surface and 0 for a fully transparent one.
- * \a name is a name of the optical set, which is not mandatory
- * (the null pointer works).
+ * \a name is a name of the optical set, which is not mandatory (the null pointer works).
  *
  * zOpticalInfoInit() initializes a set of optical parameters \a oi.
  * All parameters will be set for 1.0.
@@ -64,11 +61,11 @@ __BEGIN_DECLS
  *
  * zOpticalInfoDestroy() returns no value.
  */
-__ZEO_EXPORT zOpticalInfo *zOpticalInfoCreate(zOpticalInfo *oi, float ar, float ag, float ab, float dr, float dg, float db, float sr, float sg, float sb, double esr, double shininess, double opacity, char *name);
+__ZEO_EXPORT zOpticalInfo *zOpticalInfoCreate(zOpticalInfo *oi, float ar, float ag, float ab, float dr, float dg, float db, float sr, float sg, float sb, double shininess, double opacity, char *name);
 #define zOpticalInfoCreateSimple(o,r,g,b,n) \
-  zOpticalInfoCreate( (o), 0.5*r, 0.5*g, 0.5*b, r, g, b, 0, 0, 0, 0, 0, 1, (n) )
+  zOpticalInfoCreate( (o), 0.5*r, 0.5*g, 0.5*b, r, g, b, 0, 0, 0, 0, 1, (n) )
 #define zOpticalInfoInit(o) \
-  zOpticalInfoCreate( (o), 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, NULL )
+  zOpticalInfoCreate( (o), 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, NULL )
 __ZEO_EXPORT zOpticalInfo *zOpticalInfoCopy(const zOpticalInfo *src, zOpticalInfo *dest);
 __ZEO_EXPORT zOpticalInfo *zOpticalInfoClone(const zOpticalInfo *src, zOpticalInfo *dest);
 #define zOpticalInfoDestroy(o) do{\
@@ -89,7 +86,6 @@ __ZEO_EXPORT zOpticalInfo *zOpticalInfoBlend(const zOpticalInfo *oi1, const zOpt
 #define ZTK_KEY_ZEO_OPTIC_AMBIENT   "ambient"
 #define ZTK_KEY_ZEO_OPTIC_DIFFUSE   "diffuse"
 #define ZTK_KEY_ZEO_OPTIC_SPECULAR  "specular"
-#define ZTK_KEY_ZEO_OPTIC_ESR       "esr"
 #define ZTK_KEY_ZEO_OPTIC_SHININESS "shininess"
 #define ZTK_KEY_ZEO_OPTIC_OPACITY   "opacity"
 #define ZTK_KEY_ZEO_OPTIC_ALPHA     "alpha"
@@ -114,7 +110,7 @@ inline zOpticalInfo::zOpticalInfo(){ this->init(); }
 inline zOpticalInfo::~zOpticalInfo(){ this->destroy(); }
 inline zOpticalInfo *zOpticalInfo::init(){ zOpticalInfoInit( this ); return this; }
 inline void zOpticalInfo::destroy(){ zOpticalInfoDestroy( this ); }
-inline zOpticalInfo *zOpticalInfo::create(float ar, float ag, float ab, float dr, float dg, float db, float sr, float sg, float sb, double esr, double shininess, double opacity, char *name){ return zOpticalInfoCreate( this, ar, ag, ab, dr, dg, db, sr, sg, sb, esr, shininess, opacity, name ); }
+inline zOpticalInfo *zOpticalInfo::create(float ar, float ag, float ab, float dr, float dg, float db, float sr, float sg, float sb, double shininess, double opacity, char *name){ return zOpticalInfoCreate( this, ar, ag, ab, dr, dg, db, sr, sg, sb, shininess, opacity, name ); }
 inline zOpticalInfo *zOpticalInfo::create(float red, float green, float blue, char *name){ return zOpticalInfoCreateSimple( this, red, green, blue, name ); }
 inline zOpticalInfo *zOpticalInfo::create(float red, float green, float blue){ return this->create( red, green, blue, NULL ); }
 inline zOpticalInfo *zOpticalInfo::copy(zOpticalInfo *dest){ return zOpticalInfoCopy( this, dest ); }

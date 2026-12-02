@@ -24,24 +24,21 @@ void output(zTri3D *t, zAABox3D *b, zVec3D ip[], int n)
   fprintf( fp, "ambient: 0.2 0.2 0.6\n" );
   fprintf( fp, "diffuse: 0.2 0.2 1.0\n" );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "opacity: 1.0\n" );
-  fprintf( fp, "esr: 0.0\n\n" );
+  fprintf( fp, "opacity: 1.0\n\n" );
 
   fprintf( fp, "[%s]\n", ZTK_TAG_ZEO_OPTIC );
   fprintf( fp, "name: red\n" );
   fprintf( fp, "ambient: 0.6 0.2 0.2\n" );
   fprintf( fp, "diffuse: 1.0 0.2 0.2\n" );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "opacity: 0.5\n" );
-  fprintf( fp, "esr: 0.0\n\n" );
+  fprintf( fp, "opacity: 0.5\n\n" );
 
   fprintf( fp, "[%s]\n", ZTK_TAG_ZEO_OPTIC );
   fprintf( fp, "name: yellow\n" );
   fprintf( fp, "ambient: 0.6 0.6 0.6\n" );
   fprintf( fp, "diffuse: 1.0 1.0 0.2\n" );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "opacity: 1.0\n" );
-  fprintf( fp, "esr: 0.0\n\n" );
+  fprintf( fp, "opacity: 1.0\n\n" );
 
   fprintf( fp, "[%s]\n", ZTK_TAG_ZEO_SHAPE );
   fprintf( fp, "name: plane\n" );

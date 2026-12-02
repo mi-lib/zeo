@@ -1,3 +1,6 @@
+2026.12.02. Removed the key esr of zeo::optic from the example programs, app/zeo_qhull.c and the model files in example/model, and the argument esr of zOpticalInfoCreate in example/vec/octree_test.c and example/multishape/handmade_test.c. [example, app]
+2026.12.02. Removed _zOpticalInfoESRFromZTK and _zOpticalInfoESRFPrintZTK. [zeo_render_optic]
+2026.12.02. Abolished the member esr of zOpticalInfo, the argument esr of zOpticalInfoCreate and the key esr of zeo::optic since it is overlapped with shininess. [zeo_render_optic]
 2026.12.02. Replaced the key alpha of zeo::optic with opacity in the example programs, app/zeo_qhull.c and the model files in example/model. [example, app]
 2026.12.02. Added a key opacity of zeo::optic, which zOpticalInfoToZTK and zOpticalInfoFPrintZTK output instead of alpha. alpha is still accepted as its alias in reading. [zeo_render_optic]
 2026.12.02. Renamed _zOpticalInfoAlphaFromZTK and _zOpticalInfoAlphaFPrintZTK to _zOpticalInfoOpacityFromZTK and _zOpticalInfoOpacityFPrintZTK, respectively. [zeo_render_optic]

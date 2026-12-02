@@ -16,8 +16,7 @@ void output_optic(FILE *fp, const char *name, double r, double g, double b, doub
   fprintf( fp, "ambient: 0.8 0.8 0.8\n" );
   fprintf( fp, "diffuse: %g %g %g\n", r, g, b );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "opacity: %g\n", opacity );
-  fprintf( fp, "esr: 1.0\n\n" );
+  fprintf( fp, "opacity: %g\n\n", opacity );
 }
 
 void output_header(FILE *fp)

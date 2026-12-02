@@ -46,8 +46,7 @@ void output_optic(FILE *fp, const char *name, double r, double g, double b, doub
   fprintf( fp, "ambient: %g %g %g\n", 0.6*r, 0.6*g, 0.6*b );
   fprintf( fp, "diffuse: %g %g %g\n", r, g, b );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "opacity: %g\n", opacity );
-  fprintf( fp, "esr: 0.0\n\n" );
+  fprintf( fp, "opacity: %g\n\n", opacity );
 }
 
 void output_shape(FILE *fp, const char *name, const char *optic, zPH3D *ph)
