@@ -12,14 +12,14 @@ void output_sphere_aabox(zSphere3D *sphere, zAABox3D *aabox)
   fprintf( fp, "ambient: 0.5 0.5 0.5\n" );
   fprintf( fp, "diffuse: 0.4 0.4 1.0\n" );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "alpha: 0.6\n" );
+  fprintf( fp, "opacity: 0.6\n" );
   fprintf( fp, "esr: 0.0\n\n" );
   fprintf( fp, "[%s]\n", ZTK_TAG_ZEO_OPTIC );
   fprintf( fp, "name: red\n" );
   fprintf( fp, "ambient: 0.5 0.5 0.5\n" );
   fprintf( fp, "diffuse: 1.0 0.4 0.4\n" );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "alpha: 0.6\n" );
+  fprintf( fp, "opacity: 0.6\n" );
   fprintf( fp, "esr: 0.0\n\n" );
   fprintf( fp, "[%s]\n", ZTK_TAG_ZEO_SHAPE );
   fprintf( fp, "name: sphere\n" );

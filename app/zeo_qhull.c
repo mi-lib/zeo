@@ -44,7 +44,7 @@ void output(zPH3D *ch)
   printf( "ambient: 0.7 1.0 1.0\n" );
   printf( "diffuse: 0.7 1.0 1.0\n" );
   printf( "specular: 0.0 0.0 0.0\n" );
-  printf( "alpha: 0.4\n" );
+  printf( "opacity: 0.4\n" );
   printf( "esr: 0.0\n\n" );
   printf( "[zeo::shape]\n" );
   printf( "name: ch\n" );

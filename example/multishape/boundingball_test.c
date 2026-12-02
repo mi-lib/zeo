@@ -6,7 +6,7 @@ void output(zMultiShape3D *ms, zSphere3D *bb)
   printf( "\n[optic]\n" );
   printf( "name: transparent\n" );
   printf( "diffuse: 1.0 1.0 1.0\n" );
-  printf( "alpha: 0.2\n\n" );
+  printf( "opacity: 0.2\n\n" );
   printf( "[shape]\n" );
   printf( "name: bounding_ball\n" );
   printf( "type: sphere\n" );

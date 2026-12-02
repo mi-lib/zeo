@@ -3,7 +3,7 @@ name: yellow
 ambient: 0.8, 0.8, 0.2
 diffuse: 0.8, 0.8, 0.2
 specular: 0.0, 0.0, 0.0
-alpha: 1
+opacity: 1
 esr: 1
 
 [zeo::shape]

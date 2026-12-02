@@ -24,7 +24,7 @@ void output(zTri3D *t, zAABox3D *b, zVec3D ip[], int n)
   fprintf( fp, "ambient: 0.2 0.2 0.6\n" );
   fprintf( fp, "diffuse: 0.2 0.2 1.0\n" );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "alpha: 1.0\n" );
+  fprintf( fp, "opacity: 1.0\n" );
   fprintf( fp, "esr: 0.0\n\n" );
 
   fprintf( fp, "[%s]\n", ZTK_TAG_ZEO_OPTIC );
@@ -32,7 +32,7 @@ void output(zTri3D *t, zAABox3D *b, zVec3D ip[], int n)
   fprintf( fp, "ambient: 0.6 0.2 0.2\n" );
   fprintf( fp, "diffuse: 1.0 0.2 0.2\n" );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "alpha: 0.5\n" );
+  fprintf( fp, "opacity: 0.5\n" );
   fprintf( fp, "esr: 0.0\n\n" );
 
   fprintf( fp, "[%s]\n", ZTK_TAG_ZEO_OPTIC );
@@ -40,7 +40,7 @@ void output(zTri3D *t, zAABox3D *b, zVec3D ip[], int n)
   fprintf( fp, "ambient: 0.6 0.6 0.6\n" );
   fprintf( fp, "diffuse: 1.0 1.0 0.2\n" );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "alpha: 1.0\n" );
+  fprintf( fp, "opacity: 1.0\n" );
   fprintf( fp, "esr: 0.0\n\n" );
 
   fprintf( fp, "[%s]\n", ZTK_TAG_ZEO_SHAPE );

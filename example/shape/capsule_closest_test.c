@@ -7,21 +7,21 @@ void output_prox(FILE *fp, zVec3D *p, zVec3D *cp)
   fprintf( fp, "ambient: 0.4 0.4 0.4\n" );
   fprintf( fp, "diffuse: 0.7 0.7 0.7\n" );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "alpha: 0.6\n" );
+  fprintf( fp, "opacity: 0.6\n" );
   fprintf( fp, "esr: 1.0\n\n" );
   fprintf( fp, "[optic]\n" );
   fprintf( fp, "name: red\n" );
   fprintf( fp, "ambient: 0.6 0.0 0.0\n" );
   fprintf( fp, "diffuse: 0.9 0.0 0.0\n" );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "alpha: 0.6\n" );
+  fprintf( fp, "opacity: 0.6\n" );
   fprintf( fp, "esr: 1.0\n\n" );
   fprintf( fp, "[optic]\n" );
   fprintf( fp, "name: blue\n" );
   fprintf( fp, "ambient: 0.0 0.0 0.6\n" );
   fprintf( fp, "diffuse: 0.0 0.0 0.9\n" );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "alpha: 0.6\n" );
+  fprintf( fp, "opacity: 0.6\n" );
   fprintf( fp, "esr: 1.0\n\n" );
 
   fprintf( fp, "[shape]\n" );

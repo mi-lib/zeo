@@ -29,21 +29,21 @@ void output(char filename[], zVec3DData *data1, zVec3DData *data2, zVec3D *c1, z
   fprintf( fp, "ambient: 0.8 0.2 0.2\n" );
   fprintf( fp, "diffuse: 1.0 0.2 0.2\n" );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "alpha: 0.6\n" );
+  fprintf( fp, "opacity: 0.6\n" );
   fprintf( fp, "esr: 1.0\n\n" );
   fprintf( fp, "[%s]\n", ZTK_TAG_ZEO_OPTIC );
   fprintf( fp, "name: blue\n" );
   fprintf( fp, "ambient: 0.2 0.2 0.8\n" );
   fprintf( fp, "diffuse: 0.2 0.2 1.0\n" );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "alpha: 0.6\n" );
+  fprintf( fp, "opacity: 0.6\n" );
   fprintf( fp, "esr: 1.0\n\n" );
   fprintf( fp, "[%s]\n", ZTK_TAG_ZEO_OPTIC );
   fprintf( fp, "name: yellow\n" );
   fprintf( fp, "ambient: 0.8 0.8 0.4\n" );
   fprintf( fp, "diffuse: 1.0 1.0 0.4\n" );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "alpha: 0.6\n" );
+  fprintf( fp, "opacity: 0.6\n" );
   fprintf( fp, "esr: 1.0\n\n" );
   /* pair of proximities */
   fprintf( fp, "[%s]\n", ZTK_TAG_ZEO_SHAPE );

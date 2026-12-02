@@ -1,3 +1,8 @@
+2026.12.02. Replaced the key alpha of zeo::optic with opacity in the example programs, app/zeo_qhull.c and the model files in example/model. [example, app]
+2026.12.02. Added a key opacity of zeo::optic, which zOpticalInfoToZTK and zOpticalInfoFPrintZTK output instead of alpha. alpha is still accepted as its alias in reading. [zeo_render_optic]
+2026.12.02. Renamed _zOpticalInfoAlphaFromZTK and _zOpticalInfoAlphaFPrintZTK to _zOpticalInfoOpacityFromZTK and _zOpticalInfoOpacityFPrintZTK, respectively. [zeo_render_optic]
+2026.12.02. Renamed the member alpha of zOpticalInfo and the argument alpha of zOpticalInfoCreate to opacity. [zeo_render_optic]
+2026.12.02. Fixed zOpticalInfoToZTK to omit the alpha value if it is 1 (opaque) as well as zOpticalInfoFPrintZTK. [zeo_render_optic]
 2026.11.27. Added tests of zTri2DPointIsInside and zTri3DPointIsInside for the consistency with the signed distance and the distance including thin and degenerate triangles. [test]
 2026.11.27. Removed ZEO_ELEM_TRIXD_POINT_IS_INSIDE. [zeo_elemxd]
 2026.11.27. Modified zTri2DPointIsInside and zTri3DPointIsInside to accelerate the process by computing the closest point only if the point is outside of some edges within the margin. [zeo_elem2d, zeo_elem3d]
