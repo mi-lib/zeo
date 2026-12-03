@@ -15,11 +15,11 @@
 zOpticalInfo *zOpticalInfoCreate(zOpticalInfo *oi, float ar, float ag, float ab, float dr, float dg, float db, float sr, float sg, float sb, double roughness, double opacity, char *name)
 {
   zNameSet( oi, name );
-  zRGBSet( &oi->ambient, ar, ag, ab );
-  zRGBSet( &oi->diffuse, dr, dg, db );
-  zRGBSet( &oi->specular, sr, sg, sb );
-  oi->roughness = roughness;
-  oi->opacity = opacity;
+  zOpticalInfoSetAmbient( oi, ar, ag, ab );
+  zOpticalInfoSetDiffuse( oi, dr, dg, db );
+  zOpticalInfoSetSpecular( oi, sr, sg, sb );
+  zOpticalInfoSetRoughness( oi, roughness );
+  zOpticalInfoSetOpacity( oi, opacity );
   return oi;
 }
 
@@ -79,7 +79,6 @@ double zRoughnessToShininess(double roughness)
 {
   double r2;
 
-  roughness = _zLimit( roughness, 0, 1 );
   if( zIsTiny( ( r2 = roughness*roughness ) ) ) return HUGE_VAL;
   return 2 / ( r2*r2 ) - 2;
 }
@@ -99,13 +98,13 @@ static void *_zOpticalInfoSpecularFromZTK(void *obj, int i, void *arg, ZTK *ztk)
   zRGBFromZTK( &((zOpticalInfo*)obj)->specular, ztk );
   return obj; }
 static void *_zOpticalInfoRoughnessFromZTK(void *obj, int i, void *arg, ZTK *ztk){
-  ((zOpticalInfo*)obj)->roughness = zLimit( ZTKDouble(ztk), 0, 1 );
+  zOpticalInfoSetRoughness( (zOpticalInfo*)obj, ZTKDouble(ztk) );
   return obj; }
 static void *_zOpticalInfoShininessFromZTK(void *obj, int i, void *arg, ZTK *ztk){
-  ((zOpticalInfo*)obj)->roughness = zShininessToRoughness( ZTKDouble(ztk) );
+  zOpticalInfoSetShininess( (zOpticalInfo*)obj, ZTKDouble(ztk) );
   return obj; }
 static void *_zOpticalInfoOpacityFromZTK(void *obj, int i, void *arg, ZTK *ztk){
-  ((zOpticalInfo*)obj)->opacity = ZTKDouble(ztk);
+  zOpticalInfoSetOpacity( (zOpticalInfo*)obj, ZTKDouble(ztk) );
   return obj; }
 
 static bool _zOpticalInfoNameFPrintZTK(FILE *fp, int i, const void *obj){

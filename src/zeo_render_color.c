@@ -135,12 +135,14 @@ zRGB *zRGBByStr(zRGB *rgb, const char *str)
 /* read a set of RGB from a ZTK format processor. */
 zRGB *zRGBFromZTK(zRGB *rgb, ZTK *ztk)
 {
+  double r, g, b;
+
   if( ZTKVal(ztk)[0] == '#' )
     return zRGBDecodeStr( rgb, ZTKVal(ztk) );
-  rgb->r = ZTKDouble(ztk);
-  rgb->g = ZTKDouble(ztk);
-  rgb->b = ZTKDouble(ztk);
-  return rgb;
+  r = ZTKDouble(ztk); /* the order of evaluation of arguments of zRGBSet is unspecified */
+  g = ZTKDouble(ztk);
+  b = ZTKDouble(ztk);
+  return zRGBSet( rgb, r, g, b );
 }
 
 /* add RGB values to a ZTK format processor. */

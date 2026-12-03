@@ -27,6 +27,13 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zOpticalInfo ){
   zOpticalInfo *create(float ar, float ag, float ab, float dr, float dg, float db, float sr, float sg, float sb, double roughness, double opacity, char *name);
   zOpticalInfo *create(float red, float green, float blue, char *name);
   zOpticalInfo *create(float red, float green, float blue);
+  zRGB *setAmbient(float red, float green, float blue);
+  zRGB *setDiffuse(float red, float green, float blue);
+  zRGB *setSpecular(float red, float green, float blue);
+  double setRoughness(double roughness);
+  double setOpacity(double opacity);
+  double setShininess(double shininess);
+  double shininess();
   zOpticalInfo *copy(zOpticalInfo *dest);
   zOpticalInfo *copy(zOpticalInfo &dest);
   zOpticalInfo *clone(zOpticalInfo *dest);
@@ -38,6 +45,39 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zOpticalInfo ){
 
 __BEGIN_DECLS
 
+/*! \brief set optical parameters.
+ *
+ * zOpticalInfoSetAmbient(), zOpticalInfoSetDiffuse() and zOpticalInfoSetSpecular() set the coefficients
+ * of ambient, diffuse and specular reflections of a set of optical parameters \a o for \a r, \a g and
+ * \a b, respectively.
+ * zOpticalInfoSetRoughness() sets the roughness of \a o for \a r.
+ * zOpticalInfoSetOpacity() sets the opacity of \a o for \a a.
+ * Each value is limited within [0,1].
+ * \return
+ * zOpticalInfoSetAmbient(), zOpticalInfoSetDiffuse() and zOpticalInfoSetSpecular() return a pointer to
+ * the set coefficients.
+ * zOpticalInfoSetRoughness() and zOpticalInfoSetOpacity() return the set value.
+ */
+#define zOpticalInfoSetAmbient(o,r,g,b)  zRGBSet( &(o)->ambient, r, g, b )
+#define zOpticalInfoSetDiffuse(o,r,g,b)  zRGBSet( &(o)->diffuse, r, g, b )
+#define zOpticalInfoSetSpecular(o,r,g,b) zRGBSet( &(o)->specular, r, g, b )
+#define zOpticalInfoSetRoughness(o,r)    ( (o)->roughness = zLimit( r, 0, 1 ) )
+#define zOpticalInfoSetOpacity(o,a)      ( (o)->opacity = zLimit( a, 0, 1 ) )
+
+/*! \brief set and get the shininess of optical parameters.
+ *
+ * zOpticalInfoSetShininess() sets the roughness of a set of optical parameters \a o converted from
+ * the shininess \a n by zShininessToRoughness().
+ * \return
+ * zOpticalInfoSetShininess() returns the set roughness.
+ * zOpticalInfoShininess() returns the shininess of a set of optical parameters \a o converted from the
+ * roughness by zRoughnessToShininess().
+ * \sa
+ * zShininessToRoughness, zRoughnessToShininess
+ */
+#define zOpticalInfoSetShininess(o,n) zOpticalInfoSetRoughness( o, zShininessToRoughness( n ) )
+#define zOpticalInfoShininess(o)      zRoughnessToShininess( (o)->roughness )
+
 /*! \brief create, initialize, copy and destroy a set of optical parameters.
  *
  * zOpticalInfoCreate() creates a set of optical parameters \a oi.
@@ -48,6 +88,7 @@ __BEGIN_DECLS
  * surface and 1 for a fully rough one.
  * \a opacity is the opacity, which is 1 for an opaque surface and 0 for a fully transparent one.
  * \a name is a name of the optical set, which is not mandatory (the null pointer works).
+ * Each value except \a name is limited within [0,1].
  *
  * zOpticalInfoInit() initializes a set of optical parameters \a oi. The coefficients of ambient,
  * diffuse and specular reflections are set for white (1,1,1), and the roughness and the opacity
@@ -87,8 +128,7 @@ __ZEO_EXPORT zOpticalInfo *zOpticalInfoBlend(const zOpticalInfo *oi1, const zOpt
  * Blinn-Phong specular reflection model, to the roughness r = (2/(n+2))^(1/4).
  * A negative shininess is regarded as 0, which corresponds to the roughness 1.
  *
- * zRoughnessToShininess() converts the roughness \a roughness r to the shininess n = 2/r^4 - 2.
- * \a roughness out of [0,1] is limited within the range.
+ * zRoughnessToShininess() converts the roughness \a roughness r in [0,1] to the shininess n = 2/r^4 - 2.
  * \return
  * zShininessToRoughness() returns the roughness.
  *
@@ -110,7 +150,7 @@ __ZEO_EXPORT double zRoughnessToShininess(double roughness);
 #define ZTK_KEY_ZEO_OPTIC_ALPHA     "alpha"
 
 /*! \brief read an optical info from a ZTK format processor.
- * The value of the key roughness is limited within [0,1]. The key shininess is converted to the roughness.
+ * Each value is limited within [0,1]. The key shininess is converted to the roughness.
  */
 __ZEO_EXPORT zOpticalInfo *zOpticalInfoFromZTK(zOpticalInfo *oi, ZTK *ztk);
 /*! \brief add an optical info to a ZTK format processor. */
@@ -134,6 +174,13 @@ inline void zOpticalInfo::destroy(){ zOpticalInfoDestroy( this ); }
 inline zOpticalInfo *zOpticalInfo::create(float ar, float ag, float ab, float dr, float dg, float db, float sr, float sg, float sb, double roughness, double opacity, char *name){ return zOpticalInfoCreate( this, ar, ag, ab, dr, dg, db, sr, sg, sb, roughness, opacity, name ); }
 inline zOpticalInfo *zOpticalInfo::create(float red, float green, float blue, char *name){ return zOpticalInfoCreateSimple( this, red, green, blue, name ); }
 inline zOpticalInfo *zOpticalInfo::create(float red, float green, float blue){ return this->create( red, green, blue, NULL ); }
+inline zRGB *zOpticalInfo::setAmbient(float red, float green, float blue){ return zOpticalInfoSetAmbient( this, red, green, blue ); }
+inline zRGB *zOpticalInfo::setDiffuse(float red, float green, float blue){ return zOpticalInfoSetDiffuse( this, red, green, blue ); }
+inline zRGB *zOpticalInfo::setSpecular(float red, float green, float blue){ return zOpticalInfoSetSpecular( this, red, green, blue ); }
+inline double zOpticalInfo::setRoughness(double roughness){ return zOpticalInfoSetRoughness( this, roughness ); }
+inline double zOpticalInfo::setOpacity(double opacity){ return zOpticalInfoSetOpacity( this, opacity ); }
+inline double zOpticalInfo::setShininess(double shininess){ zOpticalInfoSetShininess( this, shininess ); return this->shininess(); }
+inline double zOpticalInfo::shininess(){ return zOpticalInfoShininess( this ); }
 inline zOpticalInfo *zOpticalInfo::copy(zOpticalInfo *dest){ return zOpticalInfoCopy( this, dest ); }
 inline zOpticalInfo *zOpticalInfo::copy(zOpticalInfo &dest){ return zOpticalInfoCopy( this, &dest ); }
 inline zOpticalInfo *zOpticalInfo::clone(zOpticalInfo *dest){ return zOpticalInfoClone( this, dest ); }

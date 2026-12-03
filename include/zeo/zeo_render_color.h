@@ -56,7 +56,7 @@ __ZEO_EXPORT const zRGB zrgbwhite; /*!< RGB set for white */
 /*! \brief create a set of RGB parameters.
  *
  * zRGBSet() sets \a red, \a green and \a blue to a set of RGB
- * parameters \a rgb.
+ * parameters \a rgb. Each value is limited within [0,1].
  * \return
  * zRGBSet() returns a pointer \a rgb.
  */
@@ -127,7 +127,7 @@ __ZEO_EXPORT zRGB *zRGBDecodeStr(zRGB *rgb, const char *str);
 __ZEO_EXPORT zRGB *zRGBByName(zRGB *rgb, const char *name);
 __ZEO_EXPORT zRGB *zRGBByStr(zRGB *rgb, const char *str);
 
-/*! \brief read a set of RGB from a ZTK format processor. */
+/*! \brief read a set of RGB from a ZTK format processor. Each value is limited within [0,1]. */
 __ZEO_EXPORT zRGB *zRGBFromZTK(zRGB *rgb, ZTK *ztk);
 /*! \brief add RGB values to a ZTK format processor. */
 __ZEO_EXPORT ZTK *zRGBToZTK(const zRGB *rgb, ZTK *ztk);
