@@ -12,13 +12,17 @@ bool _zColChkVec3DArray(zVec3D v1[], int n1, zVec3D v2[], int n2, double margin)
   zVec3DArray array1, array2;
   zVec3DData data1, data2;
   zVec3D c1, c2;
+  bool ret;
 
   if( margin <= 0 ) return false;
   zArrayAssign( &array1, n1, v1 );
   zArrayAssign( &array2, n2, v2 );
   zVec3DDataAssignArray( &data1, &array1 );
   zVec3DDataAssignArray( &data2, &array2 );
-  return zGJK( &data1, &data2, &c1, &c2 ) || zVec3DSqrDist( &c1, &c2 ) < margin * margin;
+  ret = zGJK( &data1, &data2, &c1, &c2 ) || zVec3DSqrDist( &c1, &c2 ) < margin * margin;
+  /* detach the assigned arrays, which are not freed by the destructor in C++. */
+  zArrayInit( &array1 ); zArrayInit( &array2 );
+  return ret;
 }
 
 /* separation of convex hulls of two sets of 3D points along an axis, which is negative if their
@@ -66,13 +70,19 @@ static bool _zColChkVec3DArrayFlat(zVec3D v1[], int n1, zVec3D v2[], int n2, dou
   zVec3DArray array1, array2;
   zVec3DData data1, data2;
   zVec3D c1, c2;
+  bool ret;
 
   zArrayAssign( &array1, n1, v1 );
   zArrayAssign( &array2, n2, v2 );
   zVec3DDataAssignArray( &data1, &array1 );
   zVec3DDataAssignArray( &data2, &array2 );
-  if( zGJK( &data1, &data2, &c1, &c2 ) ) return margin > 0;
-  return margin > 0 && zVec3DSqrDist( &c1, &c2 ) < margin * margin;
+  if( zGJK( &data1, &data2, &c1, &c2 ) )
+    ret = margin > 0;
+  else
+    ret = margin > 0 && zVec3DSqrDist( &c1, &c2 ) < margin * margin;
+  /* detach the assigned arrays, which are not freed by the destructor in C++. */
+  zArrayInit( &array1 ); zArrayInit( &array2 );
+  return ret;
 }
 
 /* check if an edge and a plane are in collision with each other.

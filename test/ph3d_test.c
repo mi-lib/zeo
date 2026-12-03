@@ -44,17 +44,27 @@ double box_closest(const zVec3D *min, const zVec3D *max, const zVec3D *p, zVec3D
 /* a non-convex L-shaped prism, which is the union of two boxes. */
 void assert_ph3d_closest_nonconvex(void)
 {
-  zVec3D bottom[] = {
-    { { 0, 0, 0 } }, { { 2, 0, 0 } }, { { 2, 1, 0 } }, { { 1, 1, 0 } }, { { 1, 2, 0 } }, { { 0, 2, 0 } },
-  };
-  zVec3D shift = { { 0, 0, 1 } };
-  zVec3D min1 = { { 0, 0, 0 } }, max1 = { { 2, 1, 1 } }, min2 = { { 0, 0, 0 } }, max2 = { { 1, 2, 1 } };
+  zVec3D bottom[6];
+  zVec3D shift;
+  zVec3D min1, max1, min2, max2;
   zPH3D ph;
   zVec3D p, cp, cp1, cp2;
   double d, d1, d2, margin = 0.1;
   int i, n = 10000;
   bool inside, result_closest = true, result_inside = true, result_margin = true;
 
+  /* initialized by zVec3DCreate() instead of brace initializers to be compiled also as C++. */
+  zVec3DCreate( &bottom[0], 0, 0, 0 );
+  zVec3DCreate( &bottom[1], 2, 0, 0 );
+  zVec3DCreate( &bottom[2], 2, 1, 0 );
+  zVec3DCreate( &bottom[3], 1, 1, 0 );
+  zVec3DCreate( &bottom[4], 1, 2, 0 );
+  zVec3DCreate( &bottom[5], 0, 2, 0 );
+  zVec3DCreate( &shift, 0, 0, 1 );
+  zVec3DCreate( &min1, 0, 0, 0 );
+  zVec3DCreate( &max1, 2, 1, 1 );
+  zVec3DCreate( &min2, 0, 0, 0 );
+  zVec3DCreate( &max2, 1, 2, 1 );
   zPH3DCreatePrism( &ph, bottom, 6, &shift );
   for( i=0; i<n; i++ ){
     zVec3DCreate( &p, zRandF(-1,3), zRandF(-1,3), zRandF(-1,2) );
@@ -78,7 +88,7 @@ void assert_ph3d_closest_nonconvex(void)
 /* a box with a negative margin and a planar convex hull of points on a square. */
 void assert_ph3d_closest_degenerate(void)
 {
-  zVec3D min = { { -1, -1, 0 } }, max = { { 1, 1, 0 } }, bmin = { { -1, -1, -1 } }, bmax = { { 1, 1, 1 } };
+  zVec3D min, max, bmin, bmax;
   zVec3DData data;
   zShape3D box;
   zPH3D ph;
@@ -87,6 +97,11 @@ void assert_ph3d_closest_degenerate(void)
   int i, k, n = 10000;
   bool result_planar = true, result_planar_inside = true, result_shrink = true, result_signed = true;
 
+  /* initialized by zVec3DCreate() instead of brace initializers to be compiled also as C++. */
+  zVec3DCreate( &min, -1, -1, 0 );
+  zVec3DCreate( &max, 1, 1, 0 );
+  zVec3DCreate( &bmin, -1, -1, -1 );
+  zVec3DCreate( &bmax, 1, 1, 1 );
   zVec3DDataInitList( &data );
   for( i=0; i<100; i++ ){
     zVec3DCreate( &p, zRandF(-1,1), zRandF(-1,1), 0 );
