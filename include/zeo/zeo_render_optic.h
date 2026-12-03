@@ -17,6 +17,7 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zOpticalInfo ){
   zRGB ambient;     /*!< \brief coefficients of reflection for ambient */
   zRGB diffuse;     /*!< \brief coefficients of diffuse reflection */
   zRGB specular;    /*!< \brief coefficients of specular reflection */
+  zRGB reflectivity; /*!< \brief reflectivity of the surroundings at normal incidence */
   double roughness; /*!< \brief roughness (0 for a perfectly smooth surface, 1 for a fully rough one) */
   double opacity;   /*!< \brief opacity (1 for opaque, 0 for fully transparent) */
 #ifdef __cplusplus
@@ -30,6 +31,7 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zOpticalInfo ){
   zRGB *setAmbient(float red, float green, float blue);
   zRGB *setDiffuse(float red, float green, float blue);
   zRGB *setSpecular(float red, float green, float blue);
+  zRGB *setReflectivity(float red, float green, float blue);
   double setRoughness(double roughness);
   double setOpacity(double opacity);
   double setShininess(double shininess);
@@ -50,17 +52,22 @@ __BEGIN_DECLS
  * zOpticalInfoSetAmbient(), zOpticalInfoSetDiffuse() and zOpticalInfoSetSpecular() set the coefficients
  * of ambient, diffuse and specular reflections of a set of optical parameters \a o for \a r, \a g and
  * \a b, respectively.
+ * zOpticalInfoSetReflectivity() sets the reflectivity of \a o for \a r, \a g and \a b. The reflectivity
+ * is the ratio of the reflected image of the surroundings at normal incidence (F0 in Schlick's
+ * approximation), which is independent of the specular reflection of light sources. A renderer may
+ * apply the Fresnel effect, or use it as a constant ratio.
  * zOpticalInfoSetRoughness() sets the roughness of \a o for \a r.
  * zOpticalInfoSetOpacity() sets the opacity of \a o for \a a.
  * Each value is limited within [0,1].
  * \return
- * zOpticalInfoSetAmbient(), zOpticalInfoSetDiffuse() and zOpticalInfoSetSpecular() return a pointer to
- * the set coefficients.
+ * zOpticalInfoSetAmbient(), zOpticalInfoSetDiffuse(), zOpticalInfoSetSpecular() and
+ * zOpticalInfoSetReflectivity() return a pointer to the set coefficients.
  * zOpticalInfoSetRoughness() and zOpticalInfoSetOpacity() return the set value.
  */
 #define zOpticalInfoSetAmbient(o,r,g,b)  zRGBSet( &(o)->ambient, r, g, b )
 #define zOpticalInfoSetDiffuse(o,r,g,b)  zRGBSet( &(o)->diffuse, r, g, b )
 #define zOpticalInfoSetSpecular(o,r,g,b) zRGBSet( &(o)->specular, r, g, b )
+#define zOpticalInfoSetReflectivity(o,r,g,b) zRGBSet( &(o)->reflectivity, r, g, b )
 #define zOpticalInfoSetRoughness(o,r)    ( (o)->roughness = zLimit( r, 0, 1 ) )
 #define zOpticalInfoSetOpacity(o,a)      ( (o)->opacity = zLimit( a, 0, 1 ) )
 
@@ -89,10 +96,12 @@ __BEGIN_DECLS
  * \a opacity is the opacity, which is 1 for an opaque surface and 0 for a fully transparent one.
  * \a name is a name of the optical set, which is not mandatory (the null pointer works).
  * Each value except \a name is limited within [0,1].
+ * The reflectivity is set for zero (no reflection of the surroundings). Use zOpticalInfoSetReflectivity()
+ * to set it.
  *
  * zOpticalInfoInit() initializes a set of optical parameters \a oi. The coefficients of ambient,
- * diffuse and specular reflections are set for white (1,1,1), and the roughness and the opacity
- * are set for 1.
+ * diffuse and specular reflections are set for white (1,1,1), the reflectivity is set for zero, and the
+ * roughness and the opacity are set for 1.
  *
  * zOpticalInfoCopy() copies a set of optical parameters \a src to \a dest.
  *
@@ -144,6 +153,7 @@ __ZEO_EXPORT double zRoughnessToShininess(double roughness);
 #define ZTK_KEY_ZEO_OPTIC_AMBIENT   "ambient"
 #define ZTK_KEY_ZEO_OPTIC_DIFFUSE   "diffuse"
 #define ZTK_KEY_ZEO_OPTIC_SPECULAR  "specular"
+#define ZTK_KEY_ZEO_OPTIC_REFLECTIVITY "reflectivity"
 #define ZTK_KEY_ZEO_OPTIC_ROUGHNESS "roughness"
 #define ZTK_KEY_ZEO_OPTIC_SHININESS "shininess"
 #define ZTK_KEY_ZEO_OPTIC_OPACITY   "opacity"
@@ -177,6 +187,7 @@ inline zOpticalInfo *zOpticalInfo::create(float red, float green, float blue){ r
 inline zRGB *zOpticalInfo::setAmbient(float red, float green, float blue){ return zOpticalInfoSetAmbient( this, red, green, blue ); }
 inline zRGB *zOpticalInfo::setDiffuse(float red, float green, float blue){ return zOpticalInfoSetDiffuse( this, red, green, blue ); }
 inline zRGB *zOpticalInfo::setSpecular(float red, float green, float blue){ return zOpticalInfoSetSpecular( this, red, green, blue ); }
+inline zRGB *zOpticalInfo::setReflectivity(float red, float green, float blue){ return zOpticalInfoSetReflectivity( this, red, green, blue ); }
 inline double zOpticalInfo::setRoughness(double roughness){ return zOpticalInfoSetRoughness( this, roughness ); }
 inline double zOpticalInfo::setOpacity(double opacity){ return zOpticalInfoSetOpacity( this, opacity ); }
 inline double zOpticalInfo::setShininess(double shininess){ zOpticalInfoSetShininess( this, shininess ); return this->shininess(); }

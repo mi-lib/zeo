@@ -1,3 +1,8 @@
+2026.12.03. Added a test of zOpticalInfo. [test/optic_test.c]
+2026.12.03. Added _zOpticalInfoReflectivityFromZTK and _zOpticalInfoReflectivityFPrintZTK. [zeo_render_optic]
+2026.12.03. Modified zOpticalInfoCopy, zOpticalInfoMul, zOpticalInfoBlend and zOpticalInfoToZTK to deal with the newly added reflectivity. [zeo_render_optic]
+2026.12.03. Added zOpticalInfoSetReflectivity, a method setReflectivity for C++, and a key reflectivity of zeo::optic. [zeo_render_optic]
+2026.12.03. Added a member reflectivity of zOpticalInfo. [zeo_render_optic]
 2026.12.03. Added methods setAmbient, setDiffuse, setSpecular, setRoughness, setOpacity, setShininess and shininess of zOpticalInfo for C++. [zeo_render_optic]
 2026.12.03. Added zOpticalInfoSetShininess. [zeo_render_optic]
 2026.12.03. Modified zOpticalInfoCreate, _zOpticalInfoRoughnessFromZTK, _zOpticalInfoShininessFromZTK and _zOpticalInfoOpacityFromZTK to set values through the setters. [zeo_render_optic]
