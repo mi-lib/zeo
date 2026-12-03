@@ -14,12 +14,14 @@
  */
 ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zOpticalInfo ){
   Z_NAMED_CLASS;
-  zRGB ambient;     /*!< \brief coefficients of reflection for ambient */
-  zRGB diffuse;     /*!< \brief coefficients of diffuse reflection */
-  zRGB specular;    /*!< \brief coefficients of specular reflection */
-  zRGB reflectivity; /*!< \brief reflectivity of the surroundings at normal incidence */
-  double roughness; /*!< \brief roughness (0 for a perfectly smooth surface, 1 for a fully rough one) */
-  double opacity;   /*!< \brief opacity (1 for opaque, 0 for fully transparent) */
+  zRGB ambient;        /*!< \brief coefficients of reflection for ambient */
+  zRGB diffuse;        /*!< \brief coefficients of diffuse reflection */
+  zRGB specular;       /*!< \brief coefficients of specular reflection */
+  zRGB reflectivity;   /*!< \brief reflectivity of the surroundings at normal incidence */
+  double roughness;    /*!< \brief roughness (0 for a perfectly smooth surface, 1 for a fully rough one) */
+  double opacity;      /*!< \brief opacity (1 for opaque, 0 for fully transparent) */
+  double transmission; /*!< \brief transmission (ratio of light passing through the inside) */
+  double ior;          /*!< \brief index of refraction (1 for no refraction) */
 #ifdef __cplusplus
   zOpticalInfo();
   ~zOpticalInfo();
@@ -34,6 +36,8 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zOpticalInfo ){
   zRGB *setReflectivity(float red, float green, float blue);
   double setRoughness(double roughness);
   double setOpacity(double opacity);
+  double setTransmission(double transmission);
+  double setIOR(double ior);
   double setShininess(double shininess);
   double shininess();
   zOpticalInfo *copy(zOpticalInfo *dest);
@@ -58,11 +62,19 @@ __BEGIN_DECLS
  * apply the Fresnel effect, or use it as a constant ratio.
  * zOpticalInfoSetRoughness() sets the roughness of \a o for \a r.
  * zOpticalInfoSetOpacity() sets the opacity of \a o for \a a.
+ * zOpticalInfoSetTransmission() sets the transmission of \a o for \a t. The transmission is the ratio
+ * of light passing through the inside of an object, which is refracted (e.g. glass and water). It is
+ * independent of the opacity, which is the coverage of the surface blended with the background as it
+ * is (e.g. a semi-transparent display and a net).
  * Each value is limited within [0,1].
+ * zOpticalInfoSetIOR() sets the index of refraction of \a o for \a n, which is relative to the vacuum
+ * (or the air). A value less than 1 is regarded as 1, namely, no refraction. The index of refraction
+ * is independent of the reflectivity (a reflectivity of a dielectric is given by zIORToReflectivity()).
  * \return
  * zOpticalInfoSetAmbient(), zOpticalInfoSetDiffuse(), zOpticalInfoSetSpecular() and
  * zOpticalInfoSetReflectivity() return a pointer to the set coefficients.
- * zOpticalInfoSetRoughness() and zOpticalInfoSetOpacity() return the set value.
+ * zOpticalInfoSetRoughness(), zOpticalInfoSetOpacity(), zOpticalInfoSetTransmission() and
+ * zOpticalInfoSetIOR() return the set value.
  */
 #define zOpticalInfoSetAmbient(o,r,g,b)  zRGBSet( &(o)->ambient, r, g, b )
 #define zOpticalInfoSetDiffuse(o,r,g,b)  zRGBSet( &(o)->diffuse, r, g, b )
@@ -70,6 +82,8 @@ __BEGIN_DECLS
 #define zOpticalInfoSetReflectivity(o,r,g,b) zRGBSet( &(o)->reflectivity, r, g, b )
 #define zOpticalInfoSetRoughness(o,r)    ( (o)->roughness = zLimit( r, 0, 1 ) )
 #define zOpticalInfoSetOpacity(o,a)      ( (o)->opacity = zLimit( a, 0, 1 ) )
+#define zOpticalInfoSetTransmission(o,t) ( (o)->transmission = zLimit( t, 0, 1 ) )
+#define zOpticalInfoSetIOR(o,n)          ( (o)->ior = zMax( n, 1 ) )
 
 /*! \brief set and get the shininess of optical parameters.
  *
@@ -96,12 +110,13 @@ __BEGIN_DECLS
  * \a opacity is the opacity, which is 1 for an opaque surface and 0 for a fully transparent one.
  * \a name is a name of the optical set, which is not mandatory (the null pointer works).
  * Each value except \a name is limited within [0,1].
- * The reflectivity is set for zero (no reflection of the surroundings). Use zOpticalInfoSetReflectivity()
- * to set it.
+ * The reflectivity and the transmission are set for zero (no reflection of the surroundings and no
+ * transmission), and the index of refraction is set for 1 (no refraction). Use
+ * zOpticalInfoSetReflectivity(), zOpticalInfoSetTransmission() and zOpticalInfoSetIOR() to set them.
  *
  * zOpticalInfoInit() initializes a set of optical parameters \a oi. The coefficients of ambient,
- * diffuse and specular reflections are set for white (1,1,1), the reflectivity is set for zero, and the
- * roughness and the opacity are set for 1.
+ * diffuse and specular reflections are set for white (1,1,1), the reflectivity and the transmission
+ * are set for zero, and the roughness, the opacity and the index of refraction are set for 1.
  *
  * zOpticalInfoCopy() copies a set of optical parameters \a src to \a dest.
  *
@@ -146,21 +161,44 @@ __ZEO_EXPORT zOpticalInfo *zOpticalInfoBlend(const zOpticalInfo *oi1, const zOpt
 __ZEO_EXPORT double zShininessToRoughness(double shininess);
 __ZEO_EXPORT double zRoughnessToShininess(double roughness);
 
-/*! \brief tag to identify optical info. */
-#define ZTK_TAG_ZEO_OPTIC           "zeo::optic"
+/*! \brief convert the index of refraction to the reflectivity, and vice versa.
+ *
+ * zIORToReflectivity() converts the index of refraction \a ior n of a dielectric to the reflectivity
+ * at normal incidence F0 = ((n-1)/(n+1))^2. A value less than 1 is regarded as 1.
+ *
+ * zReflectivityToIOR() converts the reflectivity at normal incidence \a reflectivity F0 of a dielectric
+ * to the index of refraction n = (1+sqrt(F0))/(1-sqrt(F0)). A negative value is regarded as 0.
+ *
+ * They do not apply to metals, whose reflectivity is not given by the index of refraction.
+ * \return
+ * zIORToReflectivity() returns the reflectivity.
+ *
+ * zReflectivityToIOR() returns the index of refraction. If \a reflectivity is 1 or more, HUGE_VAL is
+ * returned.
+ */
+__ZEO_EXPORT double zIORToReflectivity(double ior);
+__ZEO_EXPORT double zReflectivityToIOR(double reflectivity);
 
-#define ZTK_KEY_ZEO_OPTIC_NAME      "name"
-#define ZTK_KEY_ZEO_OPTIC_AMBIENT   "ambient"
-#define ZTK_KEY_ZEO_OPTIC_DIFFUSE   "diffuse"
-#define ZTK_KEY_ZEO_OPTIC_SPECULAR  "specular"
+/*! \brief tag to identify optical info. */
+#define ZTK_TAG_ZEO_OPTIC              "zeo::optic"
+
+#define ZTK_KEY_ZEO_OPTIC_NAME         "name"
+#define ZTK_KEY_ZEO_OPTIC_AMBIENT      "ambient"
+#define ZTK_KEY_ZEO_OPTIC_DIFFUSE      "diffuse"
+#define ZTK_KEY_ZEO_OPTIC_SPECULAR     "specular"
 #define ZTK_KEY_ZEO_OPTIC_REFLECTIVITY "reflectivity"
-#define ZTK_KEY_ZEO_OPTIC_ROUGHNESS "roughness"
-#define ZTK_KEY_ZEO_OPTIC_SHININESS "shininess"
-#define ZTK_KEY_ZEO_OPTIC_OPACITY   "opacity"
-#define ZTK_KEY_ZEO_OPTIC_ALPHA     "alpha"
+#define ZTK_KEY_ZEO_OPTIC_ROUGHNESS    "roughness"
+#define ZTK_KEY_ZEO_OPTIC_SHININESS    "shininess"
+#define ZTK_KEY_ZEO_OPTIC_OPACITY      "opacity"
+#define ZTK_KEY_ZEO_OPTIC_ALPHA        "alpha"
+#define ZTK_KEY_ZEO_OPTIC_TRANSMISSION "transmission"
+#define ZTK_KEY_ZEO_OPTIC_IOR          "ior"
 
 /*! \brief read an optical info from a ZTK format processor.
- * Each value is limited within [0,1]. The key shininess is converted to the roughness.
+ * Each value is limited in the same way with the setters. The key shininess is converted to the
+ * roughness. If the value of the key reflectivity is auto, the reflectivity is computed from the
+ * index of refraction by zIORToReflectivity() regardless of the order of the keys (valid only for
+ * dielectrics). Note that zOpticalInfoToZTK() and zOpticalInfoFPrintZTK() output the computed value.
  */
 __ZEO_EXPORT zOpticalInfo *zOpticalInfoFromZTK(zOpticalInfo *oi, ZTK *ztk);
 /*! \brief add an optical info to a ZTK format processor. */
@@ -190,6 +228,8 @@ inline zRGB *zOpticalInfo::setSpecular(float red, float green, float blue){ retu
 inline zRGB *zOpticalInfo::setReflectivity(float red, float green, float blue){ return zOpticalInfoSetReflectivity( this, red, green, blue ); }
 inline double zOpticalInfo::setRoughness(double roughness){ return zOpticalInfoSetRoughness( this, roughness ); }
 inline double zOpticalInfo::setOpacity(double opacity){ return zOpticalInfoSetOpacity( this, opacity ); }
+inline double zOpticalInfo::setTransmission(double transmission){ return zOpticalInfoSetTransmission( this, transmission ); }
+inline double zOpticalInfo::setIOR(double ior){ return zOpticalInfoSetIOR( this, ior ); }
 inline double zOpticalInfo::setShininess(double shininess){ zOpticalInfoSetShininess( this, shininess ); return this->shininess(); }
 inline double zOpticalInfo::shininess(){ return zOpticalInfoShininess( this ); }
 inline zOpticalInfo *zOpticalInfo::copy(zOpticalInfo *dest){ return zOpticalInfoCopy( this, dest ); }

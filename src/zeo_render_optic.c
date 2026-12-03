@@ -6,11 +6,6 @@
 
 #include <zeo/zeo_render_optic.h>
 
-/* ********************************************************** */
-/* CLASS: zOpticalInfo
- * class for the optical characteristic parameter set
- * ********************************************************** */
-
 /* create a set of optical parameters. */
 zOpticalInfo *zOpticalInfoCreate(zOpticalInfo *oi, float ar, float ag, float ab, float dr, float dg, float db, float sr, float sg, float sb, double roughness, double opacity, char *name)
 {
@@ -21,6 +16,8 @@ zOpticalInfo *zOpticalInfoCreate(zOpticalInfo *oi, float ar, float ag, float ab,
   zOpticalInfoSetReflectivity( oi, 0, 0, 0 );
   zOpticalInfoSetRoughness( oi, roughness );
   zOpticalInfoSetOpacity( oi, opacity );
+  zOpticalInfoSetTransmission( oi, 0 );
+  zOpticalInfoSetIOR( oi, 1 );
   return oi;
 }
 
@@ -33,6 +30,8 @@ zOpticalInfo *zOpticalInfoCopy(const zOpticalInfo *src, zOpticalInfo *dest)
   zRGBCopy( &src->reflectivity, &dest->reflectivity );
   dest->roughness = src->roughness;
   dest->opacity = src->opacity;
+  dest->transmission = src->transmission;
+  dest->ior = src->ior;
   return dest;
 }
 
@@ -52,6 +51,8 @@ zOpticalInfo *zOpticalInfoMul(const zOpticalInfo *oi1, const zOpticalInfo *oi2, 
   zRGBMul( &oi1->reflectivity, &oi2->reflectivity, &oi->reflectivity );
   oi->roughness = oi1->roughness * oi2->roughness;
   oi->opacity = oi1->opacity * oi2->opacity;
+  oi->transmission = oi1->transmission * oi2->transmission;
+  oi->ior = oi1->ior * oi2->ior;
   return oi;
 }
 
@@ -69,6 +70,8 @@ zOpticalInfo *zOpticalInfoBlend(const zOpticalInfo *oi1, const zOpticalInfo *oi2
   rn = 1 - ratio;
   oi->roughness = ratio*oi1->roughness + rn*oi2->roughness;
   oi->opacity = ratio*oi1->opacity + rn*oi2->opacity;
+  oi->transmission = ratio*oi1->transmission + rn*oi2->transmission;
+  oi->ior = ratio*oi1->ior + rn*oi2->ior;
   return oi;
 }
 
@@ -87,6 +90,26 @@ double zRoughnessToShininess(double roughness)
   return 2 / ( r2*r2 ) - 2;
 }
 
+/* convert the index of refraction to the reflectivity. */
+double zIORToReflectivity(double ior)
+{
+  double r;
+
+  if( ior < 1 ) ior = 1;
+  r = ( ior - 1 ) / ( ior + 1 );
+  return r * r;
+}
+
+/* convert the reflectivity to the index of refraction. */
+double zReflectivityToIOR(double reflectivity)
+{
+  double r;
+
+  if( reflectivity >= 1 ) return HUGE_VAL;
+  r = sqrt( _zMax( reflectivity, 0 ) );
+  return ( 1 + r ) / ( 1 - r );
+}
+
 /* parsing a ZTK format. */
 
 static void *_zOpticalInfoNameFromZTK(void *obj, int i, void *arg, ZTK *ztk){
@@ -102,7 +125,10 @@ static void *_zOpticalInfoSpecularFromZTK(void *obj, int i, void *arg, ZTK *ztk)
   zRGBFromZTK( &((zOpticalInfo*)obj)->specular, ztk );
   return obj; }
 static void *_zOpticalInfoReflectivityFromZTK(void *obj, int i, void *arg, ZTK *ztk){
-  zRGBFromZTK( &((zOpticalInfo*)obj)->reflectivity, ztk );
+  if( strcmp( ZTKVal(ztk), "auto" ) == 0 )
+    *(bool*)arg = true; /* computed from the index of refraction later */
+  else
+    zRGBFromZTK( &((zOpticalInfo*)obj)->reflectivity, ztk );
   return obj; }
 static void *_zOpticalInfoRoughnessFromZTK(void *obj, int i, void *arg, ZTK *ztk){
   zOpticalInfoSetRoughness( (zOpticalInfo*)obj, ZTKDouble(ztk) );
@@ -112,6 +138,12 @@ static void *_zOpticalInfoShininessFromZTK(void *obj, int i, void *arg, ZTK *ztk
   return obj; }
 static void *_zOpticalInfoOpacityFromZTK(void *obj, int i, void *arg, ZTK *ztk){
   zOpticalInfoSetOpacity( (zOpticalInfo*)obj, ZTKDouble(ztk) );
+  return obj; }
+static void *_zOpticalInfoTransmissionFromZTK(void *obj, int i, void *arg, ZTK *ztk){
+  zOpticalInfoSetTransmission( (zOpticalInfo*)obj, ZTKDouble(ztk) );
+  return obj; }
+static void *_zOpticalInfoIORFromZTK(void *obj, int i, void *arg, ZTK *ztk){
+  zOpticalInfoSetIOR( (zOpticalInfo*)obj, ZTKDouble(ztk) );
   return obj; }
 
 static bool _zOpticalInfoNameFPrintZTK(FILE *fp, int i, const void *obj){
@@ -138,6 +170,14 @@ static bool _zOpticalInfoOpacityFPrintZTK(FILE *fp, int i, const void *obj){
   if( zIsTiny( 1.0 - ((zOpticalInfo*)obj)->opacity ) ) return false;
   fprintf( fp, "%.10g\n", ((zOpticalInfo*)obj)->opacity );
   return true; }
+static bool _zOpticalInfoTransmissionFPrintZTK(FILE *fp, int i, const void *obj){
+  if( zIsTiny( ((zOpticalInfo*)obj)->transmission ) ) return false;
+  fprintf( fp, "%.10g\n", ((zOpticalInfo*)obj)->transmission );
+  return true; }
+static bool _zOpticalInfoIORFPrintZTK(FILE *fp, int i, const void *obj){
+  if( zIsTiny( ((zOpticalInfo*)obj)->ior - 1.0 ) ) return false;
+  fprintf( fp, "%.10g\n", ((zOpticalInfo*)obj)->ior );
+  return true; }
 
 static const ZTKPrp __ztk_prp_optic[] = {
   { ZTK_KEY_ZEO_OPTIC_NAME,     1, _zOpticalInfoNameFromZTK, _zOpticalInfoNameFPrintZTK },
@@ -149,13 +189,23 @@ static const ZTKPrp __ztk_prp_optic[] = {
   { ZTK_KEY_ZEO_OPTIC_SHININESS,1, _zOpticalInfoShininessFromZTK, NULL }, /* converted to roughness only for reading */
   { ZTK_KEY_ZEO_OPTIC_OPACITY,  1, _zOpticalInfoOpacityFromZTK, _zOpticalInfoOpacityFPrintZTK },
   { ZTK_KEY_ZEO_OPTIC_ALPHA,    1, _zOpticalInfoOpacityFromZTK, NULL }, /* alias of opacity only for reading */
+  { ZTK_KEY_ZEO_OPTIC_TRANSMISSION, 1, _zOpticalInfoTransmissionFromZTK, _zOpticalInfoTransmissionFPrintZTK },
+  { ZTK_KEY_ZEO_OPTIC_IOR,      1, _zOpticalInfoIORFromZTK, _zOpticalInfoIORFPrintZTK },
 };
 
 /* read an optical info from a ZTK format processor. */
 zOpticalInfo *zOpticalInfoFromZTK(zOpticalInfo *oi, ZTK *ztk)
 {
+  bool auto_reflectivity = false;
+  double f0;
+
   zOpticalInfoInit( oi );
-  return (zOpticalInfo *)_ZTKEvalKey( oi, NULL, ztk, __ztk_prp_optic );
+  if( !_ZTKEvalKey( oi, &auto_reflectivity, ztk, __ztk_prp_optic ) ) return NULL;
+  if( auto_reflectivity ){ /* computed after all keys are read, since ior may follow */
+    f0 = zIORToReflectivity( oi->ior );
+    zOpticalInfoSetReflectivity( oi, f0, f0, f0 );
+  }
+  return oi;
 }
 
 /* add an optical info to a ZTK format processor. */
@@ -186,6 +236,14 @@ ZTK *zOpticalInfoToZTK(const zOpticalInfo *oi, ZTK *ztk)
   if( !zIsTiny( 1.0 - oi->opacity ) ){ /* omitted if opaque */
     if( !ZTKAddKey( ztk, ZTK_KEY_ZEO_OPTIC_OPACITY ) ) return NULL;
     if( !ZTKAddDouble( ztk, oi->opacity ) ) return NULL;
+  }
+  if( !zIsTiny( oi->transmission ) ){ /* omitted if no transmission */
+    if( !ZTKAddKey( ztk, ZTK_KEY_ZEO_OPTIC_TRANSMISSION ) ) return NULL;
+    if( !ZTKAddDouble( ztk, oi->transmission ) ) return NULL;
+  }
+  if( !zIsTiny( oi->ior - 1.0 ) ){ /* omitted if no refraction */
+    if( !ZTKAddKey( ztk, ZTK_KEY_ZEO_OPTIC_IOR ) ) return NULL;
+    if( !ZTKAddDouble( ztk, oi->ior ) ) return NULL;
   }
   return ztk;
 }
