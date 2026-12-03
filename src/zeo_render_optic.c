@@ -12,13 +12,13 @@
  * ********************************************************** */
 
 /* create a set of optical parameters. */
-zOpticalInfo *zOpticalInfoCreate(zOpticalInfo *oi, float ar, float ag, float ab, float dr, float dg, float db, float sr, float sg, float sb, double shininess, double opacity, char *name)
+zOpticalInfo *zOpticalInfoCreate(zOpticalInfo *oi, float ar, float ag, float ab, float dr, float dg, float db, float sr, float sg, float sb, double roughness, double opacity, char *name)
 {
   zNameSet( oi, name );
   zRGBSet( &oi->ambient, ar, ag, ab );
   zRGBSet( &oi->diffuse, dr, dg, db );
   zRGBSet( &oi->specular, sr, sg, sb );
-  oi->shininess = shininess;
+  oi->roughness = roughness;
   oi->opacity = opacity;
   return oi;
 }
@@ -29,7 +29,7 @@ zOpticalInfo *zOpticalInfoCopy(const zOpticalInfo *src, zOpticalInfo *dest)
   zRGBCopy( &src->ambient, &dest->ambient );
   zRGBCopy( &src->diffuse, &dest->diffuse );
   zRGBCopy( &src->specular, &dest->specular );
-  dest->shininess = src->shininess;
+  dest->roughness = src->roughness;
   dest->opacity = src->opacity;
   return dest;
 }
@@ -47,7 +47,7 @@ zOpticalInfo *zOpticalInfoMul(const zOpticalInfo *oi1, const zOpticalInfo *oi2, 
   zRGBMul( &oi1->ambient, &oi2->ambient, &oi->ambient );
   zRGBMul( &oi1->diffuse, &oi2->diffuse, &oi->diffuse );
   zRGBMul( &oi1->specular, &oi2->specular, &oi->specular );
-  oi->shininess = oi1->shininess * oi2->shininess;
+  oi->roughness = oi1->roughness * oi2->roughness;
   oi->opacity = oi1->opacity * oi2->opacity;
   return oi;
 }
@@ -63,9 +63,25 @@ zOpticalInfo *zOpticalInfoBlend(const zOpticalInfo *oi1, const zOpticalInfo *oi2
   zRGBBlend( &oi1->diffuse, &oi2->diffuse, ratio, &oi->diffuse );
   zRGBBlend( &oi1->specular, &oi2->specular, ratio, &oi->specular );
   rn = 1 - ratio;
-  oi->shininess = ratio*oi1->shininess + rn*oi2->shininess;
+  oi->roughness = ratio*oi1->roughness + rn*oi2->roughness;
   oi->opacity = ratio*oi1->opacity + rn*oi2->opacity;
   return oi;
+}
+
+/* convert the shininess to the roughness. */
+double zShininessToRoughness(double shininess)
+{
+  return pow( 2 / ( _zMax( shininess, 0 ) + 2 ), 0.25 );
+}
+
+/* convert the roughness to the shininess. */
+double zRoughnessToShininess(double roughness)
+{
+  double r2;
+
+  roughness = _zLimit( roughness, 0, 1 );
+  if( zIsTiny( ( r2 = roughness*roughness ) ) ) return HUGE_VAL;
+  return 2 / ( r2*r2 ) - 2;
 }
 
 /* parsing a ZTK format. */
@@ -82,8 +98,11 @@ static void *_zOpticalInfoDiffuseFromZTK(void *obj, int i, void *arg, ZTK *ztk){
 static void *_zOpticalInfoSpecularFromZTK(void *obj, int i, void *arg, ZTK *ztk){
   zRGBFromZTK( &((zOpticalInfo*)obj)->specular, ztk );
   return obj; }
+static void *_zOpticalInfoRoughnessFromZTK(void *obj, int i, void *arg, ZTK *ztk){
+  ((zOpticalInfo*)obj)->roughness = zLimit( ZTKDouble(ztk), 0, 1 );
+  return obj; }
 static void *_zOpticalInfoShininessFromZTK(void *obj, int i, void *arg, ZTK *ztk){
-  ((zOpticalInfo*)obj)->shininess = ZTKDouble(ztk);
+  ((zOpticalInfo*)obj)->roughness = zShininessToRoughness( ZTKDouble(ztk) );
   return obj; }
 static void *_zOpticalInfoOpacityFromZTK(void *obj, int i, void *arg, ZTK *ztk){
   ((zOpticalInfo*)obj)->opacity = ZTKDouble(ztk);
@@ -101,9 +120,9 @@ static bool _zOpticalInfoDiffuseFPrintZTK(FILE *fp, int i, const void *obj){
 static bool _zOpticalInfoSpecularFPrintZTK(FILE *fp, int i, const void *obj){
   zRGBFPrint( fp, &((zOpticalInfo*)obj)->specular );
   return true; }
-static bool _zOpticalInfoShininessFPrintZTK(FILE *fp, int i, const void *obj){
-  if( zIsTiny( ((zOpticalInfo*)obj)->shininess ) ) return false;
-  fprintf( fp, "%.10g\n", ((zOpticalInfo*)obj)->shininess );
+static bool _zOpticalInfoRoughnessFPrintZTK(FILE *fp, int i, const void *obj){
+  if( zIsTiny( 1.0 - ((zOpticalInfo*)obj)->roughness ) ) return false;
+  fprintf( fp, "%.10g\n", ((zOpticalInfo*)obj)->roughness );
   return true; }
 static bool _zOpticalInfoOpacityFPrintZTK(FILE *fp, int i, const void *obj){
   if( zIsTiny( 1.0 - ((zOpticalInfo*)obj)->opacity ) ) return false;
@@ -115,7 +134,8 @@ static const ZTKPrp __ztk_prp_optic[] = {
   { ZTK_KEY_ZEO_OPTIC_AMBIENT,  1, _zOpticalInfoAmbientFromZTK, _zOpticalInfoAmbientFPrintZTK },
   { ZTK_KEY_ZEO_OPTIC_DIFFUSE,  1, _zOpticalInfoDiffuseFromZTK, _zOpticalInfoDiffuseFPrintZTK },
   { ZTK_KEY_ZEO_OPTIC_SPECULAR, 1, _zOpticalInfoSpecularFromZTK, _zOpticalInfoSpecularFPrintZTK },
-  { ZTK_KEY_ZEO_OPTIC_SHININESS,1, _zOpticalInfoShininessFromZTK, _zOpticalInfoShininessFPrintZTK },
+  { ZTK_KEY_ZEO_OPTIC_ROUGHNESS,1, _zOpticalInfoRoughnessFromZTK, _zOpticalInfoRoughnessFPrintZTK },
+  { ZTK_KEY_ZEO_OPTIC_SHININESS,1, _zOpticalInfoShininessFromZTK, NULL }, /* converted to roughness only for reading */
   { ZTK_KEY_ZEO_OPTIC_OPACITY,  1, _zOpticalInfoOpacityFromZTK, _zOpticalInfoOpacityFPrintZTK },
   { ZTK_KEY_ZEO_OPTIC_ALPHA,    1, _zOpticalInfoOpacityFromZTK, NULL }, /* alias of opacity only for reading */
 };
@@ -144,9 +164,9 @@ ZTK *zOpticalInfoToZTK(const zOpticalInfo *oi, ZTK *ztk)
     if( !ZTKAddKey( ztk, ZTK_KEY_ZEO_OPTIC_SPECULAR ) ) return NULL;
     if( !zRGBToZTK( &oi->specular, ztk ) ) return NULL;
   }
-  if( !zIsTiny( oi->shininess ) ){
-    if( !ZTKAddKey( ztk, ZTK_KEY_ZEO_OPTIC_SHININESS ) ) return NULL;
-    if( !ZTKAddDouble( ztk, oi->shininess ) ) return NULL;
+  if( !zIsTiny( 1.0 - oi->roughness ) ){ /* omitted if fully rough */
+    if( !ZTKAddKey( ztk, ZTK_KEY_ZEO_OPTIC_ROUGHNESS ) ) return NULL;
+    if( !ZTKAddDouble( ztk, oi->roughness ) ) return NULL;
   }
   if( !zIsTiny( 1.0 - oi->opacity ) ){ /* omitted if opaque */
     if( !ZTKAddKey( ztk, ZTK_KEY_ZEO_OPTIC_OPACITY ) ) return NULL;
