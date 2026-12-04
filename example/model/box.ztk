@@ -3,16 +3,14 @@ name: magenta
 ambient: 0.5, 0.5, 0.5
 diffuse: 0.8, 0.2, 0.8
 specular: 0.0, 0.0, 0.0
-alpha: 1
-esr: 1
+opacity: 1
 
 [zeo::optic]
 name: cyan
 ambient: 0.5, 0.5, 0.5
 diffuse: 0.4, 1.0, 1.0
 specular: 0.0, 0.0, 0.0
-alpha: 1
-esr: 1
+opacity: 1
 
 [zeo::shape]
 name: box1

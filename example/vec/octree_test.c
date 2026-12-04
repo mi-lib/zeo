@@ -96,7 +96,7 @@ int main(int argc, char *argv[])
   zVec3DOctreeInitAuto( &octree, &aabb, RESOLUTION );
   zVec3DOctreeAddData( &octree, &pointdata );
 
-  zOpticalInfoCreate( &oi_green, 0.5, 0.5, 0.5, 0.3, 1.0, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, "green" );
+  zOpticalInfoCreate( &oi_green, 0.5, 0.5, 0.5, 0.3, 1.0, 0.3, 0.0, 0.0, 0.0, 1.0, 1.0, "green" );
   if( ( fp = fopen( "octree04.ztk", "w" ) ) ){
     output_opticalinfo( fp, &oi_green );
     output_octree( fp, &octree, &oi_green, "octant" );
@@ -126,11 +126,11 @@ int main(int argc, char *argv[])
     zRandF(zAABox3DXMin(&octree.root.region),zAABox3DXMax(&octree.root.region)),
     zRandF(zAABox3DYMin(&octree.root.region),zAABox3DYMax(&octree.root.region)),
     zRandF(zAABox3DZMin(&octree.root.region),zAABox3DZMax(&octree.root.region)) );
-  zOpticalInfoCreate( &oi, 0.5, 0.5, 0.5, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, "red" );
+  zOpticalInfoCreate( &oi, 0.5, 0.5, 0.5, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, "red" );
   output_point( &point, RESOLUTION, &oi, "point.ztk" );
   zOpticalInfoDestroy( &oi );
   if( ( octant = zVec3DOctreeFindContainer( &octree, &point ) ) ){
-    zOpticalInfoCreate( &oi, 0.5, 0.5, 0.5, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, "magenta" );
+    zOpticalInfoCreate( &oi, 0.5, 0.5, 0.5, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, "magenta" );
     output_box( octant, &oi, "box.ztk" );
     zOpticalInfoDestroy( &oi );
   }

@@ -9,15 +9,14 @@
  * usage: nonconvex_test [margin]
  */
 
-void output_optic(FILE *fp, const char *name, double r, double g, double b, double alpha)
+void output_optic(FILE *fp, const char *name, double r, double g, double b, double opacity)
 {
   fprintf( fp, "[%s]\n", ZTK_TAG_ZEO_OPTIC );
   fprintf( fp, "name: %s\n", name );
   fprintf( fp, "ambient: 0.8 0.8 0.8\n" );
   fprintf( fp, "diffuse: %g %g %g\n", r, g, b );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "alpha: %g\n", alpha );
-  fprintf( fp, "esr: 1.0\n\n" );
+  fprintf( fp, "opacity: %g\n\n", opacity );
 }
 
 void output_header(FILE *fp)

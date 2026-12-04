@@ -27,15 +27,13 @@ void output_data_sphere(zSphere3D *s, zVec3DData *data)
   fprintf( fp, "ambient: 0.6 0.6 0.6\n" );
   fprintf( fp, "diffuse: 1.0 1.0 1.0\n" );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "alpha: 1.0\n" );
-  fprintf( fp, "esr: 1.0\n\n" );
+  fprintf( fp, "opacity: 1.0\n\n" );
   fprintf( fp, "[zeo::optic]\n" );
   fprintf( fp, "name: orange\n" );
   fprintf( fp, "ambient: 0.6 0.6 0.6\n" );
   fprintf( fp, "diffuse: 0.9 0.4 0.0\n" );
   fprintf( fp, "specular: 0.0 0.0 0.0\n" );
-  fprintf( fp, "alpha: 0.6\n" );
-  fprintf( fp, "esr: 1.0\n\n" );
+  fprintf( fp, "opacity: 0.6\n\n" );
 
   zVec3DDataRewind( data );
   while( ( v = zVec3DDataFetch( data ) ) ){

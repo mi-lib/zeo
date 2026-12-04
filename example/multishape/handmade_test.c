@@ -8,7 +8,7 @@ int main(void)
   zMultiShape3DInit( &m );
   zMultiShape3DAllocOpticArray( &m, 1 );
   zOpticalInfoCreate( zMultiShape3DOptic(&m,0),
-    0.8, 0.8, 0.8, 1.0, 1.0, 1.0, 0.4, 0.4, 0.4, 1.0, 1.0, 1.0, "white" );
+    0.8, 0.8, 0.8, 1.0, 1.0, 1.0, 0.4, 0.4, 0.4, 0.9, 1.0, "white" );
   zMultiShape3DAllocShapeArray( &m, 1 );
   zShape3DInit( zMultiShape3DShape(&m,0) );
   zShape3DBoxCreateAlign( zMultiShape3DShape(&m,0), ZVEC3DZERO, 0.1, 0.6, 0.4 );

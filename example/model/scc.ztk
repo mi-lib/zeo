@@ -3,24 +3,21 @@ name: yellow
 ambient: 0.8, 0.8, 0.2
 diffuse: 0.8, 0.8, 0.2
 specular: 0.0, 0.0, 0.0
-alpha: 1
-esr: 1
+opacity: 1
 
 [zeo::optic]
 name: cyan
 ambient: 0.4, 1.0, 1.0
 diffuse: 0.4, 1.0, 1.0
 specular: 0.0, 0.0, 0.0
-alpha: 0.8
-esr: 1
+opacity: 0.8
 
 [zeo::optic]
 name: green
 ambient: 0.2, 1.0, 0.2
 diffuse: 0.2, 1.0, 0.2
 specular: 0.0, 0.0, 0.0
-alpha: 0.9
-esr: 1
+opacity: 0.9
 
 [zeo::shape]
 name : cone

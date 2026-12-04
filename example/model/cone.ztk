@@ -3,8 +3,7 @@ name: magenta
 ambient: 0.2, 1.0, 0.2
 diffuse: 0.2, 1.0, 0.2
 specular: 0.0, 0.0, 0.0
-alpha: 0.9
-esr: 1
+opacity: 0.9
 
 [zeo::shape]
 name : cone

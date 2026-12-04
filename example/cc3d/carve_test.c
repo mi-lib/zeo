@@ -52,7 +52,7 @@ void output_result(zCC3D *cc, const char *filename)
     zPH3DVertNum(&ph), zPH3DFaceNum(&ph), zPH3DVolume(&ph),
     zPH3DVertNum(&ph) - zPH3DFaceNum(&ph) / 2, zCC3DCellNum(cc) );
   fp = fopen( filename, "w" );
-  fprintf( fp, "[zeo::optic]\nname: yellow\nambient: 0.6 0.6 0.2\ndiffuse: 1.0 1.0 0.2\nspecular: 0 0 0\nalpha: 1.0\nesr: 0\n\n" );
+  fprintf( fp, "[zeo::optic]\nname: yellow\nambient: 0.6 0.6 0.2\ndiffuse: 1.0 1.0 0.2\nspecular: 0 0 0\nopacity: 1.0\n\n" );
   fprintf( fp, "[zeo::shape]\nname: result\ntype: polyhedron\noptic: yellow\n" );
   zPH3DFPrintZTK( fp, &ph );
   fclose( fp );
