@@ -39,6 +39,7 @@ static void _zVec3DOctantDestroy(zVec3DOctant *octant)
     if( octant->suboctant[i] )
       _zVec3DOctantDestroy( octant->suboctant[i] );
     free( octant->suboctant[i] );
+    octant->suboctant[i] = NULL;
   }
   zVec3DListDestroy( &octant->points );
 }

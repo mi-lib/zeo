@@ -1234,6 +1234,7 @@ void assert_triangulate(void)
   zAssert( zTriangulate (orientation and area), result_area );
   zAssert( zTriangulate (Delaunay condition), result_delaunay );
   zAssert( zLoop3DTriangulate, result_loop );
+  zArrayInit( &array );
 }
 
 int main(void)

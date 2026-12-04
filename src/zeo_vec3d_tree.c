@@ -131,6 +131,7 @@ double zVec3DTreeNN(const zVec3DTree *tree, const zVec3D *point, zVec3DTree **nn
   double dmin = HUGE_VAL;
 
   *nn = NULL;
+  if( tree->data.split == zAxisInvalid ) return dmin; /* empty tree, whose split axis is not to be referred */
   return _zVec3DTreeNN( tree, point, nn, &dmin );
 }
 
@@ -171,6 +172,7 @@ static zVec3DData *_zVec3DTreeVicinity(const zVec3DTree *tree, const zVec3D *poi
 zVec3DData *zVec3DTreeVicinity(const zVec3DTree *tree, const zVec3D *point, double radius, zVec3DData *vicinity)
 {
   zVec3DDataInitAddrList( vicinity );
+  if( tree->data.split == zAxisInvalid ) return vicinity; /* empty tree, whose split axis is not to be referred */
   return _zVec3DTreeVicinity( tree, point, _zSqr(radius), vicinity );
 }
 

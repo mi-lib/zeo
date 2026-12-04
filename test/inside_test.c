@@ -601,6 +601,7 @@ void assert_nurbs3D_signed_dist(void)
         zShape3DDistFromPoint( &shape, &p ) != zNURBS3DDistFromPoint( &nurbs[0], &p ) ) result_shape = false;
   }
   for( k=0; k<5; k++ ) zNURBS3DDestroy( &nurbs[k] );
+  zShape3DInit( &shape );
   zAssert( zNURBS3DDistFromPoint + zNURBS3DSignedDistFromPoint, result_dist );
   zAssert( zNURBS3DPointIsInside, result_inside );
   zAssert( zShape3DDistFromPoint + zShape3DSignedDistFromPoint (NURBS), result_shape );

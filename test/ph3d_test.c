@@ -53,7 +53,6 @@ void assert_ph3d_closest_nonconvex(void)
   int i, n = 10000;
   bool inside, result_closest = true, result_inside = true, result_margin = true;
 
-  /* initialized by zVec3DCreate() instead of brace initializers to be compiled also as C++. */
   zVec3DCreate( &bottom[0], 0, 0, 0 );
   zVec3DCreate( &bottom[1], 2, 0, 0 );
   zVec3DCreate( &bottom[2], 2, 1, 0 );
@@ -97,7 +96,6 @@ void assert_ph3d_closest_degenerate(void)
   int i, k, n = 10000;
   bool result_planar = true, result_planar_inside = true, result_shrink = true, result_signed = true;
 
-  /* initialized by zVec3DCreate() instead of brace initializers to be compiled also as C++. */
   zVec3DCreate( &min, -1, -1, 0 );
   zVec3DCreate( &max, 1, 1, 0 );
   zVec3DCreate( &bmin, -1, -1, -1 );

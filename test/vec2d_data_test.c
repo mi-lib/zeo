@@ -3,9 +3,10 @@
 bool vec_data_test(zVec2DData *data)
 {
   zVec2D point, *nn;
-  zVec2D nn_answer = { { 1, 1 } };
-  zVec2D sp_answer = { { 4, 4 } };
+  zVec2D nn_answer, sp_answer;
 
+  zVec2DCreate( &nn_answer, 1, 1 );
+  zVec2DCreate( &sp_answer, 4, 4 );
   zVec2DCreate( &point, 0.5, 1 );
   zVec2DDataNN( data, &point, &nn );
   return zVec2DEqual( nn, &nn_answer ) && zVec2DEqual( zVec2DDataSupportMap( data, ZVEC2DY ), &sp_answer );

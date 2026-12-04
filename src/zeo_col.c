@@ -20,7 +20,6 @@ bool _zColChkVec3DArray(zVec3D v1[], int n1, zVec3D v2[], int n2, double margin)
   zVec3DDataAssignArray( &data1, &array1 );
   zVec3DDataAssignArray( &data2, &array2 );
   ret = zGJK( &data1, &data2, &c1, &c2 ) || zVec3DSqrDist( &c1, &c2 ) < margin * margin;
-  /* detach the assigned arrays, which are not freed by the destructor in C++. */
   zArrayInit( &array1 ); zArrayInit( &array2 );
   return ret;
 }
@@ -80,7 +79,6 @@ static bool _zColChkVec3DArrayFlat(zVec3D v1[], int n1, zVec3D v2[], int n2, dou
     ret = margin > 0;
   else
     ret = margin > 0 && zVec3DSqrDist( &c1, &c2 ) < margin * margin;
-  /* detach the assigned arrays, which are not freed by the destructor in C++. */
   zArrayInit( &array1 ); zArrayInit( &array2 );
   return ret;
 }
