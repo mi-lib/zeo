@@ -42,6 +42,8 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zPH3D ){
   const zVec3D *contigVert(const zVec3D &point, double *distance);
   double closest(const zVec3D *point, zVec3D *closestpoint);
   double closest(const zVec3D &point, zVec3D *closestpoint);
+  double boundaryClosest(const zVec3D *point, zVec3D *closestpoint);
+  double boundaryClosest(const zVec3D &point, zVec3D *closestpoint);
   double distanceFromPoint(const zVec3D *point);
   double distanceFromPoint(const zVec3D &point);
   double signedDistanceFromPoint(const zVec3D *point);
@@ -182,6 +184,8 @@ __ZEO_EXPORT const zVec3D *zPH3DContigVert(const zPH3D *ph, const zVec3D *point,
  *
  * zPH3DClosest() finds the closest point from a point \a point on a 3D polyhedron \a ph. The result is
  * put into \a closestpoint. If \a point is inside of \a ph, \a point itself is the closest point.
+ * zPH3DBoundaryClosest() finds the closest point from \a point on the boundary of \a ph, namely, on
+ * the faces of \a ph, even if \a point is inside of \a ph. The result is put into \a closestpoint.
  * zPH3DDistFromPoint() computes the distance from \a point to \a ph.
  * zPH3DSignedDistFromPoint() computes the signed distance from \a point to \a ph, which is negative
  * if \a point is inside of \a ph.
@@ -193,6 +197,8 @@ __ZEO_EXPORT const zVec3D *zPH3DContigVert(const zPH3D *ph, const zVec3D *point,
  * \return
  * zPH3DClosest() and zPH3DDistFromPoint() return the distance from \a point to \a ph, which is zero
  * if \a point is inside of \a ph.
+ * zPH3DBoundaryClosest() returns the distance from \a point to the boundary of \a ph. If \a ph has no
+ * faces, it returns HUGE_VAL, and \a point itself is put into \a closestpoint.
  * zPH3DSignedDistFromPoint() returns the signed distance from \a point to \a ph. It returns HUGE_VAL
  * if \a ph has no faces.
  * zPH3DPointIsInside() returns the true value if \a point is inside of \a ph. Otherwise, it returns
@@ -203,6 +209,7 @@ __ZEO_EXPORT const zVec3D *zPH3DContigVert(const zPH3D *ph, const zVec3D *point,
  * also accepted, which has no inside area.
  */
 __ZEO_EXPORT double zPH3DClosest(const zPH3D *ph, const zVec3D *point, zVec3D *closestpoint);
+__ZEO_EXPORT double zPH3DBoundaryClosest(const zPH3D *ph, const zVec3D *point, zVec3D *closestpoint);
 __ZEO_EXPORT double zPH3DDistFromPoint(const zPH3D *ph, const zVec3D *point);
 __ZEO_EXPORT double zPH3DSignedDistFromPoint(const zPH3D *ph, const zVec3D *point);
 __ZEO_EXPORT bool zPH3DPointIsInside(const zPH3D *ph, const zVec3D *point, double margin);
@@ -369,6 +376,8 @@ inline const zVec3D *zPH3D::contigVert(const zVec3D *point, double *distance = N
 inline const zVec3D *zPH3D::contigVert(const zVec3D &point, double *distance = NULL){ return zPH3DContigVert( this, &point, distance ); }
 inline double zPH3D::closest(const zVec3D *point, zVec3D *closestpoint){ return zPH3DClosest( this, point, closestpoint ); }
 inline double zPH3D::closest(const zVec3D &point, zVec3D *closestpoint){ return zPH3DClosest( this, &point, closestpoint ); }
+inline double zPH3D::boundaryClosest(const zVec3D *point, zVec3D *closestpoint){ return zPH3DBoundaryClosest( this, point, closestpoint ); }
+inline double zPH3D::boundaryClosest(const zVec3D &point, zVec3D *closestpoint){ return zPH3DBoundaryClosest( this, &point, closestpoint ); }
 inline double zPH3D::distanceFromPoint(const zVec3D *point){ return zPH3DDistFromPoint( this, point ); }
 inline double zPH3D::distanceFromPoint(const zVec3D &point){ return zPH3DDistFromPoint( this, &point ); }
 inline double zPH3D::signedDistanceFromPoint(const zVec3D *point){ return zPH3DSignedDistFromPoint( this, point ); }

@@ -35,8 +35,14 @@ void output_convexhull(zPH3D *ph, const char shapename[], const char colorname[]
   char filename[BUFSIZ];
 
   eprintf( "%d vertices, %d faces.\n", zPH3DVertNum(ph), zPH3DFaceNum(ph) );
-  zAddSuffix( shapename, "ztk", filename, BUFSIZ );
-  fp = fopen( filename, "w" );
+  if( !zAddSuffix( shapename, "ztk", filename, BUFSIZ ) ){
+    ZRUNERROR( "too long shape name %s", shapename );
+    return;
+  }
+  if( !( fp = fopen( filename, "w" ) ) ){
+    ZOPENERROR( filename );
+    return;
+  }
   /* for visualization */
   fprintf( fp, "[%s]\n", ZTK_TAG_ZEO_OPTIC );
   fprintf( fp, "name: %s\n", colorname );

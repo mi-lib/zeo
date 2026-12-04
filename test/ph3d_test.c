@@ -293,6 +293,110 @@ void assert_ph3d_is_convex(void)
   zAssert( zPH3DIsConvex (two tetrahedra sharing an edge), result_nonmanifold );
 }
 
+#ifdef __ZEO_USE_DAE
+#define DAE_TEST_FILE "ph3d_test.dae"
+
+/* a pair of tetrahedra, one in polylist with normals translated, and the other in triangles rotated. */
+static const char *dae_tetra =
+  "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+  "<COLLADA xmlns=\"http://www.collada.org/2005/11/COLLADASchema\" version=\"1.4.1\">\n"
+  "<library_geometries>\n"
+  "<geometry id=\"tetra1-mesh\"><mesh>\n"
+  "<source id=\"tetra1-pos\"><float_array id=\"tetra1-pos-array\" count=\"12\">0 0 0 1 0 0 0 1 0 0 0 1</float_array>\n"
+  "<technique_common><accessor source=\"#tetra1-pos-array\" count=\"4\" stride=\"3\">\n"
+  "<param name=\"X\" type=\"float\"/><param name=\"Y\" type=\"float\"/><param name=\"Z\" type=\"float\"/>\n"
+  "</accessor></technique_common></source>\n"
+  "<source id=\"tetra1-nrm\"><float_array id=\"tetra1-nrm-array\" count=\"3\">0 0 1</float_array>\n"
+  "<technique_common><accessor source=\"#tetra1-nrm-array\" count=\"1\" stride=\"3\">\n"
+  "<param name=\"X\" type=\"float\"/><param name=\"Y\" type=\"float\"/><param name=\"Z\" type=\"float\"/>\n"
+  "</accessor></technique_common></source>\n"
+  "<vertices id=\"tetra1-vert\"><input semantic=\"POSITION\" source=\"#tetra1-pos\"/></vertices>\n"
+  "<polylist count=\"4\">\n"
+  "<input semantic=\"VERTEX\" source=\"#tetra1-vert\" offset=\"0\"/>\n"
+  "<input semantic=\"NORMAL\" source=\"#tetra1-nrm\" offset=\"1\"/>\n"
+  "<vcount>3 3 3 3</vcount><p>0 0 2 0 1 0 0 0 1 0 3 0 0 0 3 0 2 0 1 0 2 0 3 0</p>\n"
+  "</polylist></mesh></geometry>\n"
+  "<geometry id=\"tetra2-mesh\"><mesh>\n"
+  "<source id=\"tetra2-pos\"><float_array id=\"tetra2-pos-array\" count=\"12\">0 0 0 2 0 0 0 2 0 0 0 2</float_array>\n"
+  "<technique_common><accessor source=\"#tetra2-pos-array\" count=\"4\" stride=\"3\">\n"
+  "<param name=\"X\" type=\"float\"/><param name=\"Y\" type=\"float\"/><param name=\"Z\" type=\"float\"/>\n"
+  "</accessor></technique_common></source>\n"
+  "<vertices id=\"tetra2-vert\"><input semantic=\"POSITION\" source=\"#tetra2-pos\"/></vertices>\n"
+  "<triangles count=\"4\"><input semantic=\"VERTEX\" source=\"#tetra2-vert\" offset=\"0\"/>\n"
+  "<p>0 2 1 0 1 3 0 3 2 1 2 3</p></triangles>\n"
+  "</mesh></geometry>\n"
+  "</library_geometries>\n"
+  "<library_visual_scenes><visual_scene id=\"Scene\">\n"
+  "<node id=\"t1\"><translate>10 0 0</translate><instance_geometry url=\"#tetra1-mesh\"/></node>\n"
+  "<node id=\"t2\"><rotate>0 0 1 90</rotate><scale>1 1 1</scale><instance_geometry url=\"#tetra2-mesh\"/></node>\n"
+  "<node id=\"t3\"><matrix>1 0 0 0 0 1 0 0 0 0 1 5 0 0 0 1</matrix><instance_geometry url=\"#unknown\"/></node>\n"
+  "</visual_scene></library_visual_scenes>\n"
+  "</COLLADA>\n";
+
+/* a source referred by a non-local URI (without #). */
+static const char *dae_invalid_uri =
+  "<?xml version=\"1.0\"?>\n"
+  "<COLLADA version=\"1.4.1\"><library_geometries><geometry id=\"g\"><mesh>\n"
+  "<source id=\"pos\"><float_array count=\"9\">0 0 0 1 0 0 0 1 0</float_array>\n"
+  "<technique_common><accessor count=\"3\" stride=\"3\"><param name=\"X\"/><param name=\"Y\"/><param name=\"Z\"/></accessor></technique_common></source>\n"
+  "<vertices id=\"v\"><input semantic=\"POSITION\" source=\"pos\"/></vertices>\n"
+  "<triangles count=\"1\"><input semantic=\"VERTEX\" source=\"#v\" offset=\"0\"/><p>0 1 2</p></triangles>\n"
+  "</mesh></geometry></library_geometries>\n"
+  "<library_visual_scenes><visual_scene id=\"s\"/></library_visual_scenes></COLLADA>\n";
+
+/* no geometry. */
+static const char *dae_no_geometry =
+  "<?xml version=\"1.0\"?>\n"
+  "<COLLADA version=\"1.4.1\"><library_visual_scenes><visual_scene id=\"s\"/></library_visual_scenes></COLLADA>\n";
+
+zPH3D *read_dae_string(zPH3D *ph, const char *str)
+{
+  FILE *fp;
+
+  if( !( fp = fopen( DAE_TEST_FILE, "w" ) ) ){
+    ZOPENERROR( DAE_TEST_FILE );
+    exit( EXIT_FAILURE );
+  }
+  fputs( str, fp );
+  fclose( fp );
+  ph = zPH3DReadFileDAE( ph, DAE_TEST_FILE );
+  remove( DAE_TEST_FILE );
+  return ph;
+}
+
+void assert_ph3d_read_dae(void)
+{
+  zPH3D ph;
+  zVec3D min, max;
+  int i, k;
+  bool result, result_invalid, result_nogeom;
+
+  result = read_dae_string( &ph, dae_tetra ) != NULL &&
+    zPH3DVertNum(&ph) == 8 && zPH3DFaceNum(&ph) == 8 &&
+    zIsTiny( zPH3DVolume(&ph) - 1.5 ); /* 1/6 + 8/6, positive if the faces face outward */
+  if( result ){
+    /* translated tetrahedron in [10,11]x[0,1]x[0,1] and rotated one in [-2,0]x[0,2]x[0,2] */
+    zVec3DCopy( zPH3DVert(&ph,0), &min );
+    zVec3DCopy( zPH3DVert(&ph,0), &max );
+    for( i=1; i<zPH3DVertNum(&ph); i++ )
+      for( k=0; k<3; k++ ){
+        if( zPH3DVert(&ph,i)->e[k] < min.e[k] ) min.e[k] = zPH3DVert(&ph,i)->e[k];
+        if( zPH3DVert(&ph,i)->e[k] > max.e[k] ) max.e[k] = zPH3DVert(&ph,i)->e[k];
+      }
+    if( !zIsTiny( min.c.x + 2 ) || !zIsTiny( min.c.y ) || !zIsTiny( min.c.z ) ||
+        !zIsTiny( max.c.x - 11 ) || !zIsTiny( max.c.y - 2 ) || !zIsTiny( max.c.z - 2 ) ) result = false;
+  }
+  zPH3DDestroy( &ph );
+  zEchoOff(); /* error messages are expected below */
+  result_invalid = read_dae_string( &ph, dae_invalid_uri ) == NULL;
+  result_nogeom = read_dae_string( &ph, dae_no_geometry ) == NULL;
+  zEchoOn();
+  zAssert( zPH3DReadFileDAE (polylist and triangles), result );
+  zAssert( zPH3DReadFileDAE (invalid URI), result_invalid );
+  zAssert( zPH3DReadFileDAE (no geometry), result_nogeom );
+}
+#endif /* __ZEO_USE_DAE */
+
 int main(int argc, char *argv[])
 {
   zRandInit();
@@ -302,5 +406,8 @@ int main(int argc, char *argv[])
   assert_ph3d_aabb();
   assert_ph3d_is_closed();
   assert_ph3d_is_convex();
+#ifdef __ZEO_USE_DAE
+  assert_ph3d_read_dae();
+#endif /* __ZEO_USE_DAE */
   return 0;
 }

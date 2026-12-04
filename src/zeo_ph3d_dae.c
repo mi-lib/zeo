@@ -28,15 +28,32 @@ static zDAESrc *_zDAESrcInit(zDAESrc *s)
   return s;
 }
 
+static void _zDAESrcDestroy(zDAESrc *s)
+{
+  zXMLFree( s->id );
+  zXMLFree( s->content );
+}
+
 ZEDA_DEF_LIST_CLASS( zDAESrcList, zDAESrcCell, zDAESrc );
 
-static zDAESrc *_zDAESrcFind(zDAESrcList *slist, char *str)
+static void _zDAESrcListDestroy(zDAESrcList *slist)
+{
+  zDAESrcCell *sc;
+
+  while( !zListIsEmpty( slist ) ){
+    zListDeleteHead( slist, &sc );
+    _zDAESrcDestroy( &sc->data );
+    free( sc );
+  }
+}
+
+static zDAESrc *_zDAESrcFind(zDAESrcList *slist, const char *str)
 {
   zDAESrcCell *sc;
 
   if( str )
     zListForEach( slist, sc )
-      if( strcmp( sc->data.id, str ) == 0 ) return &sc->data;
+      if( sc->data.id && strcmp( sc->data.id, str ) == 0 ) return &sc->data;
   return NULL;
 }
 
@@ -58,7 +75,24 @@ zDAEPrimitive *_zDAEPrimitiveInit(zDAEPrimitive *p)
   return p;
 }
 
+static void _zDAEPrimitiveDestroy(zDAEPrimitive *p)
+{
+  zXMLFree( p->vcount );
+  zXMLFree( p->p );
+}
+
 ZEDA_DEF_LIST_CLASS( zDAEPrimitiveList, zDAEPrimitiveCell, zDAEPrimitive );
+
+static void _zDAEPrimitiveListDestroy(zDAEPrimitiveList *plist)
+{
+  zDAEPrimitiveCell *pc;
+
+  while( !zListIsEmpty( plist ) ){
+    zListDeleteHead( plist, &pc );
+    _zDAEPrimitiveDestroy( &pc->data );
+    free( pc );
+  }
+}
 
 /* mesh geometry in DAE */
 typedef struct{
@@ -82,8 +116,10 @@ static zDAEMesh *_zDAEMeshInit(zDAEMesh *mesh)
 
 static void _zDAEMeshDestroy(zDAEMesh *mesh)
 {
-  zListDestroy( zDAESrcCell, &mesh->slist );
-  zListDestroy( zDAEPrimitiveCell, &mesh->plist );
+  _zDAESrcListDestroy( &mesh->slist );
+  _zDAEPrimitiveListDestroy( &mesh->plist );
+  zXMLFree( mesh->id );
+  zXMLFree( mesh->vid );
 }
 
 ZEDA_DEF_LIST_CLASS( zDAEMeshList, zDAEMeshCell, zDAEMesh );
@@ -99,13 +135,13 @@ static void _zDAEMeshListDestroy(zDAEMeshList *mlist)
   }
 }
 
-static zDAEMesh *_zDAEMeshListFind(zDAEMeshList *mlist, char *id)
+static zDAEMesh *_zDAEMeshListFind(zDAEMeshList *mlist, const char *id)
 {
   zDAEMeshCell *mc;
 
   if( id )
     zListForEach( mlist, mc )
-      if( strcmp( mc->data.id, id ) == 0 ) return &mc->data;
+      if( mc->data.id && strcmp( mc->data.id, id ) == 0 ) return &mc->data;
   return NULL;
 }
 
@@ -118,6 +154,7 @@ static bool _zDAESrcEvalFloatArray(xmlNode *node, zDAESrc *s)
   zXMLForEachAttr( node, attr ){
     zXMLCheckAttrAndExec( attr, "count", s->count = zXMLGetAttrInt( attr ) );
   }
+  zXMLFree( s->content ); /* in case of duplicate arrays */
   s->content = zXMLGetContent( node );
   return true;
 }
@@ -125,16 +162,19 @@ static bool _zDAESrcEvalFloatArray(xmlNode *node, zDAESrc *s)
 static bool _zDAESrcSetAccessor(xmlNode *node, zDAESrc *s, int i)
 {
   xmlAttr *attr;
+  char *val;
 
   zXMLForEachAttr( node, attr ){
     if( zXMLCheckStr( attr->name, "name" ) ){
-      switch( zXMLGetAttrVal( attr )[0] ){
+      if( !( val = zXMLGetAttrVal( attr ) ) ) continue;
+      switch( val[0] ){
       case 'x': case 'X': s->accessor[i] = zX; s->type = ZEO_DAE_XYZ;     break;
       case 'y': case 'Y': s->accessor[i] = zY; s->type = ZEO_DAE_XYZ;     break;
       case 'z': case 'Z': s->accessor[i] = zZ; s->type = ZEO_DAE_XYZ;     break;
       case 's': case 'S': s->accessor[i] = zX; s->type = ZEO_DAE_TEXTURE; break;
       case 't': case 'T': s->accessor[i] = zY; s->type = ZEO_DAE_TEXTURE; break;
       }
+      zXMLFree( val );
     }
   }
   return true;
@@ -188,7 +228,8 @@ static bool _zDAESrcEval(xmlNode *node, zDAESrcList *slist)
   return true;
 }
 
-static char *_zDAEEvalURI(xmlNode *node, const char *name)
+/* copy a local URI without the leading # to a buffer. */
+static char *_zDAEEvalURI(xmlNode *node, const char *name, char *buf, size_t size)
 {
   char *id;
 
@@ -198,23 +239,26 @@ static char *_zDAEEvalURI(xmlNode *node, const char *name)
   }
   if( id[0] != '#' ){ /* only local URI is accepted. */
     ZRUNERROR( ZEO_ERR_DAE_INVALID_URI, id );
-    return NULL;
-  }
-  return &id[1];
+    buf = NULL;
+  } else
+    zStrCopy( buf, &id[1], size );
+  zXMLFree( id );
+  return buf;
 }
 
 static bool _zDAESrcEvalVert(xmlNode *node, zDAEMesh *mesh)
 {
   xmlNode *np;
   xmlAttr *attr;
-  char *source_id;
+  char source_id[BUFSIZ];
 
+  zXMLFree( mesh->vid ); /* in case of duplicate vertices */
   mesh->vid = zXMLFindNodeAttr( node, "id" );
   zXMLForEachNode( node->children, np ){
     if( !zXMLCheckElement( np, "input" ) ) continue;
     zXMLForEachAttr( np, attr ){
       if( !zXMLCheckAttrVal( attr, "semantic", "POSITION" ) ) continue;
-      if( !( source_id = _zDAEEvalURI( np, "source" ) ) ) break;
+      if( !_zDAEEvalURI( np, "source", source_id, BUFSIZ ) ) break;
       if( !( mesh->vert = _zDAESrcFind( &mesh->slist, source_id ) ) ){
         ZRUNERROR( ZEO_ERR_DAE_UNKNOWN_SRC, source_id );
         return false;
@@ -234,7 +278,7 @@ static bool _zDAEPrimitiveEvalFace(xmlNode *node, zDAEMesh *mesh)
 {
   xmlNode *np;
   xmlAttr *attr;
-  char *source_id;
+  char source_id[BUFSIZ];
   uint offset;
   zDAEPrimitiveCell *pc;
 
@@ -245,32 +289,35 @@ static bool _zDAEPrimitiveEvalFace(xmlNode *node, zDAEMesh *mesh)
   _zDAEPrimitiveInit( &pc->data );
   zListInsertHead( &mesh->plist, pc );
 
-  pc->data.pcount = atoi( zXMLFindNodeAttr( node, "count" ) );
+  pc->data.pcount = zXMLFindNodeAttrInt( node, "count" );
   zXMLForEachNode( node->children, np ){
     if( zXMLCheckElement( np, "input" ) ){
-      if( ( offset = atoi( zXMLFindNodeAttr( np, "offset" ) ) ) > pc->data.ni )
+      if( ( offset = zXMLFindNodeAttrInt( np, "offset" ) ) > pc->data.ni )
         pc->data.ni = offset;
       zXMLForEachAttr( np, attr ){
         if( !zXMLCheckAttrVal( attr, "semantic", "VERTEX" ) ) continue;
-        if( !( source_id = _zDAEEvalURI( np, "source" ) ) ) return false;
+        if( !_zDAEEvalURI( np, "source", source_id, BUFSIZ ) ) return false;
         pc->data.voffset = offset;
-        if( strcmp( mesh->vid, source_id ) != 0 ){
+        if( !mesh->vid || strcmp( mesh->vid, source_id ) != 0 ){
           ZRUNERROR( ZEO_ERR_DAE_IDENTMISMATCH, mesh->vid, source_id );
           return false;
         }
       }
     } else
-    if( zXMLCheckElement( np, "vcount" ) )
+    if( zXMLCheckElement( np, "vcount" ) ){
+      zXMLFree( pc->data.vcount ); /* in case of duplicate elements */
       pc->data.vcount = zXMLGetContent( np );
-    else
-    if( zXMLCheckElement( np, "p" ) )
+    } else
+    if( zXMLCheckElement( np, "p" ) ){
+      zXMLFree( pc->data.p ); /* in case of duplicate elements */
       pc->data.p = zXMLGetContent( np );
+    }
   }
   pc->data.ni++;
   return true;
 }
 
-static bool _zDAEMeshEval(xmlNode *node, char *id, zDAEMeshList *mlist)
+static bool _zDAEMeshEval(xmlNode *node, xmlNode *geometry, zDAEMeshList *mlist)
 {
   xmlNode *np;
   zDAEMeshCell *mc;
@@ -281,7 +328,7 @@ static bool _zDAEMeshEval(xmlNode *node, char *id, zDAEMeshList *mlist)
   }
   _zDAEMeshInit( &mc->data );
   zListInsertHead( mlist, mc );
-  mc->data.id = id;
+  mc->data.id = zXMLFindNodeAttr( geometry, "id" );
   zXMLForEachNode( node, np ){ /* create source list */
     zXMLCheckElementAndExec( np, "source", _zDAESrcEval( np, &mc->data.slist ) );
   }
@@ -300,11 +347,9 @@ static bool _zDAEMeshEval(xmlNode *node, char *id, zDAEMeshList *mlist)
 static bool _zDAEMeshEvalGeometry(xmlNode *node, zDAEMeshList *mlist)
 {
   xmlNode *np;
-  char *id;
 
-  id = zXMLFindNodeAttr( node, "id" );
   zXMLForEachNode( node->children, np ){
-    zXMLCheckElementAndExec( np, "mesh", _zDAEMeshEval( np->children, id, mlist ) );
+    zXMLCheckElementAndExec( np, "mesh", _zDAEMeshEval( np->children, node, mlist ) );
   }
   return true;
 }
@@ -313,7 +358,6 @@ static bool _zDAEEvalLibraryGeometries(xmlNode *node, zDAEMeshList *mlist)
 {
   xmlNode *np;
 
-  zListInit( mlist );
   zXMLForEachNode( node, np ){
     zXMLCheckElementAndExec( np, "geometry", _zDAEMeshEvalGeometry( np, mlist ) );
     /* attributes (id, name) are ignored. */
@@ -335,6 +379,7 @@ static bool _zDAEGetXform(xmlNode *node, zFrame3D *f)
     &zFrame3DAtt(f)->c.yx, &zFrame3DAtt(f)->c.yy, &zFrame3DAtt(f)->c.yz, &zFrame3DPos(f)->c.y,
     &zFrame3DAtt(f)->c.zx, &zFrame3DAtt(f)->c.zy, &zFrame3DAtt(f)->c.zz, &zFrame3DPos(f)->c.z,
     &p, &q, &r, &s );
+  zXMLFree( str );
   zVec3DDivDRC( zFrame3DPos(f), s );
   zMat3DDivDRC( zFrame3DAtt(f), s );
   return true;
@@ -350,6 +395,7 @@ static bool _zDAEGetTrans(xmlNode *node, zFrame3D *f)
     return false;
   }
   sscanf( str, "%lf %lf %lf", &p.c.x, &p.c.y, &p.c.z );
+  zXMLFree( str );
   zVec3DAddDRC( zFrame3DPos(f), &p );
   return true;
 }
@@ -365,6 +411,7 @@ static bool _zDAEGetRot(xmlNode *node, zFrame3D *f)
     return false;
   }
   sscanf( str, "%lf %lf %lf %lf", &aa.c.x, &aa.c.y, &aa.c.z, &q );
+  zXMLFree( str );
   zVec3DMulDRC( &aa, zDeg2Rad(q) );
   zMat3DRotDRC( zFrame3DAtt(f), &aa );
   return true;
@@ -380,6 +427,7 @@ static bool _zDAEGetScale(xmlNode *node, zFrame3D *f)
     return false;
   }
   sscanf( str, "%lf %lf %lf", &rx, &ry, &rz );
+  zXMLFree( str );
   zFrame3DAtt(f)->c.xx *= rx;
   zFrame3DAtt(f)->c.yx *= rx;
   zFrame3DAtt(f)->c.zx *= rx;
@@ -397,7 +445,7 @@ static bool _zDAEEvalXform(xmlNode *node, zDAEMeshList *mlist)
   xmlNode *np;
   zFrame3D f;
   zDAEMesh *mesh = NULL;
-  char *id;
+  char id[BUFSIZ];
 
   zFrame3DIdent( &f );
   zXMLForEachNode( node, np ){
@@ -406,7 +454,7 @@ static bool _zDAEEvalXform(xmlNode *node, zDAEMeshList *mlist)
     zXMLCheckElementAndExec( np, "rotate",    _zDAEGetRot( np, &f ) ) else
     zXMLCheckElementAndExec( np, "scale",     _zDAEGetScale( np, &f ) ) else
     if( zXMLCheckElement( np, "instance_geometry" ) ){
-      if( !( id = _zDAEEvalURI( np, "url" ) ) ) return false;
+      if( !_zDAEEvalURI( np, "url", id, BUFSIZ ) ) return false;
       mesh = _zDAEMeshListFind( mlist, id );
     }
   }
@@ -463,6 +511,10 @@ static zPH3D *_zDAEMeshList2PH3D(zPH3D *ph, zDAEMeshList *mlist)
   /* count vertices and faces */
   nv = nf = 0;
   zListForEach( mlist, mc ){
+    if( !mc->data.vert ){
+      ZRUNERROR( ZEO_ERR_DAE_VERT_UNASSIGNED );
+      return NULL;
+    }
     nv += mc->data.vert->vcount;
     zListForEach( &mc->data.plist, pc )
       nf += pc->data.pcount;
@@ -526,6 +578,7 @@ zPH3D *zPH3DReadFileDAE(zPH3D *ph, const char *filename)
     ZOPENERROR( filename );
     return NULL;
   }
+  zListInit( &mlist );
   if( !_zDAEEval( xmlDocGetRootElement( doc ), &mlist ) ){
     ZRUNERROR( ZEO_ERR_DAE_INVALID_PRIM, filename );
     ph = NULL;

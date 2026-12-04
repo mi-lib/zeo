@@ -205,12 +205,13 @@ static bool _zPH3DWindingIsInside(const zPH3D *ph, const zVec3D *point)
 }
 
 /* the closest point on the boundary of a 3D polyhedron. */
-static double _zPH3DBoundaryClosest(const zPH3D *ph, const zVec3D *point, zVec3D *closestpoint)
+double zPH3DBoundaryClosest(const zPH3D *ph, const zVec3D *point, zVec3D *closestpoint)
 {
   int i;
   zVec3D cp;
   double dist, dist_min = HUGE_VAL;
 
+  zVec3DCopy( point, closestpoint ); /* in case of no faces */
   for( i=0; i<zPH3DFaceNum(ph); i++ )
     if( ( dist = zTri3DClosest( zPH3DFace(ph,i), point, &cp ) ) < dist_min ){
       zVec3DCopy( &cp, closestpoint );
@@ -228,7 +229,7 @@ double zPH3DClosest(const zPH3D *ph, const zVec3D *point, zVec3D *closestpoint)
     return 0;
   }
   if( _zPH3DWindingIsInside( ph, point ) ) return 0;
-  return _zPH3DBoundaryClosest( ph, point, closestpoint );
+  return zPH3DBoundaryClosest( ph, point, closestpoint );
 }
 
 /* distance from a point to a 3D polyhedron. */
@@ -245,7 +246,7 @@ double zPH3DSignedDistFromPoint(const zPH3D *ph, const zVec3D *point)
   double d;
 
   if( zPH3DFaceNum(ph) == 0 ) return HUGE_VAL;
-  d = _zPH3DBoundaryClosest( ph, point, &cp );
+  d = zPH3DBoundaryClosest( ph, point, &cp );
   return _zPH3DWindingIsInside( ph, point ) ? -d : d;
 }
 
@@ -257,8 +258,8 @@ bool zPH3DPointIsInside(const zPH3D *ph, const zVec3D *point, double margin)
   if( zPH3DFaceNum(ph) == 0 ) return false;
   /* the signed distance from the boundary, which is negative inside, is compared with the margin. */
   if( _zPH3DWindingIsInside( ph, point ) )
-    return margin > 0 || _zPH3DBoundaryClosest( ph, point, &cp ) > -margin;
-  return margin > 0 && _zPH3DBoundaryClosest( ph, point, &cp ) < margin;
+    return margin > 0 || zPH3DBoundaryClosest( ph, point, &cp ) > -margin;
+  return margin > 0 && zPH3DBoundaryClosest( ph, point, &cp ) < margin;
 }
 
 /* volume of a 3D polyhedron. */

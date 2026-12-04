@@ -65,7 +65,10 @@ bool ph2pcd_write(zShape3D *shape)
   zVec3DData pointdata;
 
   if( !ph2pcd_option[PH2PCD_OUTPUTFILE].flag ){
-    zReplaceSuffix( ph2pcd_option[PH2PCD_INPUTFILE].arg, ZEO_PCD_SUFFIX, filename, BUFSIZ );
+    if( !zReplaceSuffix( ph2pcd_option[PH2PCD_INPUTFILE].arg, ZEO_PCD_SUFFIX, filename, BUFSIZ ) ){
+      ZRUNERROR( "too long file name %s", ph2pcd_option[PH2PCD_INPUTFILE].arg );
+      return false;
+    }
     ph2pcd_option[PH2PCD_OUTPUTFILE].arg = filename;
   }
   zVec3DDataAssignArray( &pointdata, &zShape3DPH(shape)->vert_array );

@@ -547,6 +547,36 @@ void assert_shape3D_signed_dist(void)
   zAssert( zShape3DSignedDistFromPoint, result );
 }
 
+/* the closest point on the boundary of a polyhedron is on its faces also for inside points, and its
+ * distance is the absolute value of the signed distance. */
+void assert_ph3D_boundary_closest(void)
+{
+  zBox3D box;
+  zPH3D ph, empty;
+  zVec3D p, cp, cp2;
+  double d;
+  int i;
+  bool result = true, result_outside = true, result_empty;
+
+  zBox3DCreateAlign( &box, ZVEC3DZERO, 2, 3, 4 );
+  zBox3DToPH( &box, &ph );
+  for( i=0; i<N; i++ ){
+    vec3D_rand( &p, 3 );
+    d = zPH3DBoundaryClosest( &ph, &p, &cp );
+    if( !zIsTiny( d - fabs( zPH3DSignedDistFromPoint( &ph, &p ) ) ) ||
+        !zIsTiny( d - zVec3DDist( &p, &cp ) ) ||
+        !zIsTiny( zBox3DSignedDistFromPoint( &box, &cp ) ) ) result = false;
+    if( !zBox3DPointIsInside( &box, &p, 0 ) &&
+        ( !zIsTiny( zPH3DClosest( &ph, &p, &cp2 ) - d ) || !zVec3DEqual( &cp, &cp2 ) ) ) result_outside = false;
+  }
+  zPH3DInit( &empty );
+  result_empty = zPH3DBoundaryClosest( &empty, &p, &cp ) == HUGE_VAL && zVec3DEqual( &cp, &p );
+  zPH3DDestroy( &ph );
+  zAssert( zPH3DBoundaryClosest, result );
+  zAssert( zPH3DBoundaryClosest (identical with zPH3DClosest outside), result_outside );
+  zAssert( zPH3DBoundaryClosest (no faces), result_empty );
+}
+
 /* the signed distances from points to closed NURBS surfaces of a sphere, an ellipsoid, a cone, a box
  * and a cylinder coincide with those to the original shapes, and the inside checks follow them. The
  * closest points on the surfaces are found also for points around the seams, the poles and the
@@ -655,6 +685,7 @@ int main(void)
   assert_inside_ellips();
   assert_signed_dist_thin();
   assert_shape3D_signed_dist();
+  assert_ph3D_boundary_closest();
   assert_nurbs3D_signed_dist();
   assert_nurbs3D_closed();
   assert_capsule_dist();
