@@ -1,3 +1,4 @@
+2026.12.04. Fixed the tests of zCC3DIntersect, zCC3DSubtract, zCC3DMerge and their convex and non-convex versions for random polyhedra not to translate the given polyhedra in computing their volumes. [test]
 2026.12.04. Added a test of zPH3DReadFileDAE for polylist and triangles with transformations, an invalid URI and no geometry. [test]
 2026.12.04. Added a test of zPH3DBoundaryClosest. [test]
 2026.12.04. Added a method boundaryClosest of zPH3D for C++. [zeo_ph3d]

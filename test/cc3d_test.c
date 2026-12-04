@@ -2,15 +2,16 @@
 
 #define N 100
 
-/* volume of a polyhedron, which is translated to the origin to avoid cancellation. */
-double volume_ph(zPH3D *ph)
+/* volume of a polyhedron, which is computed with respect to the first vertex to avoid cancellation.
+ * The polyhedron is not modified, since it may be used afterward. */
+double volume_ph(const zPH3D *ph)
 {
-  zVec3D o;
+  double v = 0;
   int i;
 
-  zVec3DCopy( zPH3DVert(ph,0), &o );
-  for( i=0; i<zPH3DVertNum(ph); i++ ) zVec3DSubDRC( zPH3DVert(ph,i), &o );
-  return zPH3DVolume( ph );
+  for( i=0; i<zPH3DFaceNum(ph); i++ )
+    v += zTri3DConeVolume( zPH3DFace(ph,i), zPH3DVert(ph,0) );
+  return v;
 }
 
 /* Euler characteristic of a closed triangulated polyhedron. */
