@@ -35,11 +35,19 @@ __ZEO_EXPORT bool zColChkPH3D(zPH3D *ph1, zPH3D *ph2, double margin, zVec3D *p1,
  * The resultant polyhedron is put into \a phcol.
  * \a ph1 and \a ph2 have to be convex, and the normal vectors of their faces have to direct outward.
  * If not, anything might happen.
+ * \notes
+ * This is a textbook implementation of the algorithm, which is kept for education and as a baseline
+ * of comparison. It is slower and less accurate than zCC3DIntersect(), which is recommended in
+ * practical uses; a vertex of the input polyhedra shared by more than three faces makes the convex
+ * hull in the dual space degenerate, so that the computation takes time and the resultant
+ * polyhedron may have vertices very close to each other.
  * \return
  * zIntersectPH3D() returns a pointer \a phcol if it succeeds. If the polyhedra do not intersect, or the
  * intersection is degenerate, namely, the radius of the largest ball inscribed in it is not larger
  * than zTOL times the size of the polyhedra (the maximum distance of their vertices from their
  * centroid), the null pointer is returned.
+ * \sa
+ * zCC3DIntersect
  */
 __ZEO_EXPORT zPH3D *zIntersectPH3D(zPH3D *ph1, zPH3D *ph2, zPH3D *phcol);
 

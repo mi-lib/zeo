@@ -1,3 +1,4 @@
+2026.12.05. Added a note on the positioning of zIntersectPH3D, which recommends zCC3DIntersect. [zeo_col_ph]
 2026.12.05. Added a test of zCC3DIntersect for a numerical dent made by a cut. [test]
 2026.12.05. Fixed _zCC3DClimb not to stop at a numerical dent made by a vertex regarded as on a plane in a former cut. [zeo_cc3d]
 2026.12.04. Fixed the tests of zCC3DIntersect, zCC3DSubtract, zCC3DMerge and their convex and non-convex versions for random polyhedra not to translate the given polyhedra in computing their volumes. [test]
