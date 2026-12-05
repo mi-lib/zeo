@@ -360,11 +360,12 @@ static int _zCC3DClimb(zCC3D *cc, int h, const zPlane3D *plane, double sign, dou
       i = -1;
       continue;
     }
-    /* plateau including tiny edges made by numerical errors */
+    /* plateau including tiny edges made by numerical errors. The margin is twice the tolerance,
+     * since a vertex regarded as on a plane is up to tol away from it, and its distance is taken as 0. */
     g = hp;
     do{
       w = _zCC3DTarget( cc, g );
-      if( _zCC3DV(cc,w)->_visit != cc->_stamp && sign * _zCC3DDist( cc, w, plane ) >= sv - cc->tol ){
+      if( _zCC3DV(cc,w)->_visit != cc->_stamp && sign * _zCC3DDist( cc, w, plane ) >= sv - 2*cc->tol ){
         _zCC3DV(cc,w)->_visit = cc->_stamp;
         if( !_zCC3DIndexPush( queue, _zCC3DHE(cc,g)->next ) ) return -1;
       }
