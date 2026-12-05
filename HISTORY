@@ -1,3 +1,4 @@
+2026.12.05. Reflected new specification of zeda-makefile-gen.
 2026.12.05. Added tests of zPH3DIsConvex for an empty polyhedron and tetrahedra with a degenerate face. [test]
 2026.12.05. Fixed the test of zPH3DIsConvex for non-convex polyhedra to dimple a convex hull of points on a spheroid at a face. [test]
 2026.12.05. Added a note on the positioning of zIntersectPH3D, which recommends zCC3DIntersect. [zeo_col_ph]
