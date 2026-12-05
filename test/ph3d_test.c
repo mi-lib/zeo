@@ -229,41 +229,102 @@ void create_tetrahedron(zPH3D *ph, int offset, double x)
   zTri3DCreate( zPH3DFace(ph,offset+3), zPH3DVert(ph,offset+1), zPH3DVert(ph,offset+2), zPH3DVert(ph,offset+3) );
 }
 
-void assert_ph3d_is_convex(void)
+/* convex hull of points on a spheroid centered at the origin, which is always convex. */
+void create_spheroid_ph(zPH3D *ph, int n, double r, double rz)
 {
   zVec3DData data;
-  zVec3D p, c;
-  zPH3D ph;
+  zVec3D p;
+  int i;
+
+  zVec3DDataInitList( &data );
+  for( i=0; i<n; i++ ){
+    zVec3DCreatePolar( &p, 1, acos( zRandF(-1,1) ), zRandF(-zPI,zPI) );
+    zVec3DCreate( &p, r * p.c.x, r * p.c.y, rz * p.c.z );
+    zVec3DDataAdd( &data, &p );
+  }
+  zVec3DDataConvexHull( &data, ph );
+  zVec3DDataDestroy( &data );
+}
+
+/* a polyhedron dimpled at a face, which is divided into three triangles by its barycenter pulled toward
+ * a point strictly inside of the polyhedron. The pulled point is strictly inside of the convex hull,
+ * so that the dimpled polyhedron is never convex, and the dimple does not intersect the other faces. */
+bool dimple_ph(const zPH3D *src, int f, const zVec3D *center, double ratio, zPH3D *dest)
+{
+  zVec3D g;
+  int i, j, n, id[3];
+
+  if( !zPH3DAlloc( dest, ( n = zPH3DVertNum(src) ) + 1, zPH3DFaceNum(src) + 2 ) ) return false;
+  for( i=0; i<n; i++ ) zVec3DCopy( zPH3DVert(src,i), zPH3DVert(dest,i) );
+  zTri3DBarycenter( zPH3DFace(src,f), &g );
+  zVec3DInterDiv( &g, center, ratio, zPH3DVert(dest,n) );
+  for( i=0; i<3; i++ ) id[i] = zPH3DFaceVert(src,f,i) - zPH3DVertBuf(src);
+  for( j=0, i=0; i<zPH3DFaceNum(src); i++ ){
+    if( i == f ) continue;
+    zTri3DCreate( zPH3DFace(dest,j++), zPH3DVert(dest,zPH3DFaceVert(src,i,0)-zPH3DVertBuf(src)),
+      zPH3DVert(dest,zPH3DFaceVert(src,i,1)-zPH3DVertBuf(src)), zPH3DVert(dest,zPH3DFaceVert(src,i,2)-zPH3DVertBuf(src)) );
+  }
+  for( i=0; i<3; i++ )
+    zTri3DCreate( zPH3DFace(dest,j++), zPH3DVert(dest,n), zPH3DVert(dest,id[i]), zPH3DVert(dest,id[(i+1)%3]) );
+  return true;
+}
+
+/* a tetrahedron with a degenerate face: the edge between the vertices 0 and 1 is divided by its
+ * midpoint 4, and the face ( 0, 4, 1 ) of zero area is inserted on the other side of the edge. */
+void create_tetrahedron_degenerate(zPH3D *ph)
+{
+  zPH3DAlloc( ph, 5, 6 );
+  zVec3DCreate( zPH3DVert(ph,0), 0, 0, 0 );
+  zVec3DCreate( zPH3DVert(ph,1), 1, 0, 0 );
+  zVec3DCreate( zPH3DVert(ph,2), 0, 1, 0 );
+  zVec3DCreate( zPH3DVert(ph,3), 0, 0, 1 );
+  zVec3DCreate( zPH3DVert(ph,4), 0.5, 0, 0 );
+  zTri3DCreate( zPH3DFace(ph,0), zPH3DVert(ph,0), zPH3DVert(ph,2), zPH3DVert(ph,4) );
+  zTri3DCreate( zPH3DFace(ph,1), zPH3DVert(ph,4), zPH3DVert(ph,2), zPH3DVert(ph,1) );
+  zTri3DCreate( zPH3DFace(ph,2), zPH3DVert(ph,0), zPH3DVert(ph,4), zPH3DVert(ph,1) );
+  zTri3DCreate( zPH3DFace(ph,3), zPH3DVert(ph,0), zPH3DVert(ph,1), zPH3DVert(ph,3) );
+  zTri3DCreate( zPH3DFace(ph,4), zPH3DVert(ph,0), zPH3DVert(ph,3), zPH3DVert(ph,2) );
+  zTri3DCreate( zPH3DFace(ph,5), zPH3DVert(ph,1), zPH3DVert(ph,2), zPH3DVert(ph,3) );
+}
+
+void assert_ph3d_is_convex(void)
+{
+  zVec3D c;
+  zPH3D ph, phd;
   zSphere3D sphere;
-  int i, j;
+  int i;
   double scale;
-  const int testnum = 100, pointnum = 100;
-  bool result_convex = true, result_dented = true, result_sphere = true, result_apart, result_nonmanifold;
+  const int testnum = 100;
+  bool result_convex = true, result_dimpled = true, result_sphere = true, result_empty;
+  bool result_degenerate, result_degenerate_dimpled, result_apart, result_nonmanifold;
 
   for( i=0; i<testnum; i++ ){
+    /* a convex polyhedron and the one dimpled at a face */
     scale = pow( 10, zRandF(-3,3) );
-    zVec3DDataInitList( &data );
-    for( j=0; j<pointnum; j++ ){
-      zVec3DCreate( &p, zRandF(-scale,scale), zRandF(-scale,scale), zRandF(-scale,scale) );
-      zVec3DDataAdd( &data, &p );
-    }
-    zVec3DDataConvexHull( &data, &ph );
-    zVec3DDataDestroy( &data );
+    create_spheroid_ph( &ph, zRandI(4,30), scale, scale * zRandF(0.2,5) );
     if( !zPH3DIsConvex( &ph ) ) result_convex = false;
-    /* a vertex pushed toward the barycenter, which makes the polyhedron non-convex */
+    /* the center of the spheroid might be outside of the convex hull of a few points */
     zPH3DBarycenter( &ph, &c );
-    j = zRandI( 0, zPH3DVertNum(&ph)-1 );
-    zVec3DMid( zPH3DVert(&ph,j), &c, &p );
-    zVec3DCopy( &p, zPH3DVert(&ph,j) );
-    for( j=0; j<zPH3DFaceNum(&ph); j++ ) zTri3DCalcNorm( zPH3DFace(&ph,j) );
-    if( zPH3DIsConvex( &ph ) ) result_dented = false;
+    if( !dimple_ph( &ph, zRandI(0,zPH3DFaceNum(&ph)-1), &c, zRandF(0.1,0.5), &phd ) ||
+        !zPH3DIsClosed( &phd ) || zPH3DIsConvex( &phd ) ) result_dimpled = false;
+    zPH3DDestroy( &phd );
     zPH3DDestroy( &ph );
-    /* a polyhedron converted from a sphere */
+    /* a polyhedron converted from a sphere, which has coplanar adjacent faces */
     zSphere3DCreate( &sphere, ZVEC3DZERO, scale, zRandI(4,64) );
     zSphere3DToPH( &sphere, &ph );
     if( !zPH3DIsConvex( &ph ) ) result_sphere = false;
     zPH3DDestroy( &ph );
   }
+  /* empty polyhedron */
+  zPH3DInit( &ph );
+  result_empty = !zPH3DIsConvex( &ph );
+  /* a tetrahedron with a degenerate face, and the one dimpled at another face */
+  create_tetrahedron_degenerate( &ph );
+  result_degenerate = zPH3DIsClosed( &ph ) && zPH3DIsConvex( &ph );
+  zPH3DBarycenter( &ph, &c );
+  result_degenerate_dimpled = dimple_ph( &ph, 5, &c, 0.5, &phd ) && zPH3DIsClosed( &phd ) && !zPH3DIsConvex( &phd );
+  zPH3DDestroy( &phd );
+  zPH3DDestroy( &ph );
   /* two tetrahedra apart from each other */
   zPH3DAlloc( &ph, 8, 8 );
   create_tetrahedron( &ph, 0, 0 );
@@ -286,9 +347,12 @@ void assert_ph3d_is_convex(void)
   }
   result_nonmanifold = zPH3DIsClosed( &ph ) && !zPH3DIsConvex( &ph );
   zPH3DDestroy( &ph );
-  zAssert( zPH3DIsConvex (convex hulls), result_convex );
-  zAssert( zPH3DIsConvex (dented polyhedra), result_dented );
+  zAssert( zPH3DIsConvex (convex hulls of points on spheroids), result_convex );
+  zAssert( zPH3DIsConvex (dimpled polyhedra), result_dimpled );
   zAssert( zPH3DIsConvex (spheres), result_sphere );
+  zAssert( zPH3DIsConvex (empty polyhedron), result_empty );
+  zAssert( zPH3DIsConvex (tetrahedron with a degenerate face), result_degenerate );
+  zAssert( zPH3DIsConvex (dimpled tetrahedron with a degenerate face), result_degenerate_dimpled );
   zAssert( zPH3DIsConvex (two separate tetrahedra), result_apart );
   zAssert( zPH3DIsConvex (two tetrahedra sharing an edge), result_nonmanifold );
 }

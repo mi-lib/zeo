@@ -1,3 +1,5 @@
+2026.12.05. Added tests of zPH3DIsConvex for an empty polyhedron and tetrahedra with a degenerate face. [test]
+2026.12.05. Fixed the test of zPH3DIsConvex for non-convex polyhedra to dimple a convex hull of points on a spheroid at a face. [test]
 2026.12.05. Added a note on the positioning of zIntersectPH3D, which recommends zCC3DIntersect. [zeo_col_ph]
 2026.12.05. Added a test of zCC3DIntersect for a numerical dent made by a cut. [test]
 2026.12.05. Fixed _zCC3DClimb not to stop at a numerical dent made by a vertex regarded as on a plane in a former cut. [zeo_cc3d]
