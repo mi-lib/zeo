@@ -10,8 +10,16 @@
 
 #include <zeo/zeo_ph3d.h>
 
+/* readers of a value of each type in PLY files, which return the number of values read, namely,
+ * 1 if they succeed, or 0 otherwise. */
+
 #define ZEO_PLY_DEF_FREAD_DOUBLE( type ) \
-static double zPLY_fread_double_##type(FILE *fp){ return (double)fread_##type( fp ); }
+static size_t zPLY_fread_double_##type(FILE *fp, double *val){\
+  type v;\
+  if( !fread_##type( fp, &v ) ) return 0;\
+  *val = (double)v;\
+  return 1;\
+}
 
 ZEO_PLY_DEF_FREAD_DOUBLE( byte )
 ZEO_PLY_DEF_FREAD_DOUBLE( word )
@@ -20,7 +28,12 @@ ZEO_PLY_DEF_FREAD_DOUBLE( float )
 ZEO_PLY_DEF_FREAD_DOUBLE( double )
 
 #define ZEO_PLY_DEF_FREAD_DOUBLE_REV( type ) \
-static double zPLY_fread_double_##type##_rev(FILE *fp){ return (double)fread_##type##_rev( fp ); }
+static size_t zPLY_fread_double_##type##_rev(FILE *fp, double *val){\
+  type v;\
+  if( !fread_##type##_rev( fp, &v ) ) return 0;\
+  *val = (double)v;\
+  return 1;\
+}
 
 ZEO_PLY_DEF_FREAD_DOUBLE_REV( word )
 ZEO_PLY_DEF_FREAD_DOUBLE_REV( dword )
@@ -28,7 +41,12 @@ ZEO_PLY_DEF_FREAD_DOUBLE_REV( float )
 ZEO_PLY_DEF_FREAD_DOUBLE_REV( double )
 
 #define ZEO_PLY_DEF_FREAD_INT( type ) \
-static int zPLY_fread_int_##type(FILE *fp){ return (int)fread_##type( fp ); }
+static size_t zPLY_fread_int_##type(FILE *fp, int *val){\
+  type v;\
+  if( !fread_##type( fp, &v ) ) return 0;\
+  *val = (int)v;\
+  return 1;\
+}
 
 ZEO_PLY_DEF_FREAD_INT( byte )
 ZEO_PLY_DEF_FREAD_INT( word )
@@ -37,32 +55,35 @@ ZEO_PLY_DEF_FREAD_INT( float )
 ZEO_PLY_DEF_FREAD_INT( double )
 
 #define ZEO_PLY_DEF_FREAD_INT_REV( type ) \
-static int zPLY_fread_int_##type##_rev(FILE *fp){ return (int)fread_##type##_rev( fp ); }
+static size_t zPLY_fread_int_##type##_rev(FILE *fp, int *val){\
+  type v;\
+  if( !fread_##type##_rev( fp, &v ) ) return 0;\
+  *val = (int)v;\
+  return 1;\
+}
 
 ZEO_PLY_DEF_FREAD_INT_REV( word )
 ZEO_PLY_DEF_FREAD_INT_REV( dword )
 ZEO_PLY_DEF_FREAD_INT_REV( float )
 ZEO_PLY_DEF_FREAD_INT_REV( double )
 
-static double zPLY_fread_ASCII_double_int(FILE *fp){
-  int val;
-  zFInt( fp, &val );
-  return (double)val;
+static size_t zPLY_fread_ASCII_double_int(FILE *fp, double *val){
+  int v;
+  if( !zFInt( fp, &v ) ) return 0;
+  *val = (double)v;
+  return 1;
 }
-static double zPLY_fread_ASCII_double_double(FILE *fp){
-  double val;
-  zFDouble( fp, &val );
-  return val;
+static size_t zPLY_fread_ASCII_double_double(FILE *fp, double *val){
+  return zFDouble( fp, val ) ? 1 : 0;
 }
-static int zPLY_fread_ASCII_int_int(FILE *fp){
-  int val;
-  zFInt( fp, &val );
-  return val;
+static size_t zPLY_fread_ASCII_int_int(FILE *fp, int *val){
+  return zFInt( fp, val ) ? 1 : 0;
 }
-static int zPLY_fread_ASCII_int_double(FILE *fp){
-  double val;
-  zFDouble( fp, &val );
-  return (int)val;
+static size_t zPLY_fread_ASCII_int_double(FILE *fp, int *val){
+  double v;
+  if( !zFDouble( fp, &v ) ) return 0;
+  *val = (int)v;
+  return 1;
 }
 
 typedef enum{
@@ -94,8 +115,8 @@ static const char *zeo_ply_prp_type_name[] = {
 typedef struct{
   const char *typestr;
   zPLYDATA type;
-  double (* read_double)(FILE*);
-  int (* read_int)(FILE*);
+  size_t (* read_double)(FILE*,double*);
+  size_t (* read_int)(FILE*,int*);
 } zPLYPrp;
 
 typedef enum{
@@ -181,44 +202,44 @@ static void _zPLYInit(zPLY *ply)
 
 static void _zPLYPrpInit(zPLY *ply)
 {
-  double (* read_double_ASCII[])(FILE*) = {
+  size_t (* read_double_ASCII[])(FILE*,double*) = {
     zPLY_fread_ASCII_double_int,    zPLY_fread_ASCII_double_int,
     zPLY_fread_ASCII_double_int,    zPLY_fread_ASCII_double_int,
     zPLY_fread_ASCII_double_int,    zPLY_fread_ASCII_double_int,
     zPLY_fread_ASCII_double_double, zPLY_fread_ASCII_double_double,
     NULL };
-  double (* read_double_bin[])(FILE*) = {
+  size_t (* read_double_bin[])(FILE*,double*) = {
     zPLY_fread_double_byte,         zPLY_fread_double_byte,
     zPLY_fread_double_word,         zPLY_fread_double_word,
     zPLY_fread_double_dword,        zPLY_fread_double_dword,
     zPLY_fread_double_float,        zPLY_fread_double_double,
     NULL };
-  double (* read_double_bin_rev[])(FILE*) = {
+  size_t (* read_double_bin_rev[])(FILE*,double*) = {
     zPLY_fread_double_byte,         zPLY_fread_double_byte,
     zPLY_fread_double_word_rev,     zPLY_fread_double_word_rev,
     zPLY_fread_double_dword_rev,    zPLY_fread_double_dword_rev,
     zPLY_fread_double_float_rev,    zPLY_fread_double_double_rev,
     NULL };
-  int (* read_int_ASCII[])(FILE*) = {
+  size_t (* read_int_ASCII[])(FILE*,int*) = {
     zPLY_fread_ASCII_int_int,       zPLY_fread_ASCII_int_int,
     zPLY_fread_ASCII_int_int,       zPLY_fread_ASCII_int_int,
     zPLY_fread_ASCII_int_int,       zPLY_fread_ASCII_int_int,
     zPLY_fread_ASCII_int_double,    zPLY_fread_ASCII_int_double,
     NULL };
-  int (* read_int_bin[])(FILE*) = {
+  size_t (* read_int_bin[])(FILE*,int*) = {
     zPLY_fread_int_byte,            zPLY_fread_int_byte,
     zPLY_fread_int_word,            zPLY_fread_int_word,
     zPLY_fread_int_dword,           zPLY_fread_int_dword,
     zPLY_fread_int_float,           zPLY_fread_int_double,
     NULL };
-  int (* read_int_bin_rev[])(FILE*) = {
+  size_t (* read_int_bin_rev[])(FILE*,int*) = {
     zPLY_fread_int_byte,            zPLY_fread_int_byte,
     zPLY_fread_int_word_rev,        zPLY_fread_int_word_rev,
     zPLY_fread_int_dword_rev,       zPLY_fread_int_dword_rev,
     zPLY_fread_int_float_rev,       zPLY_fread_int_double_rev,
     NULL };
-  double (** read_double)(FILE*) = NULL;
-  int (** read_int)(FILE*) = NULL;
+  size_t (** read_double)(FILE*,double*) = NULL;
+  size_t (** read_int)(FILE*,int*) = NULL;
   int i;
 
   switch( ply->format ){
@@ -424,7 +445,7 @@ static bool _zPH3DFReadPLYVert(FILE *fp, zPH3D *ph, zPLY *ply, zPLYElement *elem
         ZRUNERROR( ZEO_ERR_PLY_UNSUPPORTED );
         return false;
       }
-      val = elem->prp[j]->read_double( fp );
+      if( !elem->prp[j]->read_double( fp, &val ) ) return false;
       _zPH3DSetPLYVert( ph, ply, i, j, val );
     }
     zeo_ph_echo_while_reading ? eprintf( "\r%d/%d vertex", i, elem->num ) : 0;
@@ -439,18 +460,19 @@ static bool _zPH3DFReadPLYFace(FILE *fp, zPH3D *ph, zPLY *ply, zPLYElement *elem
   int nv; /* number of vertices of a face */
   int nf = 0; /* number of faces */
   int v1, v2, v3; /* vertex indices */
+  double dummy;
   long pos;
 
   pos = ftell( fp );
   for( i=0; i<elem->num; i++ ){
     for( j=0; j<elem->prpnum; j++ ){
       if( elem->prp[j]->type != ZEO_PLY_DATA_LIST ){
-        elem->prp[j]->read_double( fp ); /* discard data */
+        if( !elem->prp[j]->read_double( fp, &dummy ) ) return false; /* discard data */
         continue;
       }
-      nv = ply->facelistnum->read_int( fp );
+      if( !ply->facelistnum->read_int( fp, &nv ) ) return false;
       for( k=0; k<nv; k++ )
-        ply->facelistelem->read_int( fp );
+        if( !ply->facelistelem->read_int( fp, &v1 ) ) return false;
       nf += zMax( nv - 2, 0 );
     }
   }
@@ -462,17 +484,18 @@ static bool _zPH3DFReadPLYFace(FILE *fp, zPH3D *ph, zPLY *ply, zPLYElement *elem
   for( i=0; i<elem->num; i++ ){
     for( j=0; j<elem->prpnum; j++ ){
       if( elem->prp[j]->type != ZEO_PLY_DATA_LIST ){
-        elem->prp[j]->read_double( fp ); /* discard data again */
+        if( !elem->prp[j]->read_double( fp, &dummy ) ) return false; /* discard data again */
         continue;
       }
-      nv = ply->facelistnum->read_int( fp );
+      if( !ply->facelistnum->read_int( fp, &nv ) ) return false;
       if( --nv < 0 ) continue;
-      v1 = ply->facelistelem->read_int( fp );
+      if( !ply->facelistelem->read_int( fp, &v1 ) ) return false;
       if( --nv < 0 ) continue;
-      v2 = ply->facelistelem->read_int( fp );
+      if( !ply->facelistelem->read_int( fp, &v2 ) ) return false;
       for( k=0; k<nv; k++ ){
-        v3 = ply->facelistelem->read_int( fp );
+        if( !ply->facelistelem->read_int( fp, &v3 ) ) return false;
         zTri3DCreate( zPH3DFace(ph,nf++), zPH3DVert(ph,v1), zPH3DVert(ph,v2), zPH3DVert(ph,v3) );
+        v2 = v3; /* fan triangulation of a polygon */
       }
     }
     zeo_ph_echo_while_reading ? eprintf( "\r%d/%d face", i, elem->num ) : 0;
@@ -484,25 +507,27 @@ static bool _zPH3DFReadPLYFace(FILE *fp, zPH3D *ph, zPLY *ply, zPLYElement *elem
 static bool _zPH3DFReadPLYRangeGrid(FILE *fp, zPH3D *ph, zPLY *ply, zPLYElement *elem)
 {
   int i, j, k;
-  int ni;
+  int ni, idx;
+  double dummy;
 
   for( i=0; i<elem->num; i++ ){
     for( j=0; j<elem->prpnum; j++ ){
       if( elem->prp[j]->type != ZEO_PLY_DATA_LIST ){
-        elem->prp[j]->read_double( fp ); /* discard data */
+        if( !elem->prp[j]->read_double( fp, &dummy ) ) return false; /* discard data */
         continue;
       }
-      if( ( ni = ply->facelistnum->read_int( fp ) ) > 0 ) /* a vertex exists in the grid. */
-        for( k=0; k<ni; k++ )
-          ply->facelistnum->read_int( fp ); /* discard data */
+      if( !ply->facelistnum->read_int( fp, &ni ) ) return false;
+      for( k=0; k<ni; k++ ) /* vertices in the grid */
+        if( !ply->facelistnum->read_int( fp, &idx ) ) return false; /* discard data */
     }
   }
-  return true; /* dummy */
+  return true;
 }
 
 static bool _zPH3DFReadPLYElem(FILE *fp, zPH3D *ph, zPLY *ply, zPLYElement *elem)
 {
   int i, j;
+  double dummy;
 
   for( i=0; i<elem->num; i++ ){
     for( j=0; j<elem->prpnum; j++ ){
@@ -510,7 +535,7 @@ static bool _zPH3DFReadPLYElem(FILE *fp, zPH3D *ph, zPLY *ply, zPLYElement *elem
         ZRUNERROR( ZEO_ERR_PLY_UNSUPPORTED );
         return false;
       }
-      elem->prp[j]->read_double( fp ); /* discard data */
+      if( !elem->prp[j]->read_double( fp, &dummy ) ) return false; /* discard data */
     }
   }
   return true;
@@ -549,10 +574,10 @@ zPH3D *zPH3DReadFilePLY(zPH3D *ph, const char *filename)
     ZOPENERROR( filename );
     return NULL;
   }
-  if( !_zPLYIsValid( fp ) ) return NULL;
+  if( !_zPLYIsValid( fp ) ) goto FAILURE;
   if( !_zPLYFReadHeader( fp, &ply ) ){
     ZRUNERROR( ZEO_ERR_PLY_INCOMPLETE );
-    return NULL;
+    goto FAILURE;
   }
   if( ply.format == ZEO_PLY_FORMAT_BIN || ply.format == ZEO_PLY_FORMAT_BIN_REV ){
     pos = ftell ( fp );
@@ -566,10 +591,14 @@ zPH3D *zPH3DReadFilePLY(zPH3D *ph, const char *filename)
   zPH3DInit( ph );
   if( !_zPH3DFReadPLYData( fp, ph, &ply ) ){
     ZRUNERROR( ZEO_ERR_PLY_INCOMPLETE );
-    return NULL;
+    zPH3DDestroy( ph );
+    goto FAILURE;
   }
   fclose( fp );
   return ph;
+ FAILURE:
+  fclose( fp );
+  return NULL;
 }
 
 static void _zPH3DFWritePLYHeader(FILE *fp, zPH3D *ph, const char *format)

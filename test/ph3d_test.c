@@ -357,6 +357,46 @@ void assert_ph3d_is_convex(void)
   zAssert( zPH3DIsConvex (two tetrahedra sharing an edge), result_nonmanifold );
 }
 
+/* a box [0,2]x[0,3]x[0,4] of quadrangles and triangles in binary big endian, with values of various
+ * types and data to be skipped, and the same file truncated. */
+#define PLY_TEST_FILE           "ph3d_test.ply"
+#define PLY_TEST_FILE_TRUNCATED "ph3d_test_truncated.ply"
+#define PLY_TEST_FILE_OUT       "ph3d_test_out.ply"
+
+bool check_ply_box(zPH3D *ph)
+{
+  zVec3D v;
+
+  return zPH3DVertNum(ph) == 8 && zPH3DFaceNum(ph) == 12 && zPH3DIsClosed( ph ) &&
+         zIsTiny( zPH3DVolume( ph ) - 24 ) &&
+         zVec3DEqual( zPH3DVert(ph,7), zVec3DCreate( &v, 2, 3, 4 ) );
+}
+
+void assert_ph3d_read_ply(void)
+{
+  zPH3D ph, ph_out;
+  bool result, result_truncated, result_ascii = false, result_bin = false;
+
+  if( ( result = zPH3DReadFilePLY( &ph, PLY_TEST_FILE ) != NULL ) ){
+    result = check_ply_box( &ph );
+    if( zPH3DWriteFilePLY_ASCII( &ph, PLY_TEST_FILE_OUT ) && zPH3DReadFilePLY( &ph_out, PLY_TEST_FILE_OUT ) ){
+      result_ascii = check_ply_box( &ph_out );
+      zPH3DDestroy( &ph_out );
+    }
+    if( zPH3DWriteFilePLY_Bin( &ph, PLY_TEST_FILE_OUT ) && zPH3DReadFilePLY( &ph_out, PLY_TEST_FILE_OUT ) ){
+      result_bin = check_ply_box( &ph_out );
+      zPH3DDestroy( &ph_out );
+    }
+    remove( PLY_TEST_FILE_OUT );
+    zPH3DDestroy( &ph );
+  }
+  result_truncated = zPH3DReadFilePLY( &ph, PLY_TEST_FILE_TRUNCATED ) == NULL;
+  zAssert( zPH3DReadFilePLY, result );
+  zAssert( zPH3DReadFilePLY (truncated file), result_truncated );
+  zAssert( zPH3DWriteFilePLY_ASCII + zPH3DReadFilePLY, result_ascii );
+  zAssert( zPH3DWriteFilePLY_Bin + zPH3DReadFilePLY, result_bin );
+}
+
 #ifdef __ZEO_USE_DAE
 #define DAE_TEST_FILE "ph3d_test.dae"
 
@@ -470,6 +510,7 @@ int main(int argc, char *argv[])
   assert_ph3d_aabb();
   assert_ph3d_is_closed();
   assert_ph3d_is_convex();
+  assert_ph3d_read_ply();
 #ifdef __ZEO_USE_DAE
   assert_ph3d_read_dae();
 #endif /* __ZEO_USE_DAE */

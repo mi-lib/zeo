@@ -1,3 +1,8 @@
+2026.12.08. Added tests of zPH3DReadFilePLY, zPH3DWriteFilePLY_ASCII and zPH3DWriteFilePLY_Bin with a binary big-endian file and the truncated one. [test]
+2026.12.08. Fixed _zPH3DFReadPLYFace to triangulate a polygon by a fan correctly. [zeo_ph3d_ply]
+2026.12.08. Fixed zPH3DReadFilePLY to close the file and to destroy the polyhedron if it fails. [zeo_ph3d_ply]
+2026.12.08. Fixed zPH3DReadFilePLY to fail for a truncated file. [zeo_ph3d_ply]
+2026.12.08. Reflected the new specification of float_* in ZEDA. [zeo_ph3d_ply]
 2026.12.05. Reflected new specification of zeda-makefile-gen.
 2026.12.05. Added tests of zPH3DIsConvex for an empty polyhedron and tetrahedra with a degenerate face. [test]
 2026.12.05. Fixed the test of zPH3DIsConvex for non-convex polyhedra to dimple a convex hull of points on a spheroid at a face. [test]
