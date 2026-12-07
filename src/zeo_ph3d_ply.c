@@ -22,8 +22,11 @@ static size_t zPLY_fread_double_##type(FILE *fp, double *val){\
 }
 
 ZEO_PLY_DEF_FREAD_DOUBLE( byte )
+ZEO_PLY_DEF_FREAD_DOUBLE( ubyte )
 ZEO_PLY_DEF_FREAD_DOUBLE( word )
+ZEO_PLY_DEF_FREAD_DOUBLE( uword )
 ZEO_PLY_DEF_FREAD_DOUBLE( dword )
+ZEO_PLY_DEF_FREAD_DOUBLE( udword )
 ZEO_PLY_DEF_FREAD_DOUBLE( float )
 ZEO_PLY_DEF_FREAD_DOUBLE( double )
 
@@ -36,7 +39,9 @@ static size_t zPLY_fread_double_##type##_rev(FILE *fp, double *val){\
 }
 
 ZEO_PLY_DEF_FREAD_DOUBLE_REV( word )
+ZEO_PLY_DEF_FREAD_DOUBLE_REV( uword )
 ZEO_PLY_DEF_FREAD_DOUBLE_REV( dword )
+ZEO_PLY_DEF_FREAD_DOUBLE_REV( udword )
 ZEO_PLY_DEF_FREAD_DOUBLE_REV( float )
 ZEO_PLY_DEF_FREAD_DOUBLE_REV( double )
 
@@ -49,8 +54,11 @@ static size_t zPLY_fread_int_##type(FILE *fp, int *val){\
 }
 
 ZEO_PLY_DEF_FREAD_INT( byte )
+ZEO_PLY_DEF_FREAD_INT( ubyte )
 ZEO_PLY_DEF_FREAD_INT( word )
+ZEO_PLY_DEF_FREAD_INT( uword )
 ZEO_PLY_DEF_FREAD_INT( dword )
+ZEO_PLY_DEF_FREAD_INT( udword )
 ZEO_PLY_DEF_FREAD_INT( float )
 ZEO_PLY_DEF_FREAD_INT( double )
 
@@ -63,7 +71,9 @@ static size_t zPLY_fread_int_##type##_rev(FILE *fp, int *val){\
 }
 
 ZEO_PLY_DEF_FREAD_INT_REV( word )
+ZEO_PLY_DEF_FREAD_INT_REV( uword )
 ZEO_PLY_DEF_FREAD_INT_REV( dword )
+ZEO_PLY_DEF_FREAD_INT_REV( udword )
 ZEO_PLY_DEF_FREAD_INT_REV( float )
 ZEO_PLY_DEF_FREAD_INT_REV( double )
 
@@ -205,19 +215,19 @@ static void _zPLYPrpInit(zPLY *ply)
   size_t (* read_double_ASCII[])(FILE*,double*) = {
     zPLY_fread_ASCII_double_int,    zPLY_fread_ASCII_double_int,
     zPLY_fread_ASCII_double_int,    zPLY_fread_ASCII_double_int,
-    zPLY_fread_ASCII_double_int,    zPLY_fread_ASCII_double_int,
+    zPLY_fread_ASCII_double_int,    zPLY_fread_ASCII_double_double,
     zPLY_fread_ASCII_double_double, zPLY_fread_ASCII_double_double,
     NULL };
   size_t (* read_double_bin[])(FILE*,double*) = {
-    zPLY_fread_double_byte,         zPLY_fread_double_byte,
-    zPLY_fread_double_word,         zPLY_fread_double_word,
-    zPLY_fread_double_dword,        zPLY_fread_double_dword,
+    zPLY_fread_double_byte,         zPLY_fread_double_ubyte,
+    zPLY_fread_double_word,         zPLY_fread_double_uword,
+    zPLY_fread_double_dword,        zPLY_fread_double_udword,
     zPLY_fread_double_float,        zPLY_fread_double_double,
     NULL };
   size_t (* read_double_bin_rev[])(FILE*,double*) = {
-    zPLY_fread_double_byte,         zPLY_fread_double_byte,
-    zPLY_fread_double_word_rev,     zPLY_fread_double_word_rev,
-    zPLY_fread_double_dword_rev,    zPLY_fread_double_dword_rev,
+    zPLY_fread_double_byte,         zPLY_fread_double_ubyte,
+    zPLY_fread_double_word_rev,     zPLY_fread_double_uword_rev,
+    zPLY_fread_double_dword_rev,    zPLY_fread_double_udword_rev,
     zPLY_fread_double_float_rev,    zPLY_fread_double_double_rev,
     NULL };
   size_t (* read_int_ASCII[])(FILE*,int*) = {
@@ -227,15 +237,15 @@ static void _zPLYPrpInit(zPLY *ply)
     zPLY_fread_ASCII_int_double,    zPLY_fread_ASCII_int_double,
     NULL };
   size_t (* read_int_bin[])(FILE*,int*) = {
-    zPLY_fread_int_byte,            zPLY_fread_int_byte,
-    zPLY_fread_int_word,            zPLY_fread_int_word,
-    zPLY_fread_int_dword,           zPLY_fread_int_dword,
+    zPLY_fread_int_byte,            zPLY_fread_int_ubyte,
+    zPLY_fread_int_word,            zPLY_fread_int_uword,
+    zPLY_fread_int_dword,           zPLY_fread_int_udword,
     zPLY_fread_int_float,           zPLY_fread_int_double,
     NULL };
   size_t (* read_int_bin_rev[])(FILE*,int*) = {
-    zPLY_fread_int_byte,            zPLY_fread_int_byte,
-    zPLY_fread_int_word_rev,        zPLY_fread_int_word_rev,
-    zPLY_fread_int_dword_rev,       zPLY_fread_int_dword_rev,
+    zPLY_fread_int_byte,            zPLY_fread_int_ubyte,
+    zPLY_fread_int_word_rev,        zPLY_fread_int_uword_rev,
+    zPLY_fread_int_dword_rev,       zPLY_fread_int_udword_rev,
     zPLY_fread_int_float_rev,       zPLY_fread_int_double_rev,
     NULL };
   size_t (** read_double)(FILE*,double*) = NULL;

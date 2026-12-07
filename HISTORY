@@ -1,3 +1,6 @@
+2026.12.08. Modified the test of zPH3DReadFilePLY to read values of uchar and ushort beyond the ranges of char and short. [test]
+2026.12.08. Fixed zPH3DReadFilePLY to read values of uchar, ushort and uint in ASCII and binary files as unsigned values. [zeo_ph3d_ply]
+2026.12.08. Added zPLY_fread_double_ubyte, zPLY_fread_double_uword, zPLY_fread_double_uword_rev, zPLY_fread_double_udword, zPLY_fread_double_udword_rev, zPLY_fread_int_ubyte, zPLY_fread_int_uword, zPLY_fread_int_uword_rev, zPLY_fread_int_udword, and zPLY_fread_int_udword_rev. [zeo_ph3d_ply]
 2026.12.08. Added tests of zPH3DReadFilePLY, zPH3DWriteFilePLY_ASCII and zPH3DWriteFilePLY_Bin with a binary big-endian file and the truncated one. [test]
 2026.12.08. Fixed _zPH3DFReadPLYFace to triangulate a polygon by a fan correctly. [zeo_ph3d_ply]
 2026.12.08. Fixed zPH3DReadFilePLY to close the file and to destroy the polyhedron if it fails. [zeo_ph3d_ply]
