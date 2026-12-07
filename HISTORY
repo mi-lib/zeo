@@ -1,3 +1,8 @@
+2026.12.08. Added tests of zVec3DTreePart, zVec3DTreeNN, zVec3DTreeVicinity, zVec3DTreeToArray, zVec3DTreeToList and zVec3DTreeToData for an empty tree. [test]
+2026.12.08. Fixed the test of zVec3DTreeVicinity and zVec3DOctreeVicinity to add points to be searched correctly. [test]
+2026.12.08. Fixed zVec3DTreePart, zVec3DTreeNN, zVec3DTreeVicinity, zVec3DTreeToArray, zVec3DTreeToList, zVec3DTreeToData, zVec3DTreeFPrint and zVec3DTreeValueFPrint not to access the point of the root and an invalid split axis of an empty tree. [zeo_vec3d_tree]
+2026.12.08. Added _zVec3DTreeIsEmpty and _zVec3DTreeValueFPrint. [zeo_vec3d_tree]
+2026.12.08. Modified zVec3DTreeDataInit to initialize the point to the zero vector. [zeo_vec3d_tree]
 2026.12.08. Modified the test of zPH3DReadFilePLY to read values of uchar and ushort beyond the ranges of char and short. [test]
 2026.12.08. Fixed zPH3DReadFilePLY to read values of uchar, ushort and uint in ASCII and binary files as unsigned values. [zeo_ph3d_ply]
 2026.12.08. Added zPLY_fread_double_ubyte, zPLY_fread_double_uword, zPLY_fread_double_uword_rev, zPLY_fread_double_udword, zPLY_fread_double_udword_rev, zPLY_fread_int_ubyte, zPLY_fread_int_uword, zPLY_fread_int_uword_rev, zPLY_fread_int_udword, and zPLY_fread_int_udword_rev. [zeo_ph3d_ply]

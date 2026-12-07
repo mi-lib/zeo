@@ -46,7 +46,8 @@ __ZEO_EXPORT zVec3DTree *zVec3DTreeAddPoint(zVec3DTree *tree, const zVec3D *poin
  *
  * zVec3DTreePart() finds a partition in which a 3D point \a point is contained of a 3D vector tree \a tree.
  * This function is mainly for debug.
- * \return a pointer to the node found in the tree is returned.
+ * \return a pointer to the node found in the tree is returned. If \a tree is empty, \a tree itself is
+ * returned.
  */
 __ZEO_EXPORT const zVec3DTree *zVec3DTreePart(const zVec3DTree *node, const zVec3D *point);
 
@@ -55,7 +56,8 @@ __ZEO_EXPORT const zVec3DTree *zVec3DTreePart(const zVec3DTree *node, const zVec
  * zVec3DTreeNN() returns the nearest neighbor in a 3D vector tree \a tree to a given 3D vector \a v.
  * The pointer to the node found is stored into \a nn.
  * \return
- * zVec3DTreeNN() returns the distance from \a v to the nearest neighbor.
+ * zVec3DTreeNN() returns the distance from \a v to the nearest neighbor. If \a tree is empty, the null
+ * pointer is stored into \a nn, and HUGE_VAL is returned.
  */
 __ZEO_EXPORT double zVec3DTreeNN(const zVec3DTree *tree, const zVec3D *point, zVec3DTree **nn);
 
@@ -63,7 +65,8 @@ __ZEO_EXPORT double zVec3DTreeNN(const zVec3DTree *tree, const zVec3D *point, zV
  *
  * zVec3DTreeVicinity() finds vicinity of a 3D point \a point in a 3D vector tree \a tree.
  * \a radius defines the boundary of the vicinity, which is a sphere with the radius.
- * The result is stored in a list of addresses of 3D vectors \a vicinity.
+ * The result is stored in a list of addresses of 3D vectors \a vicinity, which is empty if \a tree is
+ * empty.
  * \return
  * zVec3DTreeVicinity() returns the pointer \a vicinity, if it succeeds. If it fails to
  * allocate memory for the list to store the result, it returns the null pointer.

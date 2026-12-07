@@ -113,7 +113,7 @@ void assert_vicinity(void)
   const double radius = 5.0;
 
   zVec3DDataInitArray( &pointdata, ns );
-  for( i=0; i<zVec3DDataSize(&pointdata); i++ ){
+  for( i=0; i<zVec3DDataCapacity(&pointdata); i++ ){
     zVec3DCreate( &v, zRandF(xmin,xmax), zRandF(ymin,ymax), zRandF(zmin,zmax) );
     zVec3DDataAdd( &pointdata, &v );
   }
@@ -211,6 +211,38 @@ void assert_vec_tree_to_data(void)
   zAssert( zVec3DTreeAddData + zVec3DTreeToData, result );
 }
 
+void assert_empty_tree(void)
+{
+  zVec3DTree tree;
+  zVec3DTree *nn = NULL;
+  zVec3DData vicinity, data;
+  zVec3DArray array;
+  zVec3DList list;
+  zVec3D v;
+  bool result_part, result_nn, result_vicinity, result_array, result_list, result_data;
+
+  zVec3DTreeInit( &tree );
+  zVec3DCreate( &v, zRandF(-10,10), zRandF(-10,10), zRandF(-10,10) );
+  result_part = zVec3DTreePart( &tree, &v ) == &tree;
+  result_nn = zVec3DTreeNN( &tree, &v, &nn ) == HUGE_VAL && nn == NULL;
+  result_vicinity = zVec3DTreeVicinity( &tree, &v, HUGE_VAL, &vicinity ) && zVec3DDataSize(&vicinity) == 0;
+  zVec3DDataDestroy( &vicinity );
+  result_array = zVec3DTreeToArray( &tree, &array ) && zArraySize(&array) == 0;
+  zArrayFree( &array );
+  result_list = zVec3DTreeToList( &tree, &list ) && zListIsEmpty(&list);
+  zVec3DListDestroy( &list );
+  zVec3DDataInitArray( &data, 1 );
+  result_data = zVec3DTreeToData( &tree, &data ) && zVec3DDataSize(&data) == 0;
+  zVec3DDataDestroy( &data );
+  zVec3DTreeDestroy( &tree );
+  zAssert( zVec3DTreePart (empty tree), result_part );
+  zAssert( zVec3DTreeNN (empty tree), result_nn );
+  zAssert( zVec3DTreeVicinity (empty tree), result_vicinity );
+  zAssert( zVec3DTreeToArray (empty tree), result_array );
+  zAssert( zVec3DTreeToList (empty tree), result_list );
+  zAssert( zVec3DTreeToData (empty tree), result_data );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
@@ -219,5 +251,6 @@ int main(int argc, char *argv[])
   assert_vec_tree_to_array();
   assert_vec_tree_to_list();
   assert_vec_tree_to_data();
+  assert_empty_tree();
   return 0;
 }

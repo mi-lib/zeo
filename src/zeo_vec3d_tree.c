@@ -11,11 +11,15 @@ zVec3DTreeData *zVec3DTreeDataInit(zVec3DTreeData *data)
 {
   data->id = -1; /* invalid identifier */
   data->split = zAxisInvalid; /* invalid split axis */
+  zVec3DZero( &data->point );
   zAABox3DCreate( &data->region,-HUGE_VAL,-HUGE_VAL,-HUGE_VAL, HUGE_VAL, HUGE_VAL, HUGE_VAL );
   return data;
 }
 
 ZEDA_DEF_TREE_CLASS_METHOD( zVec3DTree, zVec3DTreeData, zVec3DTreeDataInit, NULL )
+
+/* check if a 3D vector tree is empty, namely, if the root has no point. */
+#define _zVec3DTreeIsEmpty(tree) ( (tree)->data.split == zAxisInvalid )
 
 /* create a leaf of a 3D vector tree. */
 static zVec3DTree *_zVec3DTreeCreateLeaf(zAxis split, const zVec3D *point, int id)
@@ -63,7 +67,7 @@ static zVec3DTree *_zVec3DTreeAddPoint(zVec3DTree *node, const zVec3D *point, in
 /* add a new 3D vector to a tree. */
 zVec3DTree *zVec3DTreeAddPoint(zVec3DTree *tree, const zVec3D *point)
 {
-  if( tree->data.split == zAxisInvalid ){
+  if( _zVec3DTreeIsEmpty( tree ) ){
     tree->size = 1;
     tree->data.id = 0;
     tree->data.split = zX;
@@ -78,6 +82,7 @@ const zVec3DTree *zVec3DTreePart(const zVec3DTree *node, const zVec3D *point)
 {
   int b;
 
+  if( _zVec3DTreeIsEmpty( node ) ) return node;
   if( node->child[( b = _zVec3DTreeChooseBranch( node, point ) )] )
     return zVec3DTreePart( node->child[b], point );
   return node;
@@ -131,6 +136,7 @@ double zVec3DTreeNN(const zVec3DTree *tree, const zVec3D *point, zVec3DTree **nn
   double dmin = HUGE_VAL;
 
   *nn = NULL;
+  if( _zVec3DTreeIsEmpty( tree ) ) return dmin;
   return _zVec3DTreeNN( tree, point, nn, &dmin );
 }
 
@@ -171,6 +177,7 @@ static zVec3DData *_zVec3DTreeVicinity(const zVec3DTree *tree, const zVec3D *poi
 zVec3DData *zVec3DTreeVicinity(const zVec3DTree *tree, const zVec3D *point, double radius, zVec3DData *vicinity)
 {
   zVec3DDataInitAddrList( vicinity );
+  if( _zVec3DTreeIsEmpty( tree ) ) return vicinity;
   return _zVec3DTreeVicinity( tree, point, _zSqr(radius), vicinity );
 }
 
@@ -202,6 +209,10 @@ static zVec3DArray *_zVec3DTreeToArray(const zVec3DTree *tree, zVec3DArray *arra
 /* convert a 3D vector tree to an array of 3D vectors. */
 zVec3DArray *zVec3DTreeToArray(const zVec3DTree *tree, zVec3DArray *array)
 {
+  if( _zVec3DTreeIsEmpty( tree ) ){
+    zArrayInit( array );
+    return array;
+  }
   zArrayAlloc( array, zVec3D, tree->size );
   return _zVec3DTreeToArray( tree, array );
 }
@@ -221,6 +232,7 @@ static bool _zVec3DTreeNodeToList(const zVec3DTree *tree, zVec3DList *list)
 zVec3DList *zVec3DTreeToList(const zVec3DTree *tree, zVec3DList *list)
 {
   zListInit( list );
+  if( _zVec3DTreeIsEmpty( tree ) ) return list;
   if( !_zVec3DTreeNodeToList( tree, list ) ) return NULL;
   return list;
 }
@@ -273,6 +285,7 @@ static zVec3DData *_zVec3DTreeToData(const zVec3DTree *tree, zVec3DData *data)
 /* convert a 3D vector tree to a set of 3D vectors. */
 zVec3DData *zVec3DTreeToData(const zVec3DTree *tree, zVec3DData *data)
 {
+  if( _zVec3DTreeIsEmpty( tree ) ) return data;
   return _zVec3DTreeToData( tree, data );
 }
 
@@ -289,15 +302,21 @@ static void _zVec3DTreeFPrint(FILE *fp, const zVec3DTree *tree, int level)
 }
 void zVec3DTreeFPrint(FILE *fp, const zVec3DTree *tree)
 {
+  if( _zVec3DTreeIsEmpty( tree ) ) return;
   _zVec3DTreeFPrint( fp, tree, 0 );
 }
 
 /* print out values of a 3D vector tree. */
-void zVec3DTreeValueFPrint(FILE *fp, const zVec3DTree *tree)
+static void _zVec3DTreeValueFPrint(FILE *fp, const zVec3DTree *tree)
 {
   zVec3DValueNLFPrint( fp, &tree->data.point );
   if( tree->child[0] )
-    zVec3DTreeValueFPrint( fp, tree->child[0] );
+    _zVec3DTreeValueFPrint( fp, tree->child[0] );
   if( tree->child[1] )
-    zVec3DTreeValueFPrint( fp, tree->child[1] );
+    _zVec3DTreeValueFPrint( fp, tree->child[1] );
+}
+void zVec3DTreeValueFPrint(FILE *fp, const zVec3DTree *tree)
+{
+  if( _zVec3DTreeIsEmpty( tree ) ) return;
+  _zVec3DTreeValueFPrint( fp, tree );
 }
