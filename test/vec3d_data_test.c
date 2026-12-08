@@ -189,10 +189,8 @@ void assert_vicinity(void)
 
   zVec3DCreate( &point, zRandF(-10,10), zRandF(-10,10), zRandF(-10,10) );
 
-  zVec3DDataInitAddrList( &vicinity_tree );
   zVec3DTreeVicinity( &tree, &point, 5, &vicinity_tree );
 
-  zVec3DDataInitAddrList( &vicinity_octree );
   zVec3DOctreeVicinity( &octree, &point, 5, &vicinity_octree );
 
   if( zVec3DDataSize(&vicinity_tree) != zVec3DDataSize(&vicinity_octree) ){

@@ -546,11 +546,10 @@ zPH3D *zPH3DCreatePrism(zPH3D *prism, const zVec3D bottom[], int n, const zVec3D
   }
   /* bottom faces */
   zVec3DRev( shift, &ref );
-  zArraySize(&va) = n;
-  zArrayBuf(&va) = zPH3DVert(prism,0);
+  zArrayAssign( &va, n, zPH3DVert(prism,0) );
   nf = _zPH3DSweepBottom( &va, zPH3DFace(prism,0), &ref );
   zVec3DRevDRC( &ref );
-  zArrayBuf(&va) = zPH3DVert(prism,n);
+  zArrayAssign( &va, n, zPH3DVert(prism,n) );
   nf+= _zPH3DSweepBottom( &va, zPH3DFace(prism,nf), &ref );
 
   if( nf > 2*(n-2) ) goto ZPH3DPRISM_FATAL_ERROR;
@@ -596,8 +595,7 @@ zPH3D *zPH3DCreatePyramid(zPH3D *pyr, const zVec3D bottom[], int n, const zVec3D
   zVec3DCopy( vert, zPH3DVert(pyr,n) );
   /* bottom faces */
   zVec3DSub( zPH3DVert(pyr,0), vert, &ref );
-  zArraySize(&va) = n;
-  zArrayBuf(&va) = zPH3DVert(pyr,0);
+  zArrayAssign( &va, n, zPH3DVert(pyr,0) );
   nf = _zPH3DSweepBottom( &va, zPH3DFace(pyr,0), &ref );
 
   if( nf > n-2 ) goto ZPH3DPYRAMID_FATAL_ERROR;

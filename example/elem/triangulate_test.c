@@ -189,8 +189,7 @@ void generate_loop(zLoop3D *loop, double xmin, double ymin, double xmax, double 
   }
 #endif
   zListInit( loop );
-  zArraySize(&va) = sizeof(test_loop)/sizeof(zVec3D);
-  zArrayBuf(&va) = test_loop;
+  zArrayAssign( &va, sizeof(test_loop)/sizeof(zVec3D), test_loop );
   zVec3DAddrListCreate( loop, &va );
 }
 

@@ -67,6 +67,8 @@ void assert_box(void)
   zVec3DCreate( &c1_ans, 1, 1, 1 );
   zVec3DCreate( &c2_ans, 1, 1, 1 );
   zAssert( zGJK (degraded volume case 5), zVec3DEqual( &c1, &c1_ans ) && zVec3DEqual( &c2, &c2_ans ) );
+  zVec3DDataDestroy( &data1 );
+  zVec3DDataDestroy( &data2 );
 }
 
 void assert_point_volume(void)
@@ -97,6 +99,7 @@ void assert_point_volume(void)
   zVec3DCreate( &p,  2, 2, 2 );
   zVec3DCreate( &c_answer, 1, 1, 1 );
   zAssert( zGJKPoint (volume case 4), zGJKPoint( &data, &p, &c ) == false && zVec3DEqual( &c, &c_answer ) );
+  zVec3DDataDestroy( &data );
 }
 
 void assert_point_plane(void)
@@ -123,6 +126,7 @@ void assert_point_plane(void)
   zVec3DCreate( &p, 2, 1, 0 );
   zVec3DCreate( &c_answer, 1, 1, 0 );
   zAssert( zGJKPoint (plane case 4), zGJKPoint( &data, &p, &c ) == false && zVec3DEqual( &c, &c_answer ) );
+  zVec3DDataDestroy( &data );
 }
 
 /* a slanted thin rod near the origin and the origin, of various sizes, where the gap between them is

@@ -84,6 +84,7 @@ void assert_vec3ddata_list_ptr(void)
     zVec3DListAdd( &list, &v.create( i, i, i ) );
   data.assignList( &list );
   zAssert( zVec3DData (list pointer), vec_data_test( &data ) );
+  zVec3DListDestroy( &list );
 }
 
 void assert_vec3ddata_addrlist_ptr(void)
@@ -99,6 +100,7 @@ void assert_vec3ddata_addrlist_ptr(void)
     zVec3DAddrListAdd( &list, &array.get(i)->create( i, i, i ) );
   data.assignAddrList( &list );
   zAssert( zVec3DData (address list pointer), vec_data_test( &data ) );
+  zVec3DAddrListDestroy( &list );
 }
 
 int main(int argc, char *argv[])

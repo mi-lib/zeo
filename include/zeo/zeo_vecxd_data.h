@@ -165,7 +165,7 @@
   }; \
   \
   static void _zVec##XD##DataArrayDirectDestroy(zVec##XD##Data *data){ \
-    zArrayInit( data->data.array ); \
+    zArrayFree( data->data.array ); \
     zFree( data->data.array ); \
     data->method = &zeo_vec##XD##_data_method_dummy; \
   } \

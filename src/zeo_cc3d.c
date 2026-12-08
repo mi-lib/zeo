@@ -411,10 +411,10 @@ typedef struct{
 static void _zCC3DCutWSInit(zCC3D *cc, _zCC3DCutWS *ws)
 {
   ws->stamp = 0;
-  ws->v1 = _zCC3DWS( cc, _ZEO_CC3D_WS_V1 );
-  ws->in = _zCC3DWS( cc, _ZEO_CC3D_WS_IN );
+  ws->v1   = _zCC3DWS( cc, _ZEO_CC3D_WS_V1 );
+  ws->in   = _zCC3DWS( cc, _ZEO_CC3D_WS_IN );
   ws->loop = _zCC3DWS( cc, _ZEO_CC3D_WS_LOOP );
-  zArrayBuf(ws) = _zCC3DWS( cc, _ZEO_CC3D_WS_BUF );
+  ws->buf  = _zCC3DWS( cc, _ZEO_CC3D_WS_BUF );
 }
 
 #define _zCC3DIsV1(cc,ws,v) ( _zCC3DV(cc,v)->_stamp == (ws)->stamp && _zCC3DV(cc,v)->_side == 1 )
