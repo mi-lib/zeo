@@ -534,7 +534,6 @@ zPH3D *zPH3DCreatePrism(zPH3D *prism, const zVec3D bottom[], int n, const zVec3D
 {
   int i, i1, nf;
   zTri3D *(*_tri)(zTri3D*,const zVec3D*,const zVec3D*,const zVec3D*) = zTri3DCreate;
-  zTri3D *fbuf;
   zVec3D ref;
   zVec3DArray va;
 
@@ -567,11 +566,10 @@ zPH3D *zPH3DCreatePrism(zPH3D *prism, const zVec3D bottom[], int n, const zVec3D
     _tri( zPH3DFace(prism,nf+1),
       zPH3DVert(prism,i), zPH3DVert(prism,i1+n), zPH3DVert(prism,i+n) );
   }
-  if( nf < 4*(n-1) )
-    if( ( fbuf = zRealloc( zPH3DFaceBuf(prism), zTri3D, nf ) ) ){
-      zPH3DSetFaceBuf( prism, fbuf );
-      zPH3DSetFaceNum( prism, nf );
-    }
+  if( nf < 4*(n-1) ){
+    zArrayResize( zPH3DFaceArray(prism), nf );
+    zArrayRealloc( zPH3DFaceArray(prism), zTri3D, nf );
+  }
   return prism;
  ZPH3DPRISM_FATAL_ERROR:
   ZRUNERROR( ZEO_ERR_FATAL );
@@ -584,7 +582,6 @@ zPH3D *zPH3DCreatePyramid(zPH3D *pyr, const zVec3D bottom[], int n, const zVec3D
 {
   int i, i1, nf;
   zTri3D *(*_tri)(zTri3D*,const zVec3D*,const zVec3D*,const zVec3D*) = zTri3DCreate;
-  zTri3D *fbuf;
   zVec3D ref;
   zVec3DArray va;
 
@@ -609,11 +606,10 @@ zPH3D *zPH3DCreatePyramid(zPH3D *pyr, const zVec3D bottom[], int n, const zVec3D
   for( i=0; i<n; i++, nf++ )
     _tri( zPH3DFace(pyr,nf),
       zPH3DVert(pyr,i), zPH3DVert(pyr,_zPH3DLoopNext(n,i)), zPH3DVert(pyr,n) );
-  if( nf < 2*(n-1) )
-    if( ( fbuf = zRealloc( zPH3DFaceBuf(pyr), zTri3D, nf ) ) ){
-      zPH3DSetFaceBuf( pyr, fbuf );
-      zPH3DSetFaceNum( pyr, nf );
-    }
+  if( nf < 2*(n-1) ){
+    zArrayResize( zPH3DFaceArray(pyr), nf );
+    zArrayRealloc( zPH3DFaceArray(pyr), zTri3D, nf );
+  }
 
   return pyr;
  ZPH3DPYRAMID_FATAL_ERROR:

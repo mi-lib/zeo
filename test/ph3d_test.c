@@ -502,9 +502,31 @@ void assert_ph3d_read_dae(void)
 }
 #endif /* __ZEO_USE_DAE */
 
+/* a bottom loop with a duplicated vertex, which is triangulated into fewer triangles than usual. */
+void assert_ph3d_create_prism_pyramid(void)
+{
+  zVec3D bottom[] = {
+    { { 0, 0, 0 } }, { { 2, 0, 0 } }, { { 2, 0, 0 } }, { { 2, 1, 0 } }, { { 0, 1, 0 } },
+  };
+  zVec3D shift = { { 0, 0, 1 } }, apex = { { 1, 0.5, 1 } };
+  zPH3D ph;
+
+  zPH3DCreatePrism( &ph, bottom, 5, &shift );
+  zAssert( zPH3DCreatePrism (degenerate bottom),
+    zPH3DFaceNum(&ph) == 14 && zArrayCapacity(zPH3DFaceArray(&ph)) == zPH3DFaceNum(&ph) &&
+    zIsTiny( zPH3DVolume(&ph) - 2 ) );
+  zPH3DDestroy( &ph );
+  zPH3DCreatePyramid( &ph, bottom, 5, &apex );
+  zAssert( zPH3DCreatePyramid (degenerate bottom),
+    zPH3DFaceNum(&ph) == 7 && zArrayCapacity(zPH3DFaceArray(&ph)) == zPH3DFaceNum(&ph) &&
+    zIsTiny( zPH3DVolume(&ph) - 2.0/3 ) );
+  zPH3DDestroy( &ph );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
+  assert_ph3d_create_prism_pyramid();
   assert_ph3d_closestpoint();
   assert_ph3d_closest_nonconvex();
   assert_ph3d_closest_degenerate();

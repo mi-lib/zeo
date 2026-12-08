@@ -110,9 +110,9 @@ int zIntersectEdgePlane3D(const zEdge3D *edge, const zPlane3D *plane, zVec3D ip[
 }
 
 /* intersection between two 3D planes */
-int zIntersectPlane3D(const zPlane3D *plane1, const zPlane3D *plane2, zLine3D *line)
+int zIntersectPlane3D(const zPlane3D *plane1, const zPlane3D *plane2, zVec3D *origin, zLine3D *line)
 {
-  zVec3D p, d, dp;
+  zVec3D d, dp;
   double n, det, s1, s2, k1, k2;
 
   zVec3DOuterProd( zPlane3DNorm(plane1), zPlane3DNorm(plane2), &d );
@@ -125,16 +125,16 @@ int zIntersectPlane3D(const zPlane3D *plane1, const zPlane3D *plane2, zLine3D *l
     ZRUNWARN( ZEO_ERR_COLCHK_PLANE_PARALLEL );
     return 0;
   }
-  zVec3DMid( zPlane3DOrg(plane1), zPlane3DOrg(plane2), &p );
+  zVec3DMid( zPlane3DOrg(plane1), zPlane3DOrg(plane2), origin );
   n = zVec3DInnerProd( zPlane3DNorm(plane1), zPlane3DNorm(plane2) );
   det = 2 * ( 1 - n * n );
   s1 = zVec3DInnerProd( zPlane3DNorm(plane1), &dp );
   s2 = zVec3DInnerProd( zPlane3DNorm(plane2), &dp );
   k1 = ( s1 + n * s2 ) / det;
   k2 =-( n * s1 + s2 ) / det;
-  zVec3DCatDRC( &p, k1, zPlane3DNorm(plane1) );
-  zVec3DCatDRC( &p, k2, zPlane3DNorm(plane2) );
-  zLine3DCreate( line, &p, &d );
+  zVec3DCatDRC( origin, k1, zPlane3DNorm(plane1) );
+  zVec3DCatDRC( origin, k2, zPlane3DNorm(plane2) );
+  zLine3DCreate( line, origin, &d );
   return 1;
 }
 

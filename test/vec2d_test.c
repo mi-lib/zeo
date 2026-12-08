@@ -15,7 +15,7 @@ void assert_arith(void)
   double k;
 
   zVec2DCreate( &v1, zRandF(-10,10), zRandF(-10,10) );
-  zVec2DCreate( &v1, zRandF(-10,10), zRandF(-10,10) );
+  zVec2DCreate( &v2, zRandF(-10,10), zRandF(-10,10) );
   k = zRandF(-10,10);
   zVec2DAdd( &v1, &v2, &v3 );
   zAssert( zVec2DAdd, v1.c.x+v2.c.x==v3.c.x && v1.c.y+v2.c.y==v3.c.y );

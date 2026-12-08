@@ -147,12 +147,7 @@ double zPlane3DDistFromPoint(const zPlane3D *plane, const zVec3D *point)
 /* check if a 3D point is on a 3D plane. */
 bool zPlane3DPointIsOn(const zPlane3D *plane, const zVec3D *point, double margin)
 {
-  zVec3D tmp;
-
-  zVec3DSub( point, zPlane3DOrg(plane), &tmp );
-  if( zVec3DIsTiny( &tmp ) ) return true;
-  zVec3DNormalizeDRC( &tmp, 0 );
-  return zIsTol( zVec3DInnerProd( &tmp, zPlane3DNorm(plane) ), margin );
+  return zIsTol( zPlane3DDistFromPoint( plane, point ), margin );
 }
 
 /* project a 3D point onto a 3D plane. */

@@ -434,6 +434,34 @@ void assert_plane3D_create_fail(void)
   zAssert( zPlane3DCreate (degenerate case), result );
 }
 
+void assert_plane3D_point_is_on(void)
+{
+  zVec3D v, n, t, p;
+  zPlane3D pl;
+  double margin = 1.0e-3, d;
+  int i;
+  bool result_on = true, result_off = true;
+
+  for( i=0; i<N; i++ ){
+    zVec3DCreate( &v, zRandF(-10,10), zRandF(-10,10), zRandF(-10,10) );
+    zVec3DCreate( &n, zRandF(-10,10), zRandF(-10,10), zRandF(-10,10) );
+    if( !zPlane3DCreate( &pl, &v, &n ) ) continue;
+    /* a point far from the origin of the plane along the plane */
+    zVec3DCreate( &t, zRandF(-10,10), zRandF(-10,10), zRandF(-10,10) );
+    zVec3DOuterProd( zPlane3DNorm(&pl), &t, &p );
+    if( !zVec3DNormalizeDRC( &p, 0 ) ) continue;
+    zVec3DMulDRC( &p, zRandF(1.0e2,1.0e3) );
+    zVec3DAddDRC( &p, &v );
+    d = zRandF(0.1,0.9) * margin * ( zRandI(0,1) ? 1 : -1 );
+    zVec3DCatDRC( &p, d, zPlane3DNorm(&pl) );
+    if( !zPlane3DPointIsOn( &pl, &p, margin ) ) result_on = false;
+    zVec3DCatDRC( &p, d / fabs(d) * margin, zPlane3DNorm(&pl) );
+    if( zPlane3DPointIsOn( &pl, &p, margin ) ) result_off = false;
+  }
+  zAssert( zPlane3DPointIsOn (true case), result_on );
+  zAssert( zPlane3DPointIsOn (false case), result_off );
+}
+
 void assert_plane3D_proj_point(void)
 {
   zVec3D v, p, cp;
@@ -445,7 +473,7 @@ void assert_plane3D_proj_point(void)
     create_plane3D_rand( &v, &pl );
     zVec3DCreate( &p, zRandF(-1e10,1e10), zRandF(-1e10,1e10), zRandF(-1e10,1e10) );
     zPlane3DProjPoint( &pl, &p, &cp );
-    if( !zPlane3DPointIsOn( &pl, &cp, zTOL ) ) result = false;
+    if( !zPlane3DPointIsOn( &pl, &cp, zTOL*( zVec3DNorm(&v)+zVec3DNorm(&p) ) ) ) result = false;
   }
   zAssert( zPlane3DProjPoint + zPlane3DPointIsOn, result );
 }
@@ -1247,6 +1275,7 @@ int main(void)
   assert_edge3D_contig();
   assert_plane3D_create();
   assert_plane3D_create_fail();
+  assert_plane3D_point_is_on();
   assert_plane3D_proj_point();
   assert_tri3D_contig();
   assert_tri3D_proj_point();

@@ -48,7 +48,8 @@ __ZEO_EXPORT int zIntersectEdgePlane3D(const zEdge3D *edge, const zPlane3D *plan
 /*! \brief intersection between two 3D planes.
  *
  * zIntersectPlane3D() finds the intersection line of a pair of 3D planes \a plane1 and \a plane2.
- * The result is put into \a line if it exists.
+ * The result is put into \a line if it exists. A point on the line is put into \a origin, which
+ * \a line refers to as its origin. Hence, \a origin has to be kept while \a line is used.
  * \return
  * zIntersectPlane3D() basically returns the number of the intersection lines. In ordinary cases,
  * the line is uniquely determined, and thus, 1 is returned.
@@ -56,9 +57,9 @@ __ZEO_EXPORT int zIntersectEdgePlane3D(const zEdge3D *edge, const zPlane3D *plan
  * -1 is returned.
  * If the two planes are not identical but parallel, the intersection does not exist. In this case,
  * 0 is returned.
- * In the above two exceptional cases, nothing happens on \a line.
+ * In the above two exceptional cases, nothing happens on \a origin and \a line.
  */
-__ZEO_EXPORT int zIntersectPlane3D(const zPlane3D *plane1, const zPlane3D *plane2, zLine3D *line);
+__ZEO_EXPORT int zIntersectPlane3D(const zPlane3D *plane1, const zPlane3D *plane2, zVec3D *origin, zLine3D *line);
 
 /*! \brief collision and intersection of plane, edge and triangle.
  *
