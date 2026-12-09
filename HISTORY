@@ -1,3 +1,8 @@
+2026.12.10. Added a test of zIntersectPH3D for a thin box crossing a box. [test]
+2026.12.10. Modified _zIntersectPH3DPlaneUnique to regard two planes as identical if the vertices of the original face of each are on the other, and to compare a plane with all the preceding planes of close normal vectors. [zeo_col_ph]
+2026.12.10. Added _zIntersectPH3DPlaneHasFace and _zIntersectPH3DPlaneArea2. [zeo_col_ph]
+2026.12.10. Modified zIntersectPH3D to construct the intersection directly from the convex hull in the dual space by the polarity instead of taking the convex hull of the vertices again. [zeo_col_ph]
+2026.12.10. Added _zIntersectPH3DFaceRoot and _zIntersectPH3DPolar. [zeo_col_ph]
 2026.12.10. Added a test of zIntersectPH3DStatus for flat polyhedra (rectangles) against a box and against each other. [test]
 2026.12.10. Added _zIntersectPH3DVolume6. [zeo_col_ph]
 2026.12.10. Modified zIntersectPH3DStatus to return ZEO_INTERSECT_DEGENERATE for flat polyhedra without solving the linear programming problem. [zeo_col_ph]

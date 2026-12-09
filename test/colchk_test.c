@@ -295,6 +295,39 @@ void assert_intersect_ph_flat(void)
   zAssert( zIntersectPH3DStatus (perpendicular rectangles apart), result[9] );
 }
 
+/* a thin box crossing a box. */
+void assert_intersect_ph_thin(void)
+{
+  zPH3D ph1, ph2, ph;
+  zVec3D lo, hi, lo2, hi2;
+  zMat3D r;
+  double scale, offset, h, v;
+  int i, fail = 0;
+
+  zVec3DCreate( &lo, -1, -1, -1 );
+  zVec3DCreate( &hi, 1, 1, 1 );
+  for( i=0; i<N; i++ ){
+    scale = pow( 10, zRandF(-6,6) );
+    offset = i % 2 ? 1.0e3 : 0;
+    h = pow( 10, zRandF(-3,-1) );
+    zMat3DFromZYX( &r, zRandF(-zPI,zPI), zRandF(-zPI,zPI), zRandF(-zPI,zPI) );
+    zVec3DCreate( &lo2, -0.5, -0.5, zRandF(-0.9,0.9) );
+    zVec3DCreate( &hi2, 1.5, 1.5, lo2.c.z + h );
+    create_box_ph( &ph1, &lo, &hi, &r, offset, scale );
+    create_box_ph( &ph2, &lo2, &hi2, &r, offset, scale );
+    if( !zIntersectPH3D( &ph1, &ph2, &ph ) ) fail++;
+    else{
+      v = volume_ph( &ph ) / ( scale*scale*scale );
+      if( fabs( v - 2.25*h ) > 1.0e-6 * 2.25*h ) fail++;
+    }
+    zPH3DDestroy( &ph );
+    zPH3DDestroy( &ph1 );
+    zPH3DDestroy( &ph2 );
+  }
+  if( fail > 0 ) eprintf( "%d failures\n", fail );
+  zAssert( zIntersectPH3D (thin box crossing a box), fail == 0 );
+}
+
 void assert_intersect_ph_random(void)
 {
   zPH3D ph1, ph2, ph, ph_brep;
@@ -719,6 +752,7 @@ int main(void)
   assert_intersect_ph_box();
   assert_intersect_ph_status();
   assert_intersect_ph_flat();
+  assert_intersect_ph_thin();
   assert_intersect_ph_random();
   return 0;
 }

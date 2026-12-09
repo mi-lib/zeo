@@ -44,10 +44,12 @@ bool zColChkPH3D(zPH3D *ph1, zPH3D *ph2, double margin, zVec3D *p1, zVec3D *p2)
  * normal vector of the face is computed from the differences of the dual points, loses the accuracy
  * if the intersection is thin. */
 
-/* a face plane n.(x-c)<=b with a unit normal vector n, where c is the reference point. */
+/* a face plane n.(x-c)<=b with a unit normal vector n, where c is the reference point. f is the
+ * original face on the plane. */
 typedef struct{
   zVec3D n;
   double b;
+  zTri3D *f;
 } zIntersectPH3DPlane;
 
 /* solve a 4x4 linear equation a x = b by Gaussian elimination with partial pivoting. */
@@ -185,6 +187,7 @@ static int _zIntersectPH3DPlanes(zPH3D *ph, zVec3D *c, zIntersectPH3DPlane *plan
     zVec3DCopy( zTri3DNorm(zPH3DFace(ph,i)), &plane[m].n );
     zVec3DSub( zTri3DVert(zPH3DFace(ph,i),0), c, &d );
     plane[m].b = zVec3DInnerProd( &plane[m].n, &d );
+    plane[m].f = zPH3DFace(ph,i);
     m++;
   }
   return m;
@@ -203,19 +206,60 @@ static int _zIntersectPH3DPlaneCmp(const void *p1, const void *p2)
   return pl1->b < pl2->b ? -1 : ( pl1->b > pl2->b ? 1 : 0 );
 }
 
-/* remove duplicate face planes, e.g., of coplanar triangles that form a face of a polyhedron, within
- * the tolerance tol of the offsets. Duplicate planes make the problem of the Chebyshev center
- * degenerate, and the linear equation for the bases ill-conditioned. The planes are sorted in the
- * lexicographic order, and only adjacent ones are compared, which might miss some duplicates in a
- * rare case. It does not matter, since it is only for the robustness. */
-static int _zIntersectPH3DPlaneUnique(zIntersectPH3DPlane *plane, int m, double tol)
+/* check if the vertices of the original face of a plane p2 are on another plane p1 within the
+ * tolerance tol. */
+static bool _zIntersectPH3DPlaneHasFace(zIntersectPH3DPlane *p1, zIntersectPH3DPlane *p2, zVec3D *c, double tol)
 {
-  int i, n;
+  zVec3D d;
+  int j;
+
+  for( j=0; j<3; j++ ){
+    zVec3DSub( zTri3DVert(p2->f,j), c, &d );
+    if( !zIsTol( zVec3DInnerProd( &p1->n, &d ) - p1->b, tol ) ) return false;
+  }
+  return true;
+}
+
+/* twice the area of the original face of a plane. */
+static double _zIntersectPH3DPlaneArea2(zIntersectPH3DPlane *p)
+{
+  zVec3D e1, e2, n;
+
+  zVec3DSub( zTri3DVert(p->f,1), zTri3DVert(p->f,0), &e1 );
+  zVec3DSub( zTri3DVert(p->f,2), zTri3DVert(p->f,0), &e2 );
+  return zVec3DNorm( zVec3DOuterProd( &e1, &e2, &n ) );
+}
+
+/* remove duplicate face planes, e.g., of coplanar triangles that form a face of a polyhedron. Two
+ * planes are regarded as identical if the vertices of the original face of each are on the other
+ * within the tolerance tol. Note that the normal vectors of thin triangles are not accurate, so that
+ * the normal vectors of coplanar triangles are not compared directly. The plane of the larger
+ * triangle, the normal vector of which is more accurate, is kept.
+ * Duplicate planes make the problem of the Chebyshev center degenerate, and the linear equation for
+ * the bases ill-conditioned. They also make degenerate faces of the convex hull in the dual space.
+ * The planes are sorted in the lexicographic order of the normal vectors, and a plane is compared
+ * with the preceding planes, the x-components of the normal vectors of which are close to its own
+ * within ZEO_INTERSECT_PH3D_NORMAL_WINDOW. Parallel planes, e.g., of polyhedra in the same
+ * orientation, are interleaved in the order, and it is not enough to compare adjacent ones. Some
+ * duplicates might be missed if the normal vectors are too inaccurate. It does not matter, since it
+ * is only for the robustness. */
+#define ZEO_INTERSECT_PH3D_NORMAL_WINDOW 1.0e-6
+static int _zIntersectPH3DPlaneUnique(zIntersectPH3DPlane *plane, int m, zVec3D *c, double tol)
+{
+  int i, k, n;
 
   if( m == 0 ) return 0;
   qsort( plane, m, sizeof(zIntersectPH3DPlane), _zIntersectPH3DPlaneCmp );
   for( n=1, i=1; i<m; i++ ){
-    if( zVec3DEqual( &plane[i].n, &plane[n-1].n ) && zIsTol( plane[i].b - plane[n-1].b, tol ) ) continue;
+    for( k=n-1; k>=0 && plane[i].n.c.x - plane[k].n.c.x <= ZEO_INTERSECT_PH3D_NORMAL_WINDOW; k-- )
+      if( zVec3DInnerProd( &plane[i].n, &plane[k].n ) > 0 &&
+          _zIntersectPH3DPlaneHasFace( &plane[k], &plane[i], c, tol ) &&
+          _zIntersectPH3DPlaneHasFace( &plane[i], &plane[k], c, tol ) ) break;
+    if( k >= 0 && plane[i].n.c.x - plane[k].n.c.x <= ZEO_INTERSECT_PH3D_NORMAL_WINDOW ){
+      if( _zIntersectPH3DPlaneArea2( &plane[i] ) > _zIntersectPH3DPlaneArea2( &plane[k] ) )
+        plane[k] = plane[i]; /* the order of n.x is kept within the window */
+      continue;
+    }
     plane[n++] = plane[i];
   }
   return n;
@@ -241,11 +285,174 @@ static bool _zIntersectPH3DVert(zTri3D *f, zVec3D *v)
   return true;
 }
 
+/* root of a face in the union-find forest of faces. */
+static int _zIntersectPH3DFaceRoot(int *parent, int f)
+{
+  int r;
+
+  for( r=f; parent[r]!=r; r=parent[r] );
+  while( parent[f] != r ){ /* path compression */
+    int g = parent[f];
+    parent[f] = r;
+    f = g;
+  }
+  return r;
+}
+
+/* primal distance of a vertex v of the intersection from the plane q.y=1, both of which are relative
+ * to the base point. */
+#define _zIntersectPH3DPlaneDist(q,v) ( fabs( 1 - zVec3DInnerProd(q,v) ) / zVec3DNorm(q) )
+
+/* intersection of the half spaces directly constructed from the convex hull ch in the dual space by
+ * the polarity with respect to the base point:
+ *  - a face of ch corresponds to a vertex of the intersection,
+ *  - a vertex q of ch corresponds to a face of the intersection on the plane q.y=1, the outward
+ *    normal vector of which is q/|q|,
+ *  - the faces of ch around a vertex q in order correspond to the vertices of the face of q in order
+ *    along its boundary.
+ * If more than three planes pass through a vertex of the intersection, ch has coplanar faces there,
+ * which give the identical vertex. Two faces of ch adjacent across an edge are merged if the vertex
+ * of each is on the plane of the vertex of the other face that is not on the edge within the
+ * tolerance tol.
+ * vert is a workspace to store the vertices of the intersection relative to the base point x, which
+ * is relative to the reference point c. It returns the false value if a face of ch is degenerate,
+ * namely, its three planes do not meet at a unique point, or if ch is not a closed surface. */
+static bool _zIntersectPH3DPolar(zPH3D *ch, zVec3D *c, zVec3D *x, double tol, zPH3D *phcol)
+{
+  zVec3D *vert = NULL, *q, *a, *b, area, e1, e2, n;
+  int *corner = NULL, *head = NULL, *pos = NULL, *parent = NULL, *id = NULL, *poly = NULL;
+  int nv, nf, i, j, k, f, g, deg, start, cur, step, nvcol, nfcol, np;
+  bool ret = false;
+
+  nv = zPH3DVertNum(ch);
+  nf = zPH3DFaceNum(ch);
+  vert = zAlloc( zVec3D, nf );
+  corner = zAlloc( int, 3*nf );
+  head = zAlloc( int, nv+1 );
+  pos = zAlloc( int, nv );
+  parent = zAlloc( int, nf );
+  id = zAlloc( int, nf );
+  poly = zAlloc( int, nf );
+  if( !vert || !corner || !head || !pos || !parent || !id || !poly ){
+    ZALLOCERROR();
+    goto TERMINATE;
+  }
+  /* vertices of the intersection */
+  for( f=0; f<nf; f++ ){
+    if( !_zIntersectPH3DVert( zPH3DFace(ch,f), &vert[f] ) ) goto TERMINATE;
+    parent[f] = f;
+  }
+  /* corners of the faces grouped by the vertices of ch (counting sort), where a corner k=3f+j is the
+   * j-th vertex of the f-th face */
+  for( i=0; i<=nv; i++ ) head[i] = 0;
+  for( k=0; k<3*nf; k++ ){
+    if( ( i = zPH3DFaceVert(ch,k/3,k%3) - zPH3DVertBuf(ch) ) < 0 || i >= nv ) goto TERMINATE;
+    head[i+1]++;
+  }
+  for( i=0; i<nv; i++ ) head[i+1] += head[i];
+  for( i=0; i<nv; i++ ) pos[i] = head[i];
+  for( k=0; k<3*nf; k++ )
+    corner[pos[zPH3DFaceVert(ch,k/3,k%3)-zPH3DVertBuf(ch)]++] = k;
+/* the next and the previous vertices of a face at a corner */
+#define _zIntersectPH3DCornerNext(k) zPH3DFaceVert(ch,(k)/3,((k)+1)%3)
+#define _zIntersectPH3DCornerPrev(k) zPH3DFaceVert(ch,(k)/3,((k)+2)%3)
+  /* merge faces giving the identical vertex */
+  for( i=0; i<nv; i++ ){
+    for( j=head[i]; j<head[i+1]; j++ ){
+      a = _zIntersectPH3DCornerNext(corner[j]);
+      /* the face adjacent across the edge (q,a) has the corner at q, the previous vertex of which is a */
+      for( k=head[i]; k<head[i+1]; k++ )
+        if( _zIntersectPH3DCornerPrev(corner[k]) == a ) break;
+      if( k == head[i+1] ) goto TERMINATE; /* not a closed surface */
+      f = corner[j] / 3;
+      g = corner[k] / 3;
+      b = _zIntersectPH3DCornerPrev(corner[j]); /* the vertex of f not on the edge */
+      q = _zIntersectPH3DCornerNext(corner[k]); /* the vertex of g not on the edge */
+      if( _zIntersectPH3DPlaneDist( q, &vert[f] ) <= tol && _zIntersectPH3DPlaneDist( b, &vert[g] ) <= tol )
+        parent[_zIntersectPH3DFaceRoot(parent,f)] = _zIntersectPH3DFaceRoot(parent,g);
+    }
+  }
+  /* indices of the vertices of the intersection */
+  for( nvcol=0, f=0; f<nf; f++ ) id[f] = -1;
+  for( f=0; f<nf; f++ )
+    if( id[( g = _zIntersectPH3DFaceRoot(parent,f) )] < 0 ) id[g] = nvcol++;
+  /* the number of faces of the intersection */
+  for( nfcol=0, i=0; i<nv; i++ ){
+    if( ( deg = head[i+1] - head[i] ) < 3 ) goto TERMINATE;
+    /* the faces around a vertex of ch have to make a single cycle */
+    for( np=0, step=1, start=cur=head[i]; ; step++ ){
+      g = id[_zIntersectPH3DFaceRoot(parent,corner[cur]/3)];
+      if( np == 0 || poly[np-1] != g ) poly[np++] = g;
+      a = _zIntersectPH3DCornerNext(corner[cur]);
+      for( k=head[i]; k<head[i+1]; k++ )
+        if( _zIntersectPH3DCornerPrev(corner[k]) == a ) break;
+      if( k == head[i+1] || step > deg ) goto TERMINATE;
+      if( ( cur = k ) == start ) break;
+    }
+    if( step != deg ) goto TERMINATE;
+    if( np > 1 && poly[np-1] == poly[0] ) np--;
+    if( np >= 3 ) nfcol += np - 2;
+  }
+  if( nvcol < 4 || nfcol < 4 ) goto TERMINATE;
+  if( !zPH3DAlloc( phcol, nvcol, nfcol ) ) goto TERMINATE;
+  for( f=0; f<nf; f++ )
+    if( ( g = _zIntersectPH3DFaceRoot(parent,f) ) == f ){
+      zVec3DAdd( &vert[f], x, zPH3DVert(phcol,id[f]) );
+      zVec3DAddDRC( zPH3DVert(phcol,id[f]), c );
+    }
+  /* faces of the intersection */
+  for( nfcol=0, i=0; i<nv; i++ ){
+    for( np=0, start=cur=head[i]; ; ){
+      g = id[_zIntersectPH3DFaceRoot(parent,corner[cur]/3)];
+      if( np == 0 || poly[np-1] != g ) poly[np++] = g;
+      a = _zIntersectPH3DCornerNext(corner[cur]);
+      for( k=head[i]; k<head[i+1]; k++ )
+        if( _zIntersectPH3DCornerPrev(corner[k]) == a ) break;
+      if( ( cur = k ) == start ) break;
+    }
+    if( np > 1 && poly[np-1] == poly[0] ) np--;
+    if( np < 3 ) continue;
+    q = zPH3DVert(ch,i);
+    zVec3DDiv( q, zVec3DNorm(q), &n );
+    /* the order of the vertices is checked by the area vector against the normal vector */
+    for( zVec3DZero( &area ), j=1; j<np-1; j++ ){
+      zVec3DSub( zPH3DVert(phcol,poly[j]), zPH3DVert(phcol,poly[0]), &e1 );
+      zVec3DSub( zPH3DVert(phcol,poly[j+1]), zPH3DVert(phcol,poly[0]), &e2 );
+      zVec3DAddDRC( &area, zVec3DOuterProd( &e1, &e2, &e1 ) );
+    }
+    for( j=1; j<np-1; j++, nfcol++ ){
+      zTri3DSetVert( zPH3DFace(phcol,nfcol), 0, zPH3DVert(phcol,poly[0]) );
+      if( zVec3DInnerProd( &area, &n ) >= 0 ){
+        zTri3DSetVert( zPH3DFace(phcol,nfcol), 1, zPH3DVert(phcol,poly[j]) );
+        zTri3DSetVert( zPH3DFace(phcol,nfcol), 2, zPH3DVert(phcol,poly[j+1]) );
+      } else{
+        zTri3DSetVert( zPH3DFace(phcol,nfcol), 1, zPH3DVert(phcol,poly[np-j]) );
+        zTri3DSetVert( zPH3DFace(phcol,nfcol), 2, zPH3DVert(phcol,poly[np-j-1]) );
+      }
+      zTri3DSetNorm( zPH3DFace(phcol,nfcol), &n );
+    }
+  }
+#undef _zIntersectPH3DCornerNext
+#undef _zIntersectPH3DCornerPrev
+  ret = true;
+ TERMINATE:
+  zFree( vert );
+  zFree( corner );
+  zFree( head );
+  zFree( pos );
+  zFree( parent );
+  zFree( id );
+  zFree( poly );
+  return ret;
+}
+
 /* intersection of the half spaces given by the face planes with respect to the reference point c,
  * where the base point x relative to c is inside of the intersection. The dual points are the
- * vertices of the convex hull in the dual space, and the vertices of the intersection are found
- * from its faces. */
-static zPH3D *_zIntersectPH3DDual(zIntersectPH3DPlane *plane, int m, zVec3D *c, zVec3D *x, zPH3D *phcol)
+ * vertices of the convex hull in the dual space, from which the intersection is directly constructed
+ * by the polarity. If it fails due to a degenerate convex hull in the dual space, which happens for
+ * thin intersections, the convex hull of the vertices of the intersection found from the faces of the
+ * convex hull in the dual space is taken instead. */
+static zPH3D *_zIntersectPH3DDual(zIntersectPH3DPlane *plane, int m, zVec3D *c, zVec3D *x, double tol, zPH3D *phcol)
 {
   zVec3DData data;
   zVec3D v;
@@ -260,7 +467,12 @@ static zPH3D *_zIntersectPH3DDual(zIntersectPH3DPlane *plane, int m, zVec3D *c, 
     zVec3DDataAdd( &data, zVec3DMul( &plane[i].n, 1.0/( plane[i].b - zVec3DInnerProd( &plane[i].n, x ) ), &v ) );
   if( !zVec3DDataConvexHull( &data, &ch ) ) goto TERMINATE;
   zVec3DDataDestroy( &data );
-  /* vertices of the intersection */
+  if( _zIntersectPH3DPolar( &ch, c, x, tol, phcol ) ){
+    ret = phcol;
+    goto TERMINATE2;
+  }
+  zPH3DDestroy( phcol );
+  /* fallback: vertices of the intersection and their convex hull */
   if( !zVec3DDataInitArray( &data, zPH3DFaceNum(&ch) ) ) goto TERMINATE2;
   for( i=0; i<zPH3DFaceNum(&ch); i++ )
     if( _zIntersectPH3DVert( zPH3DFace(&ch,i), &v ) ){
@@ -301,14 +513,14 @@ zIntersectStatus zIntersectPH3DStatus(zPH3D *ph1, zPH3D *ph2, zPH3D *phcol)
   /* the base point, which is relative to the reference point c */
   m = _zIntersectPH3DPlanes( ph1, &c, plane );
   m += _zIntersectPH3DPlanes( ph2, &c, plane+m );
-  m = _zIntersectPH3DPlaneUnique( plane, m, zTOL * r );
+  m = _zIntersectPH3DPlaneUnique( plane, m, &c, zTOL * r );
   if( !_zIntersectPH3DCenter( plane, m, &x, &rho ) ) goto TERMINATE;
   /* The polyhedra are not apart from each other beyond the tolerance after the quick rejection.
    * Hence, the intersection is solid if the base point x is found inside of the intersection beyond
    * the tolerance, which is directly certified by rho. Otherwise, it is degenerate. */
   if( rho <= zTOL * r )
     status = ZEO_INTERSECT_DEGENERATE;
-  else if( _zIntersectPH3DDual( plane, m, &c, &x, phcol ) )
+  else if( _zIntersectPH3DDual( plane, m, &c, &x, zTOL * r, phcol ) )
     status = ZEO_INTERSECT_SOLID;
  TERMINATE:
   zFree( plane );
