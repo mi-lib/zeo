@@ -51,7 +51,7 @@ static zPH3D *_zShape3DPHToPH(const void *body, zPH3D *ph){
 static void *_zShape3DPHParseZTK(void *body, ZTK *ztk){
   return zPH3DFromZTK( (zPH3D*)body, ztk ); }
 static void _zShape3DPHFPrintZTK(FILE *fp, const void *body){
-  return zPH3DFPrintZTK( fp, (const zPH3D*)body ); }
+  zPH3DFPrintZTK( fp, (const zPH3D*)body ); }
 
 zShape3DCom zeo_shape3d_ph_com = {
   "polyhedron",

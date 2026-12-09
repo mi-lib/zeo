@@ -1,3 +1,8 @@
+2026.12.09. Fixed _zShape3DNURBSFPrintZTK and _zShape3DPHFPrintZTK not to return a value in functions returning void. [zeo_shape3d_nurbs, zeo_shape3d_ph]
+2026.12.09. Removed extra semicolons after definitions of _zPCDFieldReadASCII* and _zPCDFieldReadBIN* functions by macros. [zeo_vec3d_pcd]
+2026.12.09. Removed extra semicolons after the definitions of zLine2DInit and zLine3DInit by ZEO_ELEM_LINEXD_INIT. [zeo_elem2d, zeo_elem3d]
+2026.12.09. Removed an extra semicolon after ZEDA_DEF_TREE_CLASS for zVec3DTree. [zeo_vec3d_tree]
+2026.12.09. Modified ZEO_VECXD_DATA_DEF_STRUCT to define zVec2DData and zVec3DData by ZDEF_DECLED_STRUCT not to redefine the types declared by ZDECL_STRUCT. [zeo_vecxd_data]
 2026.12.09. Added a test of zPH3DCreatePrism and zPH3DCreatePyramid for a bottom loop with a duplicated vertex. [test]
 2026.12.09. Added a test of zPlane3DPointIsOn for points far from the origin of a plane. [test]
 2026.12.09. Debugged the test of zVec2DAdd, zVec2DSub and zVec2DCat. [test]

@@ -31,7 +31,7 @@ __ZEO_EXPORT zVec3DTreeData *zVec3DTreeDataInit(zVec3DTreeData *data);
 
 __END_DECLS
 
-ZEDA_DEF_TREE_CLASS( __ZEO_EXPORT, zVec3DTree, zVec3DTreeData );
+ZEDA_DEF_TREE_CLASS( __ZEO_EXPORT, zVec3DTree, zVec3DTreeData )
 
 __BEGIN_DECLS
 

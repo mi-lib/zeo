@@ -54,7 +54,7 @@ static zPH3D *_zShape3DNURBSToPH(const void *body, zPH3D *ph){
 static void *_zShape3DNURBSParseZTK(void *body, ZTK *ztk){
   return zNURBS3DFromZTK( (zNURBS3D*)body, ztk ); }
 static void _zShape3DNURBSFPrintZTK(FILE *fp, const void *body){
-  return zNURBS3DFPrintZTK( fp, (const zNURBS3D*)body ); }
+  zNURBS3DFPrintZTK( fp, (const zNURBS3D*)body ); }
 
 zShape3DCom zeo_shape3d_nurbs_com = {
   "nurbs",

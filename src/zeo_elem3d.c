@@ -12,7 +12,7 @@
  * ********************************************************** */
 
 /* initialize a 3D line. */
-ZEO_ELEM_LINEXD_INIT( 3D );
+ZEO_ELEM_LINEXD_INIT( 3D )
 
 /* create a 3D line from a point and a direction vector. */
 ZEO_ELEM_LINEXD_CREATE( 3D )

@@ -11,7 +11,7 @@
  * ********************************************************** */
 
 /* initialize a 2D line. */
-ZEO_ELEM_LINEXD_INIT( 2D );
+ZEO_ELEM_LINEXD_INIT( 2D )
 
 /* create a 2D line from a point and a direction vector. */
 ZEO_ELEM_LINEXD_CREATE( 2D )

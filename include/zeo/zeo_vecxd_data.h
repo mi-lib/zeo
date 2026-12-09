@@ -42,7 +42,7 @@
 #ifdef __cplusplus
 #define ZEO_VECXD_DATA_DEF_STRUCT(XD) \
   ZEO_VECXD_DATA_METHOD_DEF_STRUCT( XD ); \
-  ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zVec##XD##Data ){ \
+  ZDEF_DECLED_STRUCT( __ZEO_CLASS_EXPORT, zVec##XD##Data ){ \
     union __vec##XD##data { \
       ZEO_VECXD_DATA_DEF_UNION_MEMBER( XD ); \
       __vec##XD##data(){ this->array = NULL; } \
@@ -85,7 +85,7 @@
 #else
 #define ZEO_VECXD_DATA_DEF_STRUCT(XD) \
   ZEO_VECXD_DATA_METHOD_DEF_STRUCT( XD ); \
-  ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zVec##XD##Data ){ \
+  ZDEF_DECLED_STRUCT( __ZEO_CLASS_EXPORT, zVec##XD##Data ){ \
     union{ \
       ZEO_VECXD_DATA_DEF_UNION_MEMBER( XD ); \
     } data; \

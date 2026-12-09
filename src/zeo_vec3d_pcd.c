@@ -58,16 +58,16 @@ typedef struct _zPCDField{
     val = a2v( tkn );\
     v->e[field->fieldtype] = (double)val;\
   }
-DEF_zPCDFieldReadASCIIFunc( int8_t, atoi );
-DEF_zPCDFieldReadASCIIFunc( uint8_t, atoi );
-DEF_zPCDFieldReadASCIIFunc( int16_t, atoi );
-DEF_zPCDFieldReadASCIIFunc( uint16_t, atoi );
-DEF_zPCDFieldReadASCIIFunc( int32_t, atoi );
-DEF_zPCDFieldReadASCIIFunc( uint32_t, atoi );
-DEF_zPCDFieldReadASCIIFunc( int64_t, atoi );
-DEF_zPCDFieldReadASCIIFunc( uint64_t, atoi );
-DEF_zPCDFieldReadASCIIFunc( float, atof );
-DEF_zPCDFieldReadASCIIFunc( double, atof );
+DEF_zPCDFieldReadASCIIFunc( int8_t, atoi )
+DEF_zPCDFieldReadASCIIFunc( uint8_t, atoi )
+DEF_zPCDFieldReadASCIIFunc( int16_t, atoi )
+DEF_zPCDFieldReadASCIIFunc( uint16_t, atoi )
+DEF_zPCDFieldReadASCIIFunc( int32_t, atoi )
+DEF_zPCDFieldReadASCIIFunc( uint32_t, atoi )
+DEF_zPCDFieldReadASCIIFunc( int64_t, atoi )
+DEF_zPCDFieldReadASCIIFunc( uint64_t, atoi )
+DEF_zPCDFieldReadASCIIFunc( float, atof )
+DEF_zPCDFieldReadASCIIFunc( double, atof )
 
 static void (* __z_pcd_read_ascii[])(_zPCDField *, const char *, zVec3D *) = {
   _zPCDFieldReadASCIIint8_t,
@@ -101,16 +101,16 @@ static void _zPCDFieldAssignReadASCII(_zPCDField *field)
     if( fread( &val, field->size, 1, fp ) == 1 )\
       v->e[field->fieldtype] = (double)val;\
   }
-DEF_zPCDFieldReadBINFunc( int8_t );
-DEF_zPCDFieldReadBINFunc( uint8_t );
-DEF_zPCDFieldReadBINFunc( int16_t );
-DEF_zPCDFieldReadBINFunc( uint16_t );
-DEF_zPCDFieldReadBINFunc( int32_t );
-DEF_zPCDFieldReadBINFunc( uint32_t );
-DEF_zPCDFieldReadBINFunc( int64_t );
-DEF_zPCDFieldReadBINFunc( uint64_t );
-DEF_zPCDFieldReadBINFunc( float );
-DEF_zPCDFieldReadBINFunc( double );
+DEF_zPCDFieldReadBINFunc( int8_t )
+DEF_zPCDFieldReadBINFunc( uint8_t )
+DEF_zPCDFieldReadBINFunc( int16_t )
+DEF_zPCDFieldReadBINFunc( uint16_t )
+DEF_zPCDFieldReadBINFunc( int32_t )
+DEF_zPCDFieldReadBINFunc( uint32_t )
+DEF_zPCDFieldReadBINFunc( int64_t )
+DEF_zPCDFieldReadBINFunc( uint64_t )
+DEF_zPCDFieldReadBINFunc( float )
+DEF_zPCDFieldReadBINFunc( double )
 
 static void (* __z_pcd_read_bin[])(_zPCDField *, FILE *, zVec3D *) = {
   _zPCDFieldReadBINint8_t,
@@ -132,16 +132,16 @@ static void (* __z_pcd_read_bin[])(_zPCDField *, FILE *, zVec3D *) = {
     type val;\
     if( fread( &val, field->size, 1, fp ) == 1 );\
   }
-DEF_zPCDFieldSkipBINFunc( int8_t );
-DEF_zPCDFieldSkipBINFunc( uint8_t );
-DEF_zPCDFieldSkipBINFunc( int16_t );
-DEF_zPCDFieldSkipBINFunc( uint16_t );
-DEF_zPCDFieldSkipBINFunc( int32_t );
-DEF_zPCDFieldSkipBINFunc( uint32_t );
-DEF_zPCDFieldSkipBINFunc( int64_t );
-DEF_zPCDFieldSkipBINFunc( uint64_t );
-DEF_zPCDFieldSkipBINFunc( float );
-DEF_zPCDFieldSkipBINFunc( double );
+DEF_zPCDFieldSkipBINFunc( int8_t )
+DEF_zPCDFieldSkipBINFunc( uint8_t )
+DEF_zPCDFieldSkipBINFunc( int16_t )
+DEF_zPCDFieldSkipBINFunc( uint16_t )
+DEF_zPCDFieldSkipBINFunc( int32_t )
+DEF_zPCDFieldSkipBINFunc( uint32_t )
+DEF_zPCDFieldSkipBINFunc( int64_t )
+DEF_zPCDFieldSkipBINFunc( uint64_t )
+DEF_zPCDFieldSkipBINFunc( float )
+DEF_zPCDFieldSkipBINFunc( double )
 
 static void (* __z_pcd_skip_bin[])(_zPCDField *, FILE *, zVec3D *) = {
   _zPCDFieldSkipBINint8_t,
@@ -174,16 +174,16 @@ static void _zPCDFieldAssignReadBIN(_zPCDField *field)
     val_ptr = (union __zeo_pcd_field_val *)data_ptr;\
     v->e[field->fieldtype] = (double)val_ptr->v;\
   }
-DEF_zPCDFieldReadBINCOMFunc( int8_t );
-DEF_zPCDFieldReadBINCOMFunc( uint8_t );
-DEF_zPCDFieldReadBINCOMFunc( int16_t );
-DEF_zPCDFieldReadBINCOMFunc( uint16_t );
-DEF_zPCDFieldReadBINCOMFunc( int32_t );
-DEF_zPCDFieldReadBINCOMFunc( uint32_t );
-DEF_zPCDFieldReadBINCOMFunc( int64_t );
-DEF_zPCDFieldReadBINCOMFunc( uint64_t );
-DEF_zPCDFieldReadBINCOMFunc( float );
-DEF_zPCDFieldReadBINCOMFunc( double );
+DEF_zPCDFieldReadBINCOMFunc( int8_t )
+DEF_zPCDFieldReadBINCOMFunc( uint8_t )
+DEF_zPCDFieldReadBINCOMFunc( int16_t )
+DEF_zPCDFieldReadBINCOMFunc( uint16_t )
+DEF_zPCDFieldReadBINCOMFunc( int32_t )
+DEF_zPCDFieldReadBINCOMFunc( uint32_t )
+DEF_zPCDFieldReadBINCOMFunc( int64_t )
+DEF_zPCDFieldReadBINCOMFunc( uint64_t )
+DEF_zPCDFieldReadBINCOMFunc( float )
+DEF_zPCDFieldReadBINCOMFunc( double )
 
 static void (* __z_pcd_read_bincom[])(_zPCDField *, byte *, zVec3D *) = {
   _zPCDFieldReadBINCOMint8_t,
