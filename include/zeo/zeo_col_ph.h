@@ -41,15 +41,28 @@ __ZEO_EXPORT bool zColChkPH3D(zPH3D *ph1, zPH3D *ph2, double margin, zVec3D *p1,
  * practical uses; a vertex of the input polyhedra shared by more than three faces makes the convex
  * hull in the dual space degenerate, so that the computation takes time and the resultant
  * polyhedron may have vertices very close to each other.
+ *
+ * zIntersectPH3DStatus() computes the intersection of \a ph1 and \a ph2 in the same way with
+ * zIntersectPH3D(), and tells the status of the intersection as follows.
+ *  - ZEO_INTERSECT_SOLID: the intersection has a volume. It is put into \a phcol.
+ *  - ZEO_INTERSECT_DEGENERATE: the polyhedra touch each other at a vertex, an edge or a face within
+ *    the tolerance, namely, the distance between them is less than zTOL times the size of the
+ *    polyhedra (the maximum distance of their vertices from their centroid), and the radius of the
+ *    largest ball inscribed in the intersection is not larger than it. It is also the case if either
+ *    of the polyhedra is flat, e.g., a planar polygon. \a phcol is empty.
+ *  - ZEO_INTERSECT_EMPTY: the polyhedra are apart from each other, namely, the distance between them
+ *    is not less than zTOL times the size of the polyhedra. \a phcol is empty.
+ *  - ZEO_INTERSECT_FAILURE: the computation fails, e.g., in allocating memory. \a phcol is empty.
  * \return
- * zIntersectPH3D() returns a pointer \a phcol if it succeeds. If the polyhedra do not intersect, or the
- * intersection is degenerate, namely, the radius of the largest ball inscribed in it is not larger
- * than zTOL times the size of the polyhedra (the maximum distance of their vertices from their
- * centroid), the null pointer is returned.
+ * zIntersectPH3D() returns a pointer \a phcol if the intersection has a volume. If the polyhedra do not
+ * intersect, the intersection is degenerate, or the computation fails, the null pointer is returned.
+ *
+ * zIntersectPH3DStatus() returns the status of the intersection.
  * \sa
  * zCC3DIntersect
  */
 __ZEO_EXPORT zPH3D *zIntersectPH3D(zPH3D *ph1, zPH3D *ph2, zPH3D *phcol);
+__ZEO_EXPORT zIntersectStatus zIntersectPH3DStatus(zPH3D *ph1, zPH3D *ph2, zPH3D *phcol);
 
 __END_DECLS
 

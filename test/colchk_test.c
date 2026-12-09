@@ -57,6 +57,27 @@ void create_box_ph(zPH3D *ph, zVec3D *lo, zVec3D *hi, zMat3D *r, double offset, 
   zVec3DDataDestroy( &data );
 }
 
+/* a flat rectangle [x0,x1]x[y0,y1] on the plane z=z0 (in the zx-plane y=z0 if zx is true), which is
+ * rotated, translated and scaled in the same way with create_box_ph(). */
+void create_rect_ph(zPH3D *ph, double x0, double y0, double x1, double y1, double z0, bool zx, zMat3D *r, double offset, double scale)
+{
+  zVec3D v[4];
+  zVec3DData data;
+  int i;
+
+  for( i=0; i<4; i++ ){
+    if( zx )
+      zVec3DCreate( &v[i], i & 1 ? x1 : x0, z0, i & 2 ? y1 : y0 );
+    else
+      zVec3DCreate( &v[i], i & 1 ? x1 : x0, i & 2 ? y1 : y0, z0 );
+    zMulMat3DVec3DDRC( r, &v[i] );
+    zVec3DCreate( &v[i], ( v[i].c.x + offset ) * scale, ( v[i].c.y - offset ) * scale, ( v[i].c.z + offset ) * scale );
+  }
+  zVec3DDataAssignArrayDirect( &data, v, 4 );
+  zVec3DDataConvexHull( &data, ph );
+  zVec3DDataDestroy( &data );
+}
+
 /* volume of a polyhedron, which is translated to the origin to avoid cancellation. */
 double volume_ph(zPH3D *ph)
 {
@@ -123,6 +144,157 @@ void assert_intersect_ph_box(void)
 /* intersection of random convex polyhedra compared with that computed by the boundary representation.
  * The tolerance of the volume is loose, since the vertices computed from three nearly coplanar planes
  * have errors up to about 1e-7 in rare cases. */
+/* status of the intersection of a unit box and the one shifted, which are rotated, translated and
+ * scaled. The boxes overlap, touch each other at a face, an edge or a vertex, or are apart. */
+void assert_intersect_ph_status(void)
+{
+  zPH3D ph1, ph2, ph;
+  zVec3D lo, hi, lo2, hi2, shift;
+  zMat3D r;
+  double scale, offset;
+  int i, k;
+  zIntersectStatus status, expected;
+  bool result[6];
+  int fail[6];
+
+  zVec3DCreate( &lo, 0, 0, 0 );
+  zVec3DCreate( &hi, 1, 1, 1 );
+  for( k=0; k<6; k++ ){
+    result[k] = true;
+    fail[k] = 0;
+    for( i=0; i<N; i++ ){
+      scale = pow( 10, zRandF(-6,6) );
+      offset = i % 2 ? 1.0e3 : 0;
+      zMat3DFromZYX( &r, zRandF(-zPI,zPI), zRandF(-zPI,zPI), zRandF(-zPI,zPI) );
+      zVec3DCreate( &shift, zRandF(-0.9,0.9), zRandF(-0.9,0.9), zRandF(-0.9,0.9) );
+      expected = ZEO_INTERSECT_DEGENERATE;
+      switch( k ){
+      case 0: expected = ZEO_INTERSECT_SOLID; break;
+      case 1: shift.c.x = 1; break;
+      case 2: shift.c.x = 1; shift.c.y = -1; break;
+      case 3: zVec3DCreate( &shift, 1, -1, 1 ); break;
+      case 4: shift.c.x = 1 + zRandF(1.0e-3,1); expected = ZEO_INTERSECT_EMPTY; break;
+      case 5: shift.c.x = 1 + zRandF(1.0e-3,1); shift.c.y = 1 + zRandF(1.0e-3,1); expected = ZEO_INTERSECT_EMPTY; break;
+      default: ;
+      }
+      zVec3DAdd( &lo, &shift, &lo2 );
+      zVec3DAdd( &hi, &shift, &hi2 );
+      create_box_ph( &ph1, &lo, &hi, &r, offset, scale );
+      create_box_ph( &ph2, &lo2, &hi2, &r, offset, scale );
+      status = i % 4 < 2 ? zIntersectPH3DStatus( &ph1, &ph2, &ph ) : zIntersectPH3DStatus( &ph2, &ph1, &ph );
+      if( status != expected ||
+          ( status != ZEO_INTERSECT_SOLID && ( zPH3DVertNum(&ph) != 0 || zPH3DFaceNum(&ph) != 0 ) ) ){
+        result[k] = false;
+        fail[k]++;
+      }
+      zPH3DDestroy( &ph );
+      zPH3DDestroy( &ph1 );
+      zPH3DDestroy( &ph2 );
+    }
+  }
+  for( k=0; k<6; k++ ) if( fail[k] > 0 ) eprintf( "case %d: %d failures\n", k, fail[k] );
+  zAssert( zIntersectPH3DStatus (overlapping boxes), result[0] );
+  zAssert( zIntersectPH3DStatus (boxes touching at a face), result[1] );
+  zAssert( zIntersectPH3DStatus (boxes touching at an edge), result[2] );
+  zAssert( zIntersectPH3DStatus (boxes touching at a vertex), result[3] );
+  zAssert( zIntersectPH3DStatus (separated boxes), result[4] );
+  zAssert( zIntersectPH3DStatus (separated boxes along two axes), result[5] );
+}
+
+/* flat polyhedra (rectangles) against a box and against each other. */
+void assert_intersect_ph_flat(void)
+{
+  zPH3D ph1, ph2, ph;
+  zVec3D lo, hi;
+  zMat3D r;
+  double scale, offset, d;
+  int i, k;
+  zIntersectStatus status, expected;
+  bool result[10];
+  int fail[10];
+
+  zVec3DCreate( &lo, -1, -1, -1 );
+  zVec3DCreate( &hi, 1, 1, 1 );
+  for( k=0; k<10; k++ ){
+    result[k] = true;
+    fail[k] = 0;
+    for( i=0; i<N; i++ ){
+      scale = pow( 10, zRandF(-6,6) );
+      offset = i % 2 ? 1.0e3 : 0;
+      zMat3DFromZYX( &r, zRandF(-zPI,zPI), zRandF(-zPI,zPI), zRandF(-zPI,zPI) );
+      d = zRandF(1.0e-3,1);
+      expected = ZEO_INTERSECT_DEGENERATE;
+      switch( k ){
+      case 0: /* a rectangle across a box */
+        create_box_ph( &ph1, &lo, &hi, &r, offset, scale );
+        create_rect_ph( &ph2, -0.5, -0.5, 1.5, 1.5, zRandF(-0.9,0.9), false, &r, offset, scale );
+        break;
+      case 1: /* a rectangle on a face of a box */
+        create_box_ph( &ph1, &lo, &hi, &r, offset, scale );
+        create_rect_ph( &ph2, -0.5, -0.5, 1.5, 1.5, 1, false, &r, offset, scale );
+        break;
+      case 2: /* a rectangle beside a box on a plane across it */
+        create_box_ph( &ph1, &lo, &hi, &r, offset, scale );
+        create_rect_ph( &ph2, 1+d, -0.5, 2+d, 0.5, 0, false, &r, offset, scale );
+        expected = ZEO_INTERSECT_EMPTY;
+        break;
+      case 3: /* a rectangle above a box */
+        create_box_ph( &ph1, &lo, &hi, &r, offset, scale );
+        create_rect_ph( &ph2, -0.5, -0.5, 1.5, 1.5, 1+d, false, &r, offset, scale );
+        expected = ZEO_INTERSECT_EMPTY;
+        break;
+      case 4: /* coplanar rectangles overlapping */
+        create_rect_ph( &ph1, -1, -1, 1, 1, 0, false, &r, offset, scale );
+        create_rect_ph( &ph2, -0.5, -0.5, 1.5, 1.5, 0, false, &r, offset, scale );
+        break;
+      case 5: /* identical rectangles */
+        create_rect_ph( &ph1, -1, -1, 1, 1, 0, false, &r, offset, scale );
+        create_rect_ph( &ph2, -1, -1, 1, 1, 0, false, &r, offset, scale );
+        break;
+      case 6: /* perpendicular rectangles crossing each other */
+        create_rect_ph( &ph1, -1, -1, 1, 1, 0, false, &r, offset, scale );
+        create_rect_ph( &ph2, -0.5, -0.5, 1.5, 1.5, zRandF(-0.9,0.9), true, &r, offset, scale );
+        break;
+      case 7: /* coplanar rectangles apart */
+        create_rect_ph( &ph1, -1, -1, 1, 1, 0, false, &r, offset, scale );
+        create_rect_ph( &ph2, 1+d, -1, 2+d, 1, 0, false, &r, offset, scale );
+        expected = ZEO_INTERSECT_EMPTY;
+        break;
+      case 8: /* parallel rectangles apart */
+        create_rect_ph( &ph1, -1, -1, 1, 1, 0, false, &r, offset, scale );
+        create_rect_ph( &ph2, -0.5, -0.5, 1.5, 1.5, d, false, &r, offset, scale );
+        expected = ZEO_INTERSECT_EMPTY;
+        break;
+      case 9: /* perpendicular rectangles apart */
+        create_rect_ph( &ph1, -1, -1, 1, 1, 0, false, &r, offset, scale );
+        create_rect_ph( &ph2, 1+d, -0.5, 2+d, 0.5, 0, true, &r, offset, scale );
+        expected = ZEO_INTERSECT_EMPTY;
+        break;
+      default: ;
+      }
+      status = i % 4 < 2 ? zIntersectPH3DStatus( &ph1, &ph2, &ph ) : zIntersectPH3DStatus( &ph2, &ph1, &ph );
+      if( status != expected || zPH3DVertNum(&ph) != 0 || zPH3DFaceNum(&ph) != 0 ){
+        result[k] = false;
+        fail[k]++;
+      }
+      zPH3DDestroy( &ph );
+      zPH3DDestroy( &ph1 );
+      zPH3DDestroy( &ph2 );
+    }
+  }
+  for( k=0; k<10; k++ ) if( fail[k] > 0 ) eprintf( "case %d: %d failures\n", k, fail[k] );
+  zAssert( zIntersectPH3DStatus (rectangle across a box), result[0] );
+  zAssert( zIntersectPH3DStatus (rectangle on a face of a box), result[1] );
+  zAssert( zIntersectPH3DStatus (rectangle beside a box), result[2] );
+  zAssert( zIntersectPH3DStatus (rectangle above a box), result[3] );
+  zAssert( zIntersectPH3DStatus (coplanar rectangles overlapping), result[4] );
+  zAssert( zIntersectPH3DStatus (identical rectangles), result[5] );
+  zAssert( zIntersectPH3DStatus (perpendicular rectangles crossing), result[6] );
+  zAssert( zIntersectPH3DStatus (coplanar rectangles apart), result[7] );
+  zAssert( zIntersectPH3DStatus (parallel rectangles apart), result[8] );
+  zAssert( zIntersectPH3DStatus (perpendicular rectangles apart), result[9] );
+}
+
 void assert_intersect_ph_random(void)
 {
   zPH3D ph1, ph2, ph, ph_brep;
@@ -545,6 +717,8 @@ int main(void)
   assert_colchk_ph();
   assert_colchk_signed_dist();
   assert_intersect_ph_box();
+  assert_intersect_ph_status();
+  assert_intersect_ph_flat();
   assert_intersect_ph_random();
   return 0;
 }

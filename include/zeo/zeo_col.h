@@ -7,9 +7,21 @@
 #ifndef __ZEO_COL_H__
 #define __ZEO_COL_H__
 
+#include <zeo/zeo_bv2d.h>
 #include <zeo/zeo_bv3d.h>
 
 __BEGIN_DECLS
+
+/*! \brief status of the intersection of two sets.
+ *
+ * zIntersectStatus tells how two sets intersect with each other.
+ */
+typedef enum{
+  ZEO_INTERSECT_FAILURE = -1, /*!< failure of the computation, e.g., memory allocation */
+  ZEO_INTERSECT_EMPTY = 0,    /*!< the sets do not intersect */
+  ZEO_INTERSECT_DEGENERATE,   /*!< the sets intersect, but the intersection has no volume (no area in 2D) */
+  ZEO_INTERSECT_SOLID         /*!< the intersection has a volume (an area in 2D) */
+} zIntersectStatus;
 
 /* In the collision checking functions zColChk...(), two shapes are regarded to be in collision with
  * each other if the signed distance between them is less than \a margin. The signed distance is the
@@ -134,5 +146,6 @@ __END_DECLS
 #include <zeo/zeo_col_gjk.h> /* Gilbert-Johnson-Keerthi algorithm */
 #include <zeo/zeo_col_mpr.h> /* Minkowski Portal Refinement algorithm */
 #include <zeo/zeo_col_ph.h>  /* polyhedra */
+#include <zeo/zeo_col_pg.h>  /* polygons */
 
 #endif /* __ZEO_COL_H__ */
