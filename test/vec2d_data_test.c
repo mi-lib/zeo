@@ -1,10 +1,17 @@
 #include <zeo/zeo_vec2d_data.h>
 
+/* a constant vector, which is initialized by the constructor in C++. */
+#ifdef __cplusplus
+#define _vec2D_(x,y) { x, y }
+#else
+#define _vec2D_(x,y) { { x, y } }
+#endif /* __cplusplus */
+
 bool vec_data_test(zVec2DData *data)
 {
   zVec2D point, *nn;
-  zVec2D nn_answer = { { 1, 1 } };
-  zVec2D sp_answer = { { 4, 4 } };
+  zVec2D nn_answer = _vec2D_( 1, 1 );
+  zVec2D sp_answer = _vec2D_( 4, 4 );
 
   zVec2DCreate( &point, 0.5, 1 );
   zVec2DDataNN( data, &point, &nn );

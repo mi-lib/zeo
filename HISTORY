@@ -1,3 +1,5 @@
+2026.12.10. Modified the tests of zPH3D and zVec2DData to initialize constant vectors by macros _vec3D_ and _vec2D_, which are compiled also as C++. [test]
+2026.12.10. Fixed the test of zShape3DSignedDistFromPoint for NURBS not to destroy the borrowed surfaces by the destructor in C++. [test]
 2026.12.10. Added a test of zIntersectPH3D for a thin box crossing a box. [test]
 2026.12.10. Modified _zIntersectPH3DPlaneUnique to regard two planes as identical if the vertices of the original face of each are on the other, and to compare a plane with all the preceding planes of close normal vectors. [zeo_col_ph]
 2026.12.10. Added _zIntersectPH3DPlaneHasFace and _zIntersectPH3DPlaneArea2. [zeo_col_ph]

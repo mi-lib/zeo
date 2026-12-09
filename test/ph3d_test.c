@@ -1,5 +1,12 @@
 #include <zeo/zeo.h>
 
+/* a constant vector, which is initialized by the constructor in C++. */
+#ifdef __cplusplus
+#define _vec3D_(x,y,z) { x, y, z }
+#else
+#define _vec3D_(x,y,z) { { x, y, z } }
+#endif /* __cplusplus */
+
 void assert_ph3d_closestpoint(void)
 {
   zShape3D shape1, shape2;
@@ -45,10 +52,10 @@ double box_closest(const zVec3D *min, const zVec3D *max, const zVec3D *p, zVec3D
 void assert_ph3d_closest_nonconvex(void)
 {
   zVec3D bottom[] = {
-    { { 0, 0, 0 } }, { { 2, 0, 0 } }, { { 2, 1, 0 } }, { { 1, 1, 0 } }, { { 1, 2, 0 } }, { { 0, 2, 0 } },
+    _vec3D_( 0, 0, 0 ), _vec3D_( 2, 0, 0 ), _vec3D_( 2, 1, 0 ), _vec3D_( 1, 1, 0 ), _vec3D_( 1, 2, 0 ), _vec3D_( 0, 2, 0 ),
   };
-  zVec3D shift = { { 0, 0, 1 } };
-  zVec3D min1 = { { 0, 0, 0 } }, max1 = { { 2, 1, 1 } }, min2 = { { 0, 0, 0 } }, max2 = { { 1, 2, 1 } };
+  zVec3D shift = _vec3D_( 0, 0, 1 );
+  zVec3D min1 = _vec3D_( 0, 0, 0 ), max1 = _vec3D_( 2, 1, 1 ), min2 = _vec3D_( 0, 0, 0 ), max2 = _vec3D_( 1, 2, 1 );
   zPH3D ph;
   zVec3D p, cp, cp1, cp2;
   double d, d1, d2, margin = 0.1;
@@ -78,7 +85,7 @@ void assert_ph3d_closest_nonconvex(void)
 /* a box with a negative margin and a planar convex hull of points on a square. */
 void assert_ph3d_closest_degenerate(void)
 {
-  zVec3D min = { { -1, -1, 0 } }, max = { { 1, 1, 0 } }, bmin = { { -1, -1, -1 } }, bmax = { { 1, 1, 1 } };
+  zVec3D min = _vec3D_( -1, -1, 0 ), max = _vec3D_( 1, 1, 0 ), bmin = _vec3D_( -1, -1, -1 ), bmax = _vec3D_( 1, 1, 1 );
   zVec3DData data;
   zShape3D box;
   zPH3D ph;
@@ -506,9 +513,9 @@ void assert_ph3d_read_dae(void)
 void assert_ph3d_create_prism_pyramid(void)
 {
   zVec3D bottom[] = {
-    { { 0, 0, 0 } }, { { 2, 0, 0 } }, { { 2, 0, 0 } }, { { 2, 1, 0 } }, { { 0, 1, 0 } },
+    _vec3D_( 0, 0, 0 ), _vec3D_( 2, 0, 0 ), _vec3D_( 2, 0, 0 ), _vec3D_( 2, 1, 0 ), _vec3D_( 0, 1, 0 ),
   };
-  zVec3D shift = { { 0, 0, 1 } }, apex = { { 1, 0.5, 1 } };
+  zVec3D shift = _vec3D_( 0, 0, 1 ), apex = _vec3D_( 1, 0.5, 1 );
   zPH3D ph;
 
   zPH3DCreatePrism( &ph, bottom, 5, &shift );
