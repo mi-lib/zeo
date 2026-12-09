@@ -129,11 +129,25 @@ void assert_shape_to_ph(void)
   zAssert( zShape3DToPH (cone), result[6] );
 }
 
+void assert_shape_destroy(void)
+{
+  zShape3D shape;
+
+  zShape3DInit( &shape );
+  zShape3DDestroy( &shape );
+  zAssert( zShape3DDestroy (initialized shape), shape.body == NULL );
+  zShape3DBoxCreateAlign( &shape, ZVEC3DZERO, 1, 2, 3 );
+  zShape3DDestroy( &shape );
+  zShape3DDestroy( &shape );
+  zAssert( zShape3DDestroy (twice), shape.body == NULL );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
   assert_box_to_aabox();
   assert_shape_inertia();
   assert_shape_to_ph();
+  assert_shape_destroy();
   return 0;
 }

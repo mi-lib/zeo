@@ -35,7 +35,8 @@ void zShape3DDestroy(zShape3D *shape)
 {
   if( !shape ) return;
   zNameFree( shape );
-  shape->com->_destroy( shape->body );
+  if( shape->com && shape->body )
+    shape->com->_destroy( shape->body );
   zFree( shape->body );
   zShape3DSetOptic( shape, NULL );
   zShape3DSetTexture( shape, NULL );

@@ -1,3 +1,5 @@
+2026.12.09. Fixed zShape3DDestroy not to call the destroyer of a shape without the method or the body. [zeo_shape3d]
+2026.12.09. Added a test of zShape3DDestroy for an initialized shape and for a shape destroyed twice. [test]
 2026.12.09. Fixed _zShape3DNURBSFPrintZTK and _zShape3DPHFPrintZTK not to return a value in functions returning void. [zeo_shape3d_nurbs, zeo_shape3d_ph]
 2026.12.09. Removed extra semicolons after definitions of _zPCDFieldReadASCII* and _zPCDFieldReadBIN* functions by macros. [zeo_vec3d_pcd]
 2026.12.09. Removed extra semicolons after the definitions of zLine2DInit and zLine3DInit by ZEO_ELEM_LINEXD_INIT. [zeo_elem2d, zeo_elem3d]
