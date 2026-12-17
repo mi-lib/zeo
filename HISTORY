@@ -1,3 +1,8 @@
+2026.12.17. Fixed zVec3DFPrint to print the string without the space before the closing parenthesis for the null pointer. [zeo_vec3d]
+2026.12.17. Fixed zVec2DFPrint to print the string in one line for the null pointer. [zeo_vec2d]
+2026.12.17. Modified zVec6DValueFPrint, zVec6DValueNLFPrint, and zVec6DFPrint to return no value. [zeo_vec6d]
+2026.12.17. Modified zVec3DValueFPrint, zVec3DValueNLFPrint, and zVec3DFPrint to return no value. [zeo_vec3d]
+2026.12.17. Modified zVec2DValueFPrint, zVec2DValueNLFPrint, and zVec2DFPrint to return no value. [zeo_vec2d]
 2026.12.10. Modified the tests of zPH3D and zVec2DData to initialize constant vectors by macros _vec3D_ and _vec2D_, which are compiled also as C++. [test]
 2026.12.10. Fixed the test of zShape3DSignedDistFromPoint for NURBS not to destroy the borrowed surfaces by the destructor in C++. [test]
 2026.12.10. Added a test of zIntersectPH3D for a thin box crossing a box. [test]

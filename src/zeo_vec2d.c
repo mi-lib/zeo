@@ -323,31 +323,25 @@ zVec2D *zVec2DFScan(FILE *fp, zVec2D *v)
   return v;
 }
 
-/* print a 2D vector data to a file. */
-const zVec2D *zVec2DValueFPrint(FILE *fp, const zVec2D *v)
+/* print values of a 2D vector out to a file. */
+void zVec2DValueFPrint(FILE *fp, const zVec2D *v)
 {
-  if( !v ) return NULL;
-  fprintf( fp, " %.10g, %.10g", v->c.x, v->c.y );
-  return v;
+  if( v )
+    fprintf( fp, " %.10g, %.10g", v->c.x, v->c.y );
 }
 
-/* print a 2D vector data with the new line to a file. */
-const zVec2D *zVec2DValueNLFPrint(FILE *fp, const zVec2D *v)
+/* print values of a 2D vector out to a file with the new line. */
+void zVec2DValueNLFPrint(FILE *fp, const zVec2D *v)
 {
-  if( !v ) return NULL;
-  zVec2DValueFPrint( fp, v );
-  fprintf( fp, "\n" );
-  return v;
+  if( v )
+    fprintf( fp, " %.10g, %.10g\n", v->c.x, v->c.y );
 }
 
-/* print a 2D vector to a file. */
-const zVec2D *zVec2DFPrint(FILE *fp, const zVec2D *v)
+/* print a 2D vector out to a file. */
+void zVec2DFPrint(FILE *fp, const zVec2D *v)
 {
-  fprintf( fp, "(" );
-  if( !v )
-    fprintf( fp, "null 2D vector\n" );
+  if( v )
+    fprintf( fp, "( %.10g, %.10g )\n", v->c.x, v->c.y );
   else
-    fprintf( fp, " %.10g, %.10g ", v->c.x, v->c.y );
-  fprintf( fp, ")\n" );
-  return v;
+    fprintf( fp, "(null 2D vector)\n" );
 }

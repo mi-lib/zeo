@@ -660,8 +660,8 @@ __ZEO_EXPORT ZTK *zVec3DToZTK(const zVec3D *v, ZTK *ztk);
  * zVec3DPrint() prints \a v out to the standard output.
  *
  * zVec3DValueFPrint() prints a 3D vector \a v out to the current position of a file \a fp
- * in the following format:
- *  x y z
+ * in the following format without the new line:
+ *  x, y, z
  * When the null pointer is given, nothing is printed.
  * zVec3DValuePrint() prints \a v out to the standard output in the same format with
  * zVec3DValueFPrint().
@@ -674,15 +674,15 @@ __ZEO_EXPORT ZTK *zVec3DToZTK(const zVec3D *v, ZTK *ztk);
  * zVec3DFScan() and zVec3DScan() return a pointer to \a v.
  *
  * zVec3DFPrint(), zVec3DPrint(), zVec3DValueFPrint(), zVec3DValuePrint(),
- * zVec3DValueNLFPrint() and zVec3DValueNLPrint() return a pointer \a v.
+ * zVec3DValueNLFPrint() and zVec3DValueNLPrint() return no value.
  */
 __ZEO_EXPORT zVec3D *zVec3DFScan(FILE *fp, zVec3D *v);
 #define zVec3DScan(v) zVec3DFScan( stdin, (v) )
-__ZEO_EXPORT const zVec3D *zVec3DValueFPrint(FILE *fp, const zVec3D *v);
+__ZEO_EXPORT void zVec3DValueFPrint(FILE *fp, const zVec3D *v);
 #define zVec3DValuePrint(v) zVec3DValueFPrint( stdout, (v) )
-__ZEO_EXPORT const zVec3D *zVec3DValueNLFPrint(FILE *fp, const zVec3D *v);
+__ZEO_EXPORT void zVec3DValueNLFPrint(FILE *fp, const zVec3D *v);
 #define zVec3DValueNLPrint(v) zVec3DValueNLFPrint( stdout, (v) )
-__ZEO_EXPORT const zVec3D *zVec3DFPrint(FILE *fp, const zVec3D *v);
+__ZEO_EXPORT void zVec3DFPrint(FILE *fp, const zVec3D *v);
 #define zVec3DPrint(v) zVec3DFPrint( stdout, (v) )
 
 __END_DECLS

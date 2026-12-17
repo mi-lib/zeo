@@ -199,31 +199,28 @@ zVec6D *zVec6DFScan(FILE *fp, zVec6D *v)
   return v;
 }
 
-/* print out values of a 6D vector to a file. */
-const zVec6D *zVec6DValueFPrint(FILE *fp, const zVec6D *v)
+/* print values of a 6D vector out to a file. */
+void zVec6DValueFPrint(FILE *fp, const zVec6D *v)
 {
-  if( !v ) return NULL;
-  fprintf( fp, " %.10g %.10g %.10g %.10g %.10g %.10g",
-    v->e[zX], v->e[zY], v->e[zZ], v->e[zXA], v->e[zYA], v->e[zZA] );
-  return v;
+  if( v )
+    fprintf( fp, " %.10g %.10g %.10g %.10g %.10g %.10g",
+      v->e[zX], v->e[zY], v->e[zZ], v->e[zXA], v->e[zYA], v->e[zZA] );
 }
 
-/* print out values of a 6D vector with the new line to a file. */
-const zVec6D *zVec6DValueNLFPrint(FILE *fp, const zVec6D *v)
+/* print values of a 6D vector out to a file with the new line. */
+void zVec6DValueNLFPrint(FILE *fp, const zVec6D *v)
 {
-  if( !zVec6DValueFPrint( fp, v ) ) return NULL;
-  fprintf( fp, "\n" );
-  return v;
+  if( v )
+    fprintf( fp, " %.10g %.10g %.10g %.10g %.10g %.10g\n",
+      v->e[zX], v->e[zY], v->e[zZ], v->e[zXA], v->e[zYA], v->e[zZA] );
 }
 
 /* print a 6D vector out to a file. */
-const zVec6D *zVec6DFPrint(FILE *fp, const zVec6D *v)
+void zVec6DFPrint(FILE *fp, const zVec6D *v)
 {
-  if( !v ){
+  if( v ){
+    zVec3DFPrint( fp, zVec6DLin(v) );
+    zVec3DFPrint( fp, zVec6DAng(v) );
+  } else
     fprintf( fp, "(null 6D vector)\n" );
-    return NULL;
-  }
-  zVec3DFPrint( fp, zVec6DLin(v) );
-  zVec3DFPrint( fp, zVec6DAng(v) );
-  return v;
 }

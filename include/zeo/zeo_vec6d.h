@@ -335,30 +335,37 @@ __ZEO_EXPORT zVec6D *zVec6DFromZTK(zVec6D *v, ZTK *ztk);
  *
  * zVec6DFPrint() prints a 6D vector \a v out to the current position
  * of a file \a fp in the following format:
- *  ( x, y, z, xa, ya, za )
+ *  ( x, y, z )
+ *  ( xa, ya, za )
  * When the null pointer is given, the following string is printed.
  *  (null 6D vector)
  * zVec6DPrint() prints \a v out to the standard output.
  *
  * zVec6DValueFPrint() prints a 6D vector \a v out to the current
- * position of a file \a fp in the following format:
+ * position of a file \a fp in the following format without the new line:
  *  x y z xa ya za
  * When the null pointer is given, nothing is printed.
  * zVec6DValuePrint() prints \a v out to the standard output in
  * the same format with zVec6DValueFPrint().
+ *
+ * zVec6DValueNLFPrint() prints a 6D vector \a v out to the current
+ * position of a file \a fp in the same format with zVec6DValueFPrint()
+ * and terminates it by the new line.
+ * zVec6DValueNLPrint() prints \a v out to the standard output in
+ * the same format with zVec6DValueNLFPrint().
  * \return
  * zVec6DFScan() and zVec6DScan() return a pointer \a v.
  *
- * zVec6DFPrint(), zVec6DPrint(), zVec6DValueFPrint() and zVec6DValuePrint()
- * return no value.
+ * zVec6DFPrint(), zVec6DPrint(), zVec6DValueFPrint(), zVec6DValuePrint(),
+ * zVec6DValueNLFPrint() and zVec6DValueNLPrint() return no value.
  */
 __ZEO_EXPORT zVec6D *zVec6DFScan(FILE *fp, zVec6D *v);
 #define zVec6DScan(v) zVec6DFScan( stdin, (v) )
-__ZEO_EXPORT const zVec6D *zVec6DValueFPrint(FILE *fp, const zVec6D *v);
+__ZEO_EXPORT void zVec6DValueFPrint(FILE *fp, const zVec6D *v);
 #define zVec6DValuePrint(v) zVec6DValueFPrint( stdout, (v) )
-__ZEO_EXPORT const zVec6D *zVec6DValueNLFPrint(FILE *fp, const zVec6D *v);
+__ZEO_EXPORT void zVec6DValueNLFPrint(FILE *fp, const zVec6D *v);
 #define zVec6DValueNLPrint(v) zVec6DValueNLFPrint( stdout, (v) )
-__ZEO_EXPORT const zVec6D *zVec6DFPrint(FILE *fp, const zVec6D *v);
+__ZEO_EXPORT void zVec6DFPrint(FILE *fp, const zVec6D *v);
 #define zVec6DPrint(v) zVec6DFPrint( stdout, (v) )
 
 __END_DECLS

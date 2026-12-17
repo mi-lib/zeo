@@ -577,30 +577,25 @@ zVec3D *zVec3DFScan(FILE *fp, zVec3D *v)
   return v;
 }
 
-/* print a 3D vector out to a file. */
-const zVec3D *zVec3DValueFPrint(FILE *fp, const zVec3D *v)
+/* print values of a 3D vector out to a file. */
+void zVec3DValueFPrint(FILE *fp, const zVec3D *v)
 {
-  if( !v ) return NULL;
-  fprintf( fp, " %.10g, %.10g, %.10g", v->c.x, v->c.y, v->c.z );
-  return v;
+  if( v )
+    fprintf( fp, " %.10g, %.10g, %.10g", v->c.x, v->c.y, v->c.z );
 }
 
-/* print a 3D vector out to a file with the new line. */
-const zVec3D *zVec3DValueNLFPrint(FILE *fp, const zVec3D *v)
+/* print values of a 3D vector out to a file with the new line. */
+void zVec3DValueNLFPrint(FILE *fp, const zVec3D *v)
 {
-  if( !zVec3DValueFPrint( fp, v ) ) return NULL;
-  fprintf( fp, "\n" );
-  return v;
+  if( v )
+    fprintf( fp, " %.10g, %.10g, %.10g\n", v->c.x, v->c.y, v->c.z );
 }
 
 /* print a 3D vector out to a file. */
-const zVec3D *zVec3DFPrint(FILE *fp, const zVec3D *v)
+void zVec3DFPrint(FILE *fp, const zVec3D *v)
 {
-  fprintf( fp, "(" );
-  if( !v )
-    fprintf( fp, "null 3D vector" );
+  if( v )
+    fprintf( fp, "( %.10g, %.10g, %.10g )\n", v->c.x, v->c.y, v->c.z );
   else
-    zVec3DValueFPrint( fp, v );
-  fprintf( fp, " )\n" );
-  return v;
+    fprintf( fp, "(null 3D vector)\n" );
 }
