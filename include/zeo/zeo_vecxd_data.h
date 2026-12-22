@@ -117,14 +117,14 @@
   static zVec##XD *_zVec##XD##DataDummyPeek(zVec##XD##Data *data){ return NULL; } \
   static zVec##XD *_zVec##XD##DataDummyFetch(zVec##XD##Data *data){ return NULL; } \
   static const zVec##XD##DataMethod zeo_vec##XD##_data_method_dummy = { \
-    destroy:  _zVec##XD##DataDummyDestroy, \
-    size:     _zVec##XD##DataDummySize, \
-    capacity: _zVec##XD##DataDummyCapacity, \
-    is_empty: _zVec##XD##DataDummyIsEmpty, \
-    add:      _zVec##XD##DataDummyAdd, \
-    rewind:   _zVec##XD##DataDummyRewind, \
-    peek:     _zVec##XD##DataDummyPeek, \
-    fetch:    _zVec##XD##DataDummyFetch, \
+    _zVec##XD##DataDummyDestroy, \
+    _zVec##XD##DataDummySize, \
+    _zVec##XD##DataDummyCapacity, \
+    _zVec##XD##DataDummyIsEmpty, \
+    _zVec##XD##DataDummyAdd, \
+    _zVec##XD##DataDummyRewind, \
+    _zVec##XD##DataDummyPeek, \
+    _zVec##XD##DataDummyFetch \
   }; \
   \
   static void _zVec##XD##DataArrayDestroy(zVec##XD##Data *data){ \
@@ -136,10 +136,10 @@
   static int  _zVec##XD##DataArrayCapacity(zVec##XD##Data *data){ return zArrayCapacity( data->data.array ); } \
   static bool _zVec##XD##DataArrayIsEmpty(zVec##XD##Data *data){ return zArraySize(data->data.array) == 0; } \
   static bool _zVec##XD##DataArrayAdd(zVec##XD##Data *data, const zVec##XD *vec){ \
-    if( data->pointer.i >= zArrayCapacity(data->data.array) ) return false; \
-    zVec##XD##Copy( vec, zArrayElemNC(data->data.array,data->pointer.i) ); \
-    data->pointer.i++; \
-    zArrayResize( data->data.array, data->pointer.i ); \
+    int size; \
+    if( ( size = zArraySize(data->data.array) ) >= zArrayCapacity(data->data.array) ) return false; \
+    zVec##XD##Copy( vec, zArrayElemNC(data->data.array,size) ); \
+    zArrayResize( data->data.array, size + 1 ); \
     return true; \
   } \
   static void _zVec##XD##DataArrayRewind(zVec##XD##Data *data){ data->pointer.i = 0; } \
@@ -154,14 +154,14 @@
     return ret; \
   } \
   static const zVec##XD##DataMethod zeo_vec##XD##_data_method_array = { \
-    destroy:  _zVec##XD##DataArrayDestroy, \
-    size:     _zVec##XD##DataArraySize, \
-    capacity: _zVec##XD##DataArrayCapacity, \
-    is_empty: _zVec##XD##DataArrayIsEmpty, \
-    add:      _zVec##XD##DataArrayAdd, \
-    rewind:   _zVec##XD##DataArrayRewind, \
-    peek:     _zVec##XD##DataArrayPeek, \
-    fetch:    _zVec##XD##DataArrayFetch, \
+    _zVec##XD##DataArrayDestroy, \
+    _zVec##XD##DataArraySize, \
+    _zVec##XD##DataArrayCapacity, \
+    _zVec##XD##DataArrayIsEmpty, \
+    _zVec##XD##DataArrayAdd, \
+    _zVec##XD##DataArrayRewind, \
+    _zVec##XD##DataArrayPeek, \
+    _zVec##XD##DataArrayFetch \
   }; \
   \
   static void _zVec##XD##DataArrayDirectDestroy(zVec##XD##Data *data){ \
@@ -170,14 +170,14 @@
     data->method = &zeo_vec##XD##_data_method_dummy; \
   } \
   static const zVec##XD##DataMethod zeo_vec##XD##_data_method_array_direct = { \
-    destroy:  _zVec##XD##DataArrayDirectDestroy, \
-    size:     _zVec##XD##DataArraySize, \
-    capacity: _zVec##XD##DataArrayCapacity, \
-    is_empty: _zVec##XD##DataArrayIsEmpty, \
-    add:      _zVec##XD##DataDummyAdd, \
-    rewind:   _zVec##XD##DataArrayRewind, \
-    peek:     _zVec##XD##DataArrayPeek, \
-    fetch:    _zVec##XD##DataArrayFetch, \
+    _zVec##XD##DataArrayDirectDestroy, \
+    _zVec##XD##DataArraySize, \
+    _zVec##XD##DataArrayCapacity, \
+    _zVec##XD##DataArrayIsEmpty, \
+    _zVec##XD##DataDummyAdd, \
+    _zVec##XD##DataArrayRewind, \
+    _zVec##XD##DataArrayPeek, \
+    _zVec##XD##DataArrayFetch \
   }; \
   \
   static void _zVec##XD##DataListDestroy(zVec##XD##Data *data){ \
@@ -201,14 +201,14 @@
     return ret; \
   } \
   static const zVec##XD##DataMethod zeo_vec##XD##_data_method_list = { \
-    destroy:  _zVec##XD##DataListDestroy, \
-    size:     _zVec##XD##DataListSize, \
-    capacity: _zVec##XD##DataListCapacity, \
-    is_empty: _zVec##XD##DataListIsEmpty, \
-    add:      _zVec##XD##DataListAdd, \
-    rewind:   _zVec##XD##DataListRewind, \
-    peek:     _zVec##XD##DataListPeek, \
-    fetch:    _zVec##XD##DataListFetch, \
+    _zVec##XD##DataListDestroy, \
+    _zVec##XD##DataListSize, \
+    _zVec##XD##DataListCapacity, \
+    _zVec##XD##DataListIsEmpty, \
+    _zVec##XD##DataListAdd, \
+    _zVec##XD##DataListRewind, \
+    _zVec##XD##DataListPeek, \
+    _zVec##XD##DataListFetch \
   }; \
   \
   static void _zVec##XD##DataAddrListDestroy(zVec##XD##Data *data){ \
@@ -232,14 +232,14 @@
     return ret; \
   } \
   static const zVec##XD##DataMethod zeo_vec##XD##_data_method_addrlist = { \
-    destroy:  _zVec##XD##DataAddrListDestroy, \
-    size:     _zVec##XD##DataAddrListSize, \
-    capacity: _zVec##XD##DataAddrListCapacity, \
-    is_empty: _zVec##XD##DataAddrListIsEmpty, \
-    add:      _zVec##XD##DataAddrListAdd, \
-    rewind:   _zVec##XD##DataAddrListRewind, \
-    peek:     _zVec##XD##DataAddrListPeek, \
-    fetch:    _zVec##XD##DataAddrListFetch, \
+    _zVec##XD##DataAddrListDestroy, \
+    _zVec##XD##DataAddrListSize, \
+    _zVec##XD##DataAddrListCapacity, \
+    _zVec##XD##DataAddrListIsEmpty, \
+    _zVec##XD##DataAddrListAdd, \
+    _zVec##XD##DataAddrListRewind, \
+    _zVec##XD##DataAddrListPeek, \
+    _zVec##XD##DataAddrListFetch \
   }; \
   \
   static void _zVec##XD##DataArrayPtrDestroy(zVec##XD##Data *data){ \
@@ -260,14 +260,14 @@
     return ret; \
   } \
   static const zVec##XD##DataMethod zeo_vec##XD##_data_method_array_ptr = { \
-    destroy:  _zVec##XD##DataArrayPtrDestroy, \
-    size:     _zVec##XD##DataArrayPtrSize, \
-    capacity: _zVec##XD##DataArrayPtrCapacity, \
-    is_empty: _zVec##XD##DataArrayPtrIsEmpty, \
-    add:      _zVec##XD##DataDummyAdd, \
-    rewind:   _zVec##XD##DataArrayRewind, \
-    peek:     _zVec##XD##DataArrayPtrPeek, \
-    fetch:    _zVec##XD##DataArrayPtrFetch, \
+    _zVec##XD##DataArrayPtrDestroy, \
+    _zVec##XD##DataArrayPtrSize, \
+    _zVec##XD##DataArrayPtrCapacity, \
+    _zVec##XD##DataArrayPtrIsEmpty, \
+    _zVec##XD##DataDummyAdd, \
+    _zVec##XD##DataArrayRewind, \
+    _zVec##XD##DataArrayPtrPeek, \
+    _zVec##XD##DataArrayPtrFetch \
   }; \
   \
   static void _zVec##XD##DataListPtrDestroy(zVec##XD##Data *data){ \
@@ -289,14 +289,14 @@
     return ret; \
   } \
   static const zVec##XD##DataMethod zeo_vec##XD##_data_method_list_ptr = { \
-    destroy:  _zVec##XD##DataListPtrDestroy, \
-    size:     _zVec##XD##DataListPtrSize, \
-    capacity: _zVec##XD##DataListPtrCapacity, \
-    is_empty: _zVec##XD##DataListPtrIsEmpty, \
-    add:      _zVec##XD##DataDummyAdd, \
-    rewind:   _zVec##XD##DataListPtrRewind, \
-    peek:     _zVec##XD##DataListPtrPeek, \
-    fetch:    _zVec##XD##DataListPtrFetch, \
+    _zVec##XD##DataListPtrDestroy, \
+    _zVec##XD##DataListPtrSize, \
+    _zVec##XD##DataListPtrCapacity, \
+    _zVec##XD##DataListPtrIsEmpty, \
+    _zVec##XD##DataDummyAdd, \
+    _zVec##XD##DataListPtrRewind, \
+    _zVec##XD##DataListPtrPeek, \
+    _zVec##XD##DataListPtrFetch \
   }; \
   \
   static void _zVec##XD##DataAddrListPtrDestroy(zVec##XD##Data *data){ \
@@ -318,14 +318,14 @@
     return ret; \
   } \
   static const zVec##XD##DataMethod zeo_vec##XD##_data_method_addrlist_ptr = { \
-    destroy:  _zVec##XD##DataAddrListPtrDestroy, \
-    size:     _zVec##XD##DataAddrListPtrSize, \
-    capacity: _zVec##XD##DataAddrListPtrCapacity, \
-    is_empty: _zVec##XD##DataAddrListPtrIsEmpty, \
-    add:      _zVec##XD##DataDummyAdd, \
-    rewind:   _zVec##XD##DataAddrListPtrRewind, \
-    peek:     _zVec##XD##DataAddrListPtrPeek, \
-    fetch:    _zVec##XD##DataAddrListPtrFetch, \
+    _zVec##XD##DataAddrListPtrDestroy, \
+    _zVec##XD##DataAddrListPtrSize, \
+    _zVec##XD##DataAddrListPtrCapacity, \
+    _zVec##XD##DataAddrListPtrIsEmpty, \
+    _zVec##XD##DataDummyAdd, \
+    _zVec##XD##DataAddrListPtrRewind, \
+    _zVec##XD##DataAddrListPtrPeek, \
+    _zVec##XD##DataAddrListPtrFetch \
   };
 
 /* initialize 2D/3D vector data as an array. */
@@ -605,7 +605,7 @@
   zVec##XD##Data *zVec##XD##Data::assignArray(const zVec##XD##Array *array){ return zVec##XD##DataAssignArray( this, array ); } \
   zVec##XD##Data *zVec##XD##Data::assignList(const zVec##XD##List *list){ return zVec##XD##DataAssignList( this, list ); } \
   zVec##XD##Data *zVec##XD##Data::assignAddrList(const zVec##XD##AddrList *list){ return zVec##XD##DataAssignAddrList( this, list ); } \
-  bool zVec##XD##Data::toAddrList(zVec##XD##AddrList *addrlist){ return zVec##XD##DataAssignAddrList( this, addrlist ); } \
+  bool zVec##XD##Data::toAddrList(zVec##XD##AddrList *addrlist){ return zVec##XD##DataToAddrList( this, addrlist ); } \
   zVec##XD *zVec##XD##Data::find(const zVec##XD *point){ return zVec##XD##DataFind( this, point ); } \
   bool zVec##XD##Data::xform(const zFrame##XD *frame, double scale, zVec##XD##Data *dest){ return zVec##XD##DataXform( this, frame, scale, dest ); } \
   double zVec##XD##Data::nearestNeighbor(const zVec##XD *point, zVec##XD **nn){ return zVec##XD##DataNN( this, point, nn ); } \

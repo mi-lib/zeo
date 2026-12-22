@@ -20,6 +20,25 @@ ZEO_VECXD_DATA_DEF_STRUCT( 2D );
 
 __BEGIN_DECLS
 
+/*! \brief manipulate a set of 2D vectors.
+ *
+ * zVec2DDataAdd() adds a vector \a v to a set of vectors \a data. It does not depend on the
+ * cursor to visit vectors.
+ *
+ * zVec2DDataRewind() moves the cursor of \a data to the first vector. It does not empty \a data.
+ * zVec2DDataPeek() refers to the vector at the cursor of \a data.
+ * zVec2DDataFetch() refers to the vector at the cursor of \a data, and moves the cursor to the
+ * next vector.
+ *
+ * Call zVec2DDataRewind() before visiting vectors, since zVec2DDataAdd() does not update the
+ * cursor.
+ * \return
+ * zVec2DDataAdd() returns the false value if \a data is an array filled to the capacity, or if
+ * the vectors are assigned from outside. Otherwise, it returns the true value.
+ *
+ * zVec2DDataPeek() and zVec2DDataFetch() return a pointer to the vector, or the null pointer if all
+ * vectors have been visited.
+ */
 #define zVec2DDataDestroy(data)  zVecXDDataDestroy(data)
 #define zVec2DDataSize(data)     zVecXDDataSize(data)
 #define zVec2DDataCapacity(data) zVecXDDataCapacity(data)

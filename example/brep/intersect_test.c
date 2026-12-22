@@ -14,7 +14,8 @@ void test_ph(zPH3D *a, zPH3D *b)
     zVec3DDataAdd( &data, &v );
   }
   zVec3DDataConvexHull( &data, a );
-  zVec3DDataRewind( &data );
+  zVec3DDataDestroy( &data );
+  zVec3DDataInitArray( &data, N );
   for( i=0; i<N; i++ ){
     zVec3DCreatePolar( &v, zRandF(-0.2,0.2), zRandF(-zPI,zPI), zRandF(-0.5*zPI,0.5*zPI) );
     v.e[zX] += 0.15;

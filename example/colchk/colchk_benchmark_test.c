@@ -32,10 +32,9 @@ void create_ph(shape_t *shape, int ns, int nv)
   double x0, y0, z0;
   FILE *fp;
 
-  zVec3DDataInitArray( &data_src, nv );
   fp = fopen( "vast_src.ztk", "w" );
   for( i=0; i<ns; i++ ){
-    zVec3DDataRewind( &data_src );
+    zVec3DDataInitArray( &data_src, nv );
     x0 = zRandF(-0.4,0.4);
     y0 = zRandF(-0.4,0.4);
     z0 = zRandF(-0.4,0.4);
@@ -49,9 +48,9 @@ void create_ph(shape_t *shape, int ns, int nv)
     zVec3DDataAABB( &data_ph, &shape[i].aabb, NULL );
     output_ph( fp, &shape[i].ph, i );
     zVec3DDataDestroy( &data_ph );
+    zVec3DDataDestroy( &data_src );
   }
   fclose( fp );
-  zVec3DDataDestroy( &data_src );
 }
 
 /* GJK */

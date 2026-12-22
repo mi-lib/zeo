@@ -103,6 +103,25 @@ void assert_vec3ddata_addrlist_ptr(void)
   zVec3DAddrListDestroy( &list );
 }
 
+void assert_vec3ddata_to_addrlist(void)
+{
+  zVec3DData data{ N };
+  zVec3D v;
+  zVec3DAddrList list;
+  zVec3DAddrListCell *cp;
+  bool result;
+
+  zListInit( &list );
+  for(int i=0; i<N; i++ )
+    data.add( &v.create( i, i, i ) );
+  result = data.toAddrList( &list ) && zListSize(&list) == N;
+  zListForEach( &list, cp )
+    if( data.find( cp->data ) != cp->data ) result = false;
+  if( data.size() != N ) result = false; /* the original set must be kept */
+  zVec3DAddrListDestroy( &list );
+  zAssert( C++::zVec3DData.toAddrList, result );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
@@ -114,5 +133,6 @@ int main(int argc, char *argv[])
   assert_vec3ddata_array_ptr();
   assert_vec3ddata_list_ptr();
   assert_vec3ddata_addrlist_ptr();
+  assert_vec3ddata_to_addrlist();
   return 0;
 }

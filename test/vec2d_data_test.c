@@ -94,6 +94,61 @@ void assert_vec2ddata_addrlist(void)
   zAssert( zVec2DData (address list), result );
 }
 
+/* check if a set has n vectors ( k, ... ), k = 0..n-1, and if they are visited in the order of addition
+ * for an array or in any order for a list. */
+static bool _check_vec2ddata_visit(zVec2DData *data, int n, bool ordered)
+{
+  zVec2D *v, *vp;
+  int i, k, count[N+1];
+
+  if( zVec2DDataSize( data ) != n ) return false;
+  for( i=0; i<=N; i++ ) count[i] = 0;
+  zVec2DDataRewind( data );
+  for( i=0; i<n; i++ ){
+    vp = zVec2DDataPeek( data );
+    if( zVec2DDataPeek( data ) != vp ) return false; /* the cursor must not be moved */
+    if( !( v = zVec2DDataFetch( data ) ) || v != vp ) return false;
+    k = (int)v->c.x;
+    if( k < 0 || k >= n || ( ordered && k != i ) ) return false;
+    count[k]++;
+  }
+  for( i=0; i<n; i++ )
+    if( count[i] != 1 ) return false;
+  return !zVec2DDataPeek( data ) && !zVec2DDataFetch( data );
+}
+
+/* add vectors after the cursor is moved by Rewind and Fetch. */
+static bool _check_vec2ddata_add(zVec2DData *data, bool ordered)
+{
+  zVec2D v[N];
+  int i;
+  bool result = true;
+
+  for( i=0; i<N; i++ ){
+    if( !zVec2DDataAdd( data, zVec2DCreate( &v[i], i, i ) ) ) result = false;
+    if( !_check_vec2ddata_visit( data, i+1, ordered ) ) result = false;
+    zVec2DDataRewind( data );
+    if( i % 2 == 1 ) zVec2DDataFetch( data );
+  }
+  if( ordered ){ /* an array must refuse a vector beyond the capacity without breaking the others */
+    if( zVec2DDataAdd( data, &v[0] ) || !_check_vec2ddata_visit( data, N, ordered ) ) result = false;
+  }
+  zVec2DDataDestroy( data );
+  return result;
+}
+
+void assert_vec2ddata_add_visit(void)
+{
+  zVec2DData data;
+
+  zVec2DDataInitArray( &data, N );
+  zAssert( zVec2DDataAdd / Rewind / Peek / Fetch (array), _check_vec2ddata_add( &data, true ) );
+  zVec2DDataInitList( &data );
+  zAssert( zVec2DDataAdd / Rewind / Peek / Fetch (list), _check_vec2ddata_add( &data, false ) );
+  zVec2DDataInitAddrList( &data );
+  zAssert( zVec2DDataAdd / Rewind / Peek / Fetch (address list), _check_vec2ddata_add( &data, false ) );
+}
+
 void assert_vec2ddata_array_ptr(void)
 {
   zVec2DData data;
@@ -160,6 +215,7 @@ int main(int argc, char *argv[])
   assert_vec2ddata_array_direct();
   assert_vec2ddata_list();
   assert_vec2ddata_addrlist();
+  assert_vec2ddata_add_visit();
   assert_vec2ddata_array_ptr();
   assert_vec2ddata_list_ptr();
   assert_vec2ddata_addrlist_ptr();

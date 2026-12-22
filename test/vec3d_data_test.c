@@ -94,6 +94,61 @@ void assert_vec3ddata_addrlist(void)
   zAssert( zVec3DData (address list), result );
 }
 
+/* check if a set has n vectors ( k, ... ), k = 0..n-1, and if they are visited in the order of addition
+ * for an array or in any order for a list. */
+static bool _check_vec3ddata_visit(zVec3DData *data, int n, bool ordered)
+{
+  zVec3D *v, *vp;
+  int i, k, count[N+1];
+
+  if( zVec3DDataSize( data ) != n ) return false;
+  for( i=0; i<=N; i++ ) count[i] = 0;
+  zVec3DDataRewind( data );
+  for( i=0; i<n; i++ ){
+    vp = zVec3DDataPeek( data );
+    if( zVec3DDataPeek( data ) != vp ) return false; /* the cursor must not be moved */
+    if( !( v = zVec3DDataFetch( data ) ) || v != vp ) return false;
+    k = (int)v->c.x;
+    if( k < 0 || k >= n || ( ordered && k != i ) ) return false;
+    count[k]++;
+  }
+  for( i=0; i<n; i++ )
+    if( count[i] != 1 ) return false;
+  return !zVec3DDataPeek( data ) && !zVec3DDataFetch( data );
+}
+
+/* add vectors after the cursor is moved by Rewind and Fetch. */
+static bool _check_vec3ddata_add(zVec3DData *data, bool ordered)
+{
+  zVec3D v[N];
+  int i;
+  bool result = true;
+
+  for( i=0; i<N; i++ ){
+    if( !zVec3DDataAdd( data, zVec3DCreate( &v[i], i, i, i ) ) ) result = false;
+    if( !_check_vec3ddata_visit( data, i+1, ordered ) ) result = false;
+    zVec3DDataRewind( data );
+    if( i % 2 == 1 ) zVec3DDataFetch( data );
+  }
+  if( ordered ){ /* an array must refuse a vector beyond the capacity without breaking the others */
+    if( zVec3DDataAdd( data, &v[0] ) || !_check_vec3ddata_visit( data, N, ordered ) ) result = false;
+  }
+  zVec3DDataDestroy( data );
+  return result;
+}
+
+void assert_vec3ddata_add_visit(void)
+{
+  zVec3DData data;
+
+  zVec3DDataInitArray( &data, N );
+  zAssert( zVec3DDataAdd / Rewind / Peek / Fetch (array), _check_vec3ddata_add( &data, true ) );
+  zVec3DDataInitList( &data );
+  zAssert( zVec3DDataAdd / Rewind / Peek / Fetch (list), _check_vec3ddata_add( &data, false ) );
+  zVec3DDataInitAddrList( &data );
+  zAssert( zVec3DDataAdd / Rewind / Peek / Fetch (address list), _check_vec3ddata_add( &data, false ) );
+}
+
 void assert_vec3ddata_array_ptr(void)
 {
   zVec3DData data;
@@ -394,6 +449,7 @@ int main(int argc, char *argv[])
   assert_vec3ddata_array_direct();
   assert_vec3ddata_list();
   assert_vec3ddata_addrlist();
+  assert_vec3ddata_add_visit();
   assert_vec3ddata_array_ptr();
   assert_vec3ddata_list_ptr();
   assert_vec3ddata_addrlist_ptr();

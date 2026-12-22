@@ -501,7 +501,7 @@ static bool _zPCDDataBINCOMFRead(FILE *fp, _zPCD *pcd, zVec3DData *data)
   byte *data_decompressed = NULL;
   byte *data_ptr;
   bool result = false;
-  zVec3D *v;
+  zVec3D *v, zero;
   int i, j, n;
 
   if( fread( &size_compressed, sizeof(uint32_t), 1, fp ) != 1 ) return false;
@@ -522,6 +522,10 @@ static bool _zPCDDataBINCOMFRead(FILE *fp, _zPCD *pcd, zVec3DData *data)
   }
   data_ptr = data_decompressed;
   n = pcd->width * pcd->height;
+  /* the coordinates are stored for each field, so that the vectors are prepared in advance. */
+  zVec3DZero( &zero );
+  for( j=0; j<n; j++ )
+    if( !zVec3DDataAdd( data, &zero ) ) goto TERMINATE;
   for( i=0; i<pcd->fieldnum; i++ ){
     if( _zPCDFieldIsCoord( &pcd->field[i] ) ){
       zVec3DDataRewind( data );
