@@ -167,12 +167,9 @@ static void _zPCDFieldAssignReadBIN(_zPCDField *field)
 
 #define DEF_zPCDFieldReadBINCOMFunc(type) \
   static void _zPCDFieldReadBINCOM##type(_zPCDField *field, byte *data_ptr, zVec3D *v){\
-    union __zeo_pcd_field_val{\
-      byte b[8];\
-      type v;\
-    } *val_ptr;\
-    val_ptr = (union __zeo_pcd_field_val *)data_ptr;\
-    v->e[field->fieldtype] = (double)val_ptr->v;\
+    type val;\
+    memcpy( &val, data_ptr, sizeof(type) ); /* data_ptr is not necessarily aligned. */\
+    v->e[field->fieldtype] = (double)val;\
   }
 DEF_zPCDFieldReadBINCOMFunc( int8_t )
 DEF_zPCDFieldReadBINCOMFunc( uint8_t )
@@ -445,45 +442,53 @@ static bool _zPCDHeaderFRead(FILE *fp, _zPCD *pcd)
   return false;
 }
 
+/* add a point to a set of points after transforming it by the viewpoint. An invalid point is ignored. */
+static void _zPCDDataAddPoint(_zPCD *pcd, const zVec3D *v, zVec3DData *data)
+{
+  zVec3D tf;
+
+  if( zVec3DIsNan( v ) ) return;
+  zXform3D( &pcd->viewpoint, v, &tf );
+  zVec3DDataAdd( data, &tf );
+}
+
 static bool _zPCDDataASCIIFRead(FILE *fp, _zPCD *pcd, zVec3DData *data)
 {
   char buf[BUFSIZ], tkn[BUFSIZ];
   int i;
-  zVec3D v, tf;
+  zVec3D v;
 
   while( fgets( buf, BUFSIZ, fp ) ){
     zVec3DZero( &v );
     for( i=0; i<pcd->fieldnum; i++ ){
-      if( !*zSToken( buf, tkn, BUFSIZ ) ){
-        ZRUNWARN( ZEO_WARN_PCD_LACKOFDATA );
-        break;
-      }
+      if( !*zSToken( buf, tkn, BUFSIZ ) ) break;
       if( pcd->field[i].read_ascii )
         pcd->field[i].read_ascii( &pcd->field[i], tkn, &v );
     }
-    if( !zVec3DIsNan( &v ) ){
-      zXform3D( &pcd->viewpoint, &v, &tf );
-      zVec3DDataAdd( data, &tf );
-    }
+    if( i == 0 ) continue; /* blank line */
+    if( i < pcd->fieldnum ) ZRUNWARN( ZEO_WARN_PCD_LACKOFDATA );
+    _zPCDDataAddPoint( pcd, &v, data );
   }
   return true;
 }
 
 static bool _zPCDDataBINFRead(FILE *fp, _zPCD *pcd, zVec3DData *data)
 {
-  int i;
-  zVec3D v, tf;
+  int i, j, n;
+  zVec3D v;
 
-  while( !feof( fp ) ){
+  n = pcd->width * pcd->height;
+  for( j=0; j<n; j++ ){
     zVec3DZero( &v );
     for( i=0; i<pcd->fieldnum; i++ ){
       if( pcd->field[i].read_bin )
         pcd->field[i].read_bin( &pcd->field[i], fp, &v );
     }
-    if( !zVec3DIsNan( &v ) ){
-      zXform3D( &pcd->viewpoint, &v, &tf );
-      zVec3DDataAdd( data, &tf );
+    if( feof( fp ) ){
+      ZRUNWARN( ZEO_WARN_PCD_LACKOFDATA );
+      break;
     }
+    _zPCDDataAddPoint( pcd, &v, data );
   }
   return true;
 }
@@ -501,7 +506,8 @@ static bool _zPCDDataBINCOMFRead(FILE *fp, _zPCD *pcd, zVec3DData *data)
   byte *data_decompressed = NULL;
   byte *data_ptr;
   bool result = false;
-  zVec3D *v, zero;
+  zVec3D v;
+  size_t size_required = 0;
   int i, j, n;
 
   if( fread( &size_compressed, sizeof(uint32_t), 1, fp ) != 1 ) return false;
@@ -520,22 +526,22 @@ static bool _zPCDDataBINCOMFRead(FILE *fp, _zPCD *pcd, zVec3DData *data)
     ZRUNERROR( ZEO_ERR_PCD_FAILED_TO_DECOMPRESS, size_processed, size_decompressed );
     goto TERMINATE;
   }
-  data_ptr = data_decompressed;
   n = pcd->width * pcd->height;
-  /* the coordinates are stored for each field, so that the vectors are prepared in advance. */
-  zVec3DZero( &zero );
-  for( j=0; j<n; j++ )
-    if( !zVec3DDataAdd( data, &zero ) ) goto TERMINATE;
-  for( i=0; i<pcd->fieldnum; i++ ){
-    if( _zPCDFieldIsCoord( &pcd->field[i] ) ){
-      zVec3DDataRewind( data );
-      for( j=0; j<n; j++ ){
-        if( !( v = zVec3DDataFetch( data ) ) ) continue;
-        pcd->field[i].read_bincom( &pcd->field[i], data_ptr, v );
-        data_ptr += pcd->field[i].size;
-      }
-    } else
-      data_ptr += pcd->field[i].size * n;
+  for( i=0; i<pcd->fieldnum; i++ )
+    size_required += (size_t)pcd->field[i].size * n;
+  if( size_decompressed < size_required ){
+    ZRUNERROR( ZEO_ERR_PCD_FAILED_TO_READ_DATA, size_decompressed, (uint32_t)size_required );
+    goto TERMINATE;
+  }
+  for( j=0; j<n; j++ ){
+    zVec3DZero( &v );
+    /* values of each field are stored in a row. */
+    for( data_ptr=data_decompressed, i=0; i<pcd->fieldnum; i++ ){
+      if( _zPCDFieldIsCoord( &pcd->field[i] ) )
+        pcd->field[i].read_bincom( &pcd->field[i], data_ptr + (size_t)pcd->field[i].size * j, &v );
+      data_ptr += (size_t)pcd->field[i].size * n;
+    }
+    _zPCDDataAddPoint( pcd, &v, data );
   }
   result = true;
  TERMINATE:
