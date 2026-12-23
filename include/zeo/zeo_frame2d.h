@@ -230,7 +230,7 @@ inline zFrame2D zFrame2D::inv(){ zFrame2D ret; _zFrame2DInv( this, &ret ); retur
 inline zFrame2D zFrame2D::cascade(const zFrame2D &f){ zFrame2D ret; zFrame2DCascade( this, &f, &ret ); return ret; }
 
 inline zVec2D operator*(const zFrame2D &f, const zVec2D &v){ zVec2D ret; _zXform2D( &f, &v, &ret ); return ret; }
-inline zFrame2D operator*(const zFrame2D &f1, const zFrame2D &f2){ zFrame2D ret; _zFrame2DXform( &f1, &f2, &ret ); return ret; }
+inline zFrame2D operator*(const zFrame2D &f1, const zFrame2D &f2){ zFrame2D ret; _zFrame2DCascade( &f1, &f2, &ret ); return ret; }
 #endif /* __cplusplus */
 
 #endif /* __ZEO_FRAME2D_H__ */

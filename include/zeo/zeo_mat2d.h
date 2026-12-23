@@ -53,7 +53,7 @@ ZDEF_UNION( __ZEO_CLASS_EXPORT, zMat2D ){
   double squareNorm();
   double norm();
   double det();
-  zMat2D &inv(const zMat2D &m);
+  zMat2D &inv(zMat2D &m);
   zVec2D mulT(const zVec2D &v);
   zVec2D mulInv(const zVec2D &v);
   zMat2D mulT(const zMat2D &m);
@@ -515,7 +515,7 @@ inline bool zMat2D::isTol(double tol=zTOL){ return _zMat2DIsTol( this, tol ); }
 inline zVec2D &zMat2D::row(int i, zVec2D &v){ _zMat2DRow( this, i, &v ); return v; }
 inline zVec2D &zMat2D::col(int i, zVec2D &v){ zMat2DCol( this, i, &v ); return v; }
 inline zMat2D &zMat2D::transpose(zMat2D &m){ _zMat2DT( this, &m ); return m; }
-inline zMat2D zMat2D::transpose(){ _zMat2DTDRC( this ); return *this; }
+inline zMat2D zMat2D::transpose(){ zMat2D m; _zMat2DT( this, &m ); return m; }
 inline zMat2D zMat2D::operator-(){ zMat2D ret; _zMat2DRev( this, &ret ); return ret; }
 inline zMat2D &zMat2D::operator+=(const zMat2D &m){ _zMat2DAddDRC( this, &m ); return *this; }
 inline zMat2D &zMat2D::operator-=(const zMat2D &m){ _zMat2DSubDRC( this, &m ); return *this; }
@@ -525,7 +525,7 @@ inline zMat2D &zMat2D::createDyad(const zVec2D &v1, const zVec2D &v2){ _zMat2DDy
 inline double zMat2D::squareNorm(){ return _zMat2DSqrNorm( this ); }
 inline double zMat2D::norm(){ return _zMat2DNorm( this ); }
 inline double zMat2D::det(){ return _zMat2DDet( this ); }
-inline zMat2D &zMat2D::inv(const zMat2D &m){ zMat2DInv( &m, this ); return *this; }
+inline zMat2D &zMat2D::inv(zMat2D &m){ zMat2DInv( this, &m ); return m; }
 inline zVec2D zMat2D::mulT(const zVec2D &v){ zVec2D mv; _zMulMat2DTVec2D( this, &v, &mv ); return mv; }
 inline zVec2D zMat2D::mulInv(const zVec2D &v){ zVec2D mv; zMulInvMat2DVec2D( this, &v, &mv ); return mv; }
 inline zMat2D zMat2D::mulT(const zMat2D &m){ zMat2D mm; zMulMat2DTMat2D( this, &m, &mm ); return mm; }

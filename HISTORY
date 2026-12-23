@@ -1,3 +1,7 @@
+2026.12.23. Added tests of C++ methods and operators of zFrame2D and zMat2D. [test]
+2026.12.23. Debugged zMat2D::transpose not to modify the original matrix. [zeo_mat2d]
+2026.12.23. Modified zMat2D::inv to put the inverse matrix of itself into the argument. [zeo_mat2d]
+2026.12.23. Debugged operator* of zFrame2D to cascade two frames. [zeo_frame2d]
 2026.12.23. Modified zFrame3DCreate, zAABox2DCreateFromSize, zAABox3DCreateFromSize, zVec3DOctreeInitAuto, and zVec3DOctreeAddPoint to take pointers to constant objects for read-only arguments. [zeo_frame3d, zeo_elem2d_box, zeo_elem3d_box, zeo_vec3d_octree]
 2026.12.23. Modified methods of zCoord2D, zMat2D, zFrame2D, zFrame3D, zAABox2D, zAABox3D, zVec3DOctree, and zMultiShape3D, and operator== of zAABox2D and zAABox3D to take read-only arguments as constants. [zeo_coord2d, zeo_mat2d, zeo_frame2d, zeo_frame3d, zeo_elem2d_box, zeo_elem3d_box, zeo_vec3d_octree, zeo_multishape3d]
 2026.12.23. Modified operator+= and operator-= of zMat2D, and operator*= of zFrame2D and zFrame3D to take references to constant objects, so that temporary objects are acceptable. [zeo_mat2d, zeo_frame2d, zeo_frame3d]
