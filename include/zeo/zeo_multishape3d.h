@@ -42,7 +42,7 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zMultiShape3D ){
   zVec3DData *exportVertData(zVec3DData *data);
   zSphere3D *boudingball(zSphere3D *sphere);
   zSphere3D boudingball();
-  zMultiShape3D *fromOctree(zVec3DOctree *octree, const zOpticalInfo *oi);
+  zMultiShape3D *fromOctree(const zVec3DOctree *octree, const zOpticalInfo *oi);
   zMultiShape3D *fromZTK(ZTK *ztk);
   void fprintZTK(FILE *fp);
   zMultiShape3D *readZTK(const char filename[]);
@@ -170,7 +170,7 @@ inline bool zMultiShape3D::pointIsInside(const zVec3D &point, double margin = zT
 inline zVec3DData *zMultiShape3D::exportVertData(zVec3DData *data){ return zMultiShape3DVertData( this, data ); }
 inline zSphere3D *zMultiShape3D::boudingball(zSphere3D *sphere){ return zMultiShape3DBoundingBall( this, sphere ); }
 inline zSphere3D zMultiShape3D::boudingball(){ zSphere3D ball; zMultiShape3DBoundingBall( this, &ball ); return ball; }
-inline zMultiShape3D *zMultiShape3D::fromOctree(zVec3DOctree *octree, const zOpticalInfo *oi = NULL){ return zMultiShape3DFromOctree( this, octree, oi ); }
+inline zMultiShape3D *zMultiShape3D::fromOctree(const zVec3DOctree *octree, const zOpticalInfo *oi = NULL){ return zMultiShape3DFromOctree( this, octree, oi ); }
 inline zMultiShape3D *zMultiShape3D::fromZTK(ZTK *ztk){ return zMultiShape3DFromZTK( this, ztk ); }
 inline void zMultiShape3D::fprintZTK(FILE *fp){ zMultiShape3DFPrintZTK( fp, this ); }
 inline zMultiShape3D *zMultiShape3D::readZTK(const char filename[]){ return zMultiShape3DReadZTK( this, filename ); }

@@ -47,15 +47,6 @@ ZDEF_UNION( __ZEO_CLASS_EXPORT, zVec3D ){
   double sqrNorm();
   double norm();
   zVec3D &normalize();
-  friend zVec3D operator+(const zVec3D &v1, const zVec3D &v2);
-  friend zVec3D operator-(const zVec3D &v1, const zVec3D &v2);
-  friend zVec3D operator*(const zVec3D &v, double k);
-  friend zVec3D operator*(double k, const zVec3D &v);
-  friend zVec3D operator*(const zVec3D &v1, const zVec3D &v2);
-  friend zVec3D operator/(const zVec3D &v, double k);
-  friend zVec3D operator/(const zVec3D &v1, const zVec3D &v2);
-  friend bool operator==(const zVec3D &v1, const zVec3D &v2);
-  friend std::ostream &operator<<(std::ostream &stream, const zVec3D &vec);
   /*! \brief 3D zero vector and unit vectors */
   static const zVec3D zvec3Dzero;
   static const zVec3D zvec3Dx;

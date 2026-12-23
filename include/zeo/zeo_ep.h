@@ -38,10 +38,6 @@ ZDEF_UNION( __ZEO_CLASS_EXPORT, zEP ){
   zEP &cat(double k, const zEP &e);
   double norm();
   zEP &normalize(double tol=0);
-  friend zEP operator+(const zEP &ep1, const zEP &ep2);
-  friend zEP operator-(const zEP &ep1, const zEP &ep2);
-  friend zEP operator*(const zEP &ep, double k);
-  friend zEP operator*(double k, const zEP &ep);
 #endif /* __cplusplus */
 };
 

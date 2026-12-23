@@ -23,7 +23,7 @@ zAABox2D *zAABox2DCreate(zAABox2D *box, double x1, double y1, double x2, double 
 }
 
 /* create a 2D axis-aligned box from its center, depth, and width. */
-zAABox2D *zAABox2DCreateFromSize(zAABox2D *box, zVec2D *center, double depth, double width)
+zAABox2D *zAABox2DCreateFromSize(zAABox2D *box, const zVec2D *center, double depth, double width)
 {
   zAABox2DXMin(box) = center->c.x - 0.5 * fabs(depth);
   zAABox2DYMin(box) = center->c.y - 0.5 * fabs(width);

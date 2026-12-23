@@ -30,7 +30,7 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zAABox3D ){
   zVec3D center();
   zAABox3D *init();
   zAABox3D *create(double _xmin, double _ymin, double _zmin, double _xmax, double _ymax, double _zmax);
-  zAABox3D *create(zVec3D *center, double _depth, double _width, double _height);
+  zAABox3D *create(const zVec3D *center, double _depth, double _width, double _height);
   zAABox3D *create(double _depth, double _width, double _height);
   zAABox3D *merge(const zAABox3D *box1, const zAABox3D *box2);
   zAABox3D *expand(const zAABox3D *src, double magnitude);
@@ -71,7 +71,7 @@ __ZEO_EXPORT zAABox3D *zAABox3DInit(zAABox3D *box);
 __ZEO_EXPORT zAABox3D *zAABox3DCreate(zAABox3D *box, double xmin, double ymin, double zmin, double xmax, double ymax, double zmax);
 
 /*! \brief create a 3D axis-aligned box from its center, depth, width, and height. */
-__ZEO_EXPORT zAABox3D *zAABox3DCreateFromSize(zAABox3D *box, zVec3D *center, double depth, double width, double height);
+__ZEO_EXPORT zAABox3D *zAABox3DCreateFromSize(zAABox3D *box, const zVec3D *center, double depth, double width, double height);
 
 /*! \brief check if two 3D axis-aligned boxes are equal. */
 __ZEO_EXPORT bool zAABox3DEqual(const zAABox3D *box1, const zAABox3D *box2);
@@ -153,7 +153,7 @@ inline double zAABox3D::height(){ return zAABox3DHeight( this ); }
 inline zVec3D zAABox3D::center(){ zVec3D c; zAABox3DCenter( this, &c ); return c; }
 inline zAABox3D *zAABox3D::init(){ return zAABox3DInit( this ); }
 inline zAABox3D *zAABox3D::create(double _xmin, double _ymin, double _zmin, double _xmax, double _ymax, double _zmax){ return zAABox3DCreate( this, _xmin, _ymin, _zmin, _xmax, _ymax, _zmax ); }
-inline zAABox3D *zAABox3D::create(zVec3D *center, double _depth, double _width, double _height){ return zAABox3DCreateFromSize( this, center, _depth, _width, _height ); }
+inline zAABox3D *zAABox3D::create(const zVec3D *center, double _depth, double _width, double _height){ return zAABox3DCreateFromSize( this, center, _depth, _width, _height ); }
 inline zAABox3D *zAABox3D::create(double _depth, double _width, double _height){ return zAABox3DCreateFromSize( this, ZVEC3DZERO, _depth, _width, _height ); }
 inline zAABox3D *zAABox3D::merge(const zAABox3D *box1, const zAABox3D *box2){ return zAABox3DMerge( this, box1, box2 ); }
 inline zAABox3D *zAABox3D::expand(const zAABox3D *src, double magnitude){ return zAABox3DExpand( src, magnitude, this ); }
@@ -169,7 +169,7 @@ inline void zAABox3D::distRangeFromPlane(const zPlane3D *plane, double *dmin, do
 inline zPlane3D *zAABox3D::faceToPlane3D6(zPlane3D plane[6]){ return zAABox3DFaceToPlane3D6( this, plane ); }
 inline void zAABox3D::fprint(FILE *fp){ return zAABox3DFPrint( fp, this ); }
 inline void zAABox3D::fprintValue(FILE *fp){ return zAABox3DValueFPrint( fp, this ); }
-inline bool operator==(zAABox3D &box1, zAABox3D &box2){ return zAABox3DEqual( &box1, &box2 ); }
+inline bool operator==(const zAABox3D &box1, const zAABox3D &box2){ return zAABox3DEqual( &box1, &box2 ); }
 #endif /* __cpluspls */
 
 /*! \struct zAABox3DList

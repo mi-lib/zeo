@@ -27,7 +27,7 @@ zAABox3D *zAABox3DCreate(zAABox3D *box, double x1, double y1, double z1, double 
 }
 
 /* create a 3D axis-aligned box from its center, depth, width, and height. */
-zAABox3D *zAABox3DCreateFromSize(zAABox3D *box, zVec3D *center, double depth, double width, double height)
+zAABox3D *zAABox3DCreateFromSize(zAABox3D *box, const zVec3D *center, double depth, double width, double height)
 {
   zAABox3DXMin(box) = center->c.x - 0.5 * fabs(depth);
   zAABox3DYMin(box) = center->c.y - 0.5 * fabs(width);

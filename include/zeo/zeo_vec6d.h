@@ -35,13 +35,6 @@ ZDEF_UNION( __ZEO_CLASS_EXPORT, zVec6D ){
   zVec6D rev();
   zVec6D mul(double k);
   zVec6D div(double k);
-  friend zVec6D operator+(const zVec6D &v1, const zVec6D &v2);
-  friend zVec6D operator-(const zVec6D &v1, const zVec6D &v2);
-  friend zVec6D operator*(const zVec6D &v, double k);
-  friend zVec6D operator*(double k, const zVec6D &v);
-  friend zVec6D operator/(const zVec6D &v, double k);
-  friend bool operator==(const zVec6D &v1, const zVec6D &v2);
-  friend std::ostream &operator<<(std::ostream &stream, const zVec6D &vec);
   /*! \brief 6D zero vector and unit vectors */
   static const zVec6D zvec6Dzero;
   static const zVec6D zvec6Dlinx;

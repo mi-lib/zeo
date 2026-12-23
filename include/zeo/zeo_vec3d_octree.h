@@ -47,10 +47,10 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zVec3DOctree ){
   ~zVec3DOctree();
   void setResolution(double _resolution);
   zVec3DOctree *init(double xmin, double ymin, double zmin, double xmax, double ymax, double zmax, double resolution);
-  zVec3DOctree *init(zAABox3D *region, double resolution);
+  zVec3DOctree *init(const zAABox3D *region, double resolution);
   void destroy();
-  zVec3DOctant *addPoint(zVec3D *point);
-  zVec3DOctant *addPoint(zVec3D &point);
+  zVec3DOctant *addPoint(const zVec3D *point);
+  zVec3DOctant *addPoint(const zVec3D &point);
   zVec3DOctree *addPoints(zVec3DData *pointdata);
   void updateNormal();
   zVec3DOctree *create(zVec3DData *pointdata, double xmin, double ymin, double zmin, double xmax, double ymax, double zmax, double resolution);
@@ -75,13 +75,13 @@ __BEGIN_DECLS
 /*! \brief initialize 3D octree. */
 __ZEO_EXPORT zVec3DOctree *zVec3DOctreeInit(zVec3DOctree *octree, double xmin, double ymin, double zmin, double xmax, double ymax, double zmax, double resolution);
 /*! \brief initialize 3D octree as a cubed region with resolution multiplied by power of two. */
-__ZEO_EXPORT zVec3DOctree *zVec3DOctreeInitAuto(zVec3DOctree *octree, zAABox3D *region, double resolution);
+__ZEO_EXPORT zVec3DOctree *zVec3DOctreeInitAuto(zVec3DOctree *octree, const zAABox3D *region, double resolution);
 
 /*! \brief destroy 3D octree. */
 __ZEO_EXPORT void zVec3DOctreeDestroy(zVec3DOctree *octree);
 
 /*! \brief add a 3D point to 3D octree. */
-__ZEO_EXPORT zVec3DOctant *zVec3DOctreeAddPoint(zVec3DOctree *octree, zVec3D *point);
+__ZEO_EXPORT zVec3DOctant *zVec3DOctreeAddPoint(zVec3DOctree *octree, const zVec3D *point);
 
 /*! \brief add a set of 3D vectors to a 3D octree. */
 __ZEO_EXPORT zVec3DOctree *zVec3DOctreeAddData(zVec3DOctree *octree, zVec3DData *pointdata);
@@ -117,10 +117,10 @@ inline zVec3DOctree::zVec3DOctree(){ zVec3DOctreeInit( this, 0, 0, 0, 0, 0, 0, 1
 inline zVec3DOctree::~zVec3DOctree(){ zVec3DOctreeDestroy( this ); }
 inline void zVec3DOctree::setResolution(double _resolution){ zVec3DOctreeSetResolution( this, _resolution ); }
 inline zVec3DOctree *zVec3DOctree::init(double xmin, double ymin, double zmin, double xmax, double ymax, double zmax, double _resolution){ return zVec3DOctreeInit( this, xmin, ymin, zmin, xmax, ymax, zmax, _resolution ); }
-inline zVec3DOctree *zVec3DOctree::init(zAABox3D *region, double _resolution){ return zVec3DOctreeInitAuto( this, region, _resolution ); }
+inline zVec3DOctree *zVec3DOctree::init(const zAABox3D *region, double _resolution){ return zVec3DOctreeInitAuto( this, region, _resolution ); }
 inline void zVec3DOctree::destroy(){ zVec3DOctreeDestroy( this ); }
-inline zVec3DOctant *zVec3DOctree::addPoint(zVec3D *point){ return zVec3DOctreeAddPoint( this, point ); }
-inline zVec3DOctant *zVec3DOctree::addPoint(zVec3D &point){ return zVec3DOctreeAddPoint( this, &point ); }
+inline zVec3DOctant *zVec3DOctree::addPoint(const zVec3D *point){ return zVec3DOctreeAddPoint( this, point ); }
+inline zVec3DOctant *zVec3DOctree::addPoint(const zVec3D &point){ return zVec3DOctreeAddPoint( this, &point ); }
 inline zVec3DOctree *zVec3DOctree::addPoints(zVec3DData *pointdata){ return zVec3DOctreeAddData( this, pointdata ); }
 inline void zVec3DOctree::updateNormal(){ zVec3DOctreeUpdateNormal( this ); }
 inline zVec3DOctree *zVec3DOctree::create(zVec3DData *pointdata, double xmin, double ymin, double zmin, double xmax, double ymax, double zmax, double _resolution){ return zVec3DDataToOctree( pointdata, this, xmin, ymin, zmin, xmax, ymax, zmax, _resolution ); }

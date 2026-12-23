@@ -27,7 +27,7 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zAABox2D ){
   zVec2D center();
   zAABox2D *init();
   zAABox2D *create(double _xmin, double _ymin, double _xmax, double _ymax);
-  zAABox2D *create(zVec2D *center, double _depth, double _width);
+  zAABox2D *create(const zVec2D *center, double _depth, double _width);
   zAABox2D *create(double _depth, double _width);
   zAABox2D *merge(const zAABox2D *box1, const zAABox2D *box2);
   zAABox2D *expand(const zAABox2D *src, double magnitude);
@@ -63,7 +63,7 @@ __ZEO_EXPORT zAABox2D *zAABox2DInit(zAABox2D *box);
 __ZEO_EXPORT zAABox2D *zAABox2DCreate(zAABox2D *box, double xmin, double ymin, double xmax, double ymax);
 
 /*! \brief create a 2D axis-aligned box from its center, depth, and width. */
-__ZEO_EXPORT zAABox2D *zAABox2DCreateFromSize(zAABox2D *box, zVec2D *center, double depth, double width);
+__ZEO_EXPORT zAABox2D *zAABox2DCreateFromSize(zAABox2D *box, const zVec2D *center, double depth, double width);
 
 /*! \brief check if two 2D axis-aligned boxes are equal. */
 __ZEO_EXPORT bool zAABox2DEqual(const zAABox2D *box1, const zAABox2D *box2);
@@ -120,7 +120,7 @@ inline double zAABox2D::width(){ return zAABox2DWidth( this ); }
 inline zVec2D zAABox2D::center(){ zVec2D c; zAABox2DCenter( this, &c ); return c; }
 inline zAABox2D *zAABox2D::init(){ return zAABox2DInit( this ); }
 inline zAABox2D *zAABox2D::create(double _xmin, double _ymin, double _xmax, double _ymax){ return zAABox2DCreate( this, _xmin, _ymin, _xmax, _ymax ); }
-inline zAABox2D *zAABox2D::create(zVec2D *center, double _depth, double _width){ return zAABox2DCreateFromSize( this, center, _depth, _width ); }
+inline zAABox2D *zAABox2D::create(const zVec2D *center, double _depth, double _width){ return zAABox2DCreateFromSize( this, center, _depth, _width ); }
 inline zAABox2D *zAABox2D::create(double _depth, double _width){ return zAABox2DCreateFromSize( this, ZVEC2DZERO, _depth, _width ); }
 inline zAABox2D *zAABox2D::merge(const zAABox2D *box1, const zAABox2D *box2){ return zAABox2DMerge( this, box1, box2 ); }
 inline zAABox2D *zAABox2D::expand(const zAABox2D *src, double magnitude){ return zAABox2DExpand( src, magnitude, this ); }
@@ -134,7 +134,7 @@ inline zVec2D zAABox2D::vert(int i){ zVec2D v; zAABox2DVert( this, i, &v ); retu
 inline zAABox2D *zAABox2D::enlarge(const zVec2D *v){ return zAABox2DEnlarge( this, v ); }
 inline void zAABox2D::fprint(FILE *fp){ return zAABox2DFPrint( fp, this ); }
 inline void zAABox2D::fprintValue(FILE *fp){ return zAABox2DValueFPrint( fp, this ); }
-inline bool operator==(zAABox2D &box1, zAABox2D &box2){ return zAABox2DEqual( &box1, &box2 ); }
+inline bool operator==(const zAABox2D &box1, const zAABox2D &box2){ return zAABox2DEqual( &box1, &box2 ); }
 #endif /* __cpluspls */
 
 #endif /* __ZEO_ELEM2D_BOX_H__ */

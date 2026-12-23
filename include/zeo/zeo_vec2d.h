@@ -47,15 +47,6 @@ ZDEF_UNION( __ZEO_CLASS_EXPORT, zVec2D ){
   double sqrNorm();
   double norm();
   zVec2D &normalize();
-  friend zVec2D operator+(const zVec2D &v1, const zVec2D &v2);
-  friend zVec2D operator-(const zVec2D &v1, const zVec2D &v2);
-  friend zVec2D operator*(const zVec2D &v, double k);
-  friend zVec2D operator*(double k, const zVec2D &v);
-  friend zVec2D operator*(const zVec2D &v1, const zVec2D &v2);
-  friend zVec2D operator/(const zVec2D &v, double k);
-  friend zVec2D operator/(const zVec2D &v1, const zVec2D &v2);
-  friend bool operator==(const zVec2D &v1, const zVec2D &v2);
-  friend std::ostream &operator<<(std::ostream &stream, const zVec2D &vec);
   /*! \brief 2D zero vector and unit vectors */
   static const zVec2D zvec2Dzero;
   static const zVec2D zvec2Dx;

@@ -21,22 +21,20 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zFrame2D ){
   zFrame2D(const zVec2D &_pos, const zMat2D &_att) : pos{_pos}, att{_att} {}
   ~zFrame2D(){}
   zVec2D &vec(zAxis axis);
-  zVec2D &setPos(zVec2D &_pos){ zVec2DCopy( &_pos, &pos ); return pos; }
-  zMat2D &setAtt(zMat2D &_att){ zMat2DCopy( &_att, &att ); return att; }
-  zFrame2D &create(zVec2D &p, zMat2D &m);
-  zFrame2D &copy(zFrame2D &src);
+  zVec2D &setPos(const zVec2D &_pos){ zVec2DCopy( &_pos, &pos ); return pos; }
+  zMat2D &setAtt(const zMat2D &_att){ zMat2DCopy( &_att, &att ); return att; }
+  zFrame2D &create(const zVec2D &p, const zMat2D &m);
+  zFrame2D &copy(const zFrame2D &src);
   zFrame2D &ident();
-  bool isEqual(zFrame2D &f);
+  bool isEqual(const zFrame2D &f);
   bool isIdent();
-  zFrame2D &operator*=(zFrame2D &f);
-  zVec2D xform(zVec2D &v);
-  zVec2D xformInv(zVec2D &v);
+  zFrame2D &operator*=(const zFrame2D &f);
+  zVec2D xform(const zVec2D &v);
+  zVec2D xformInv(const zVec2D &v);
   zVec2D &xformDRC(zVec2D &v);
   zVec2D &xformInvDRC(zVec2D &v);
   zFrame2D inv();
-  zFrame2D cascade(zFrame2D &f);
-  friend zVec2D operator*(const zFrame2D &f, const zVec2D &v);
-  friend zFrame2D operator*(const zFrame2D &f1, const zFrame2D &f2);
+  zFrame2D cascade(const zFrame2D &f);
   /*! \brief 3D identity frame */
   static const zFrame2D zframe2Dident;
 #endif /* __cplusplus */
@@ -218,18 +216,18 @@ __END_DECLS
 
 #ifdef __cplusplus
 inline zVec2D &zFrame2D::vec(zAxis axis){ return *zFrame2DVec( this, axis ); }
-inline zFrame2D &zFrame2D::create(zVec2D &p, zMat2D &m){ return *zFrame2DCreate( this, &p, &m ); }
-inline zFrame2D &zFrame2D::copy(zFrame2D &src){ zFrame2DCopy( &src, this ); return *this; }
+inline zFrame2D &zFrame2D::create(const zVec2D &p, const zMat2D &m){ return *zFrame2DCreate( this, &p, &m ); }
+inline zFrame2D &zFrame2D::copy(const zFrame2D &src){ zFrame2DCopy( &src, this ); return *this; }
 inline zFrame2D &zFrame2D::ident(){ zFrame2DIdent( this ); return *this; }
-inline bool zFrame2D::isEqual(zFrame2D &f){ return _zFrame2DEqual( this, &f ); }
+inline bool zFrame2D::isEqual(const zFrame2D &f){ return _zFrame2DEqual( this, &f ); }
 inline bool zFrame2D::isIdent(){ return _zFrame2DIsIdent( this ); }
-inline zFrame2D &zFrame2D::operator*=(zFrame2D &f){ zFrame2D tmp; zFrame2DCascade( this, &f, &tmp ); zFrame2DCopy( &tmp, this ); return *this; }
-inline zVec2D zFrame2D::xform(zVec2D &v){ zVec2D ret; _zXform2D( this, &v, &ret ); return ret; }
-inline zVec2D zFrame2D::xformInv(zVec2D &v){ zVec2D ret; _zXform2DInv( this, &v, &ret ); return ret; }
+inline zFrame2D &zFrame2D::operator*=(const zFrame2D &f){ zFrame2D tmp; zFrame2DCascade( this, &f, &tmp ); zFrame2DCopy( &tmp, this ); return *this; }
+inline zVec2D zFrame2D::xform(const zVec2D &v){ zVec2D ret; _zXform2D( this, &v, &ret ); return ret; }
+inline zVec2D zFrame2D::xformInv(const zVec2D &v){ zVec2D ret; _zXform2DInv( this, &v, &ret ); return ret; }
 inline zVec2D &zFrame2D::xformDRC(zVec2D &v){ zXform2DDRC( this, &v ); return v; }
 inline zVec2D &zFrame2D::xformInvDRC(zVec2D &v){ zXform2DInvDRC( this, &v ); return v; }
 inline zFrame2D zFrame2D::inv(){ zFrame2D ret; _zFrame2DInv( this, &ret ); return ret; }
-inline zFrame2D zFrame2D::cascade(zFrame2D &f){ zFrame2D ret; zFrame2DCascade( this, &f, &ret ); return ret; }
+inline zFrame2D zFrame2D::cascade(const zFrame2D &f){ zFrame2D ret; zFrame2DCascade( this, &f, &ret ); return ret; }
 
 inline zVec2D operator*(const zFrame2D &f, const zVec2D &v){ zVec2D ret; _zXform2D( &f, &v, &ret ); return ret; }
 inline zFrame2D operator*(const zFrame2D &f1, const zFrame2D &f2){ zFrame2D ret; _zFrame2DXform( &f1, &f2, &ret ); return ret; }

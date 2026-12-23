@@ -1,3 +1,7 @@
+2026.12.23. Modified zFrame3DCreate, zAABox2DCreateFromSize, zAABox3DCreateFromSize, zVec3DOctreeInitAuto, and zVec3DOctreeAddPoint to take pointers to constant objects for read-only arguments. [zeo_frame3d, zeo_elem2d_box, zeo_elem3d_box, zeo_vec3d_octree]
+2026.12.23. Modified methods of zCoord2D, zMat2D, zFrame2D, zFrame3D, zAABox2D, zAABox3D, zVec3DOctree, and zMultiShape3D, and operator== of zAABox2D and zAABox3D to take read-only arguments as constants. [zeo_coord2d, zeo_mat2d, zeo_frame2d, zeo_frame3d, zeo_elem2d_box, zeo_elem3d_box, zeo_vec3d_octree, zeo_multishape3d]
+2026.12.23. Modified operator+= and operator-= of zMat2D, and operator*= of zFrame2D and zFrame3D to take references to constant objects, so that temporary objects are acceptable. [zeo_mat2d, zeo_frame2d, zeo_frame3d]
+2026.12.23. Removed the friend declarations of the operators of zVec2D, zVec3D, zVec6D, zMat2D, zMat3D, zCoord2D, zEP, zFrame2D, and zFrame3D, which access only public members. [zeo_vec2d, zeo_vec3d, zeo_vec6d, zeo_mat2d, zeo_mat3d, zeo_coord2d, zeo_ep, zeo_frame2d, zeo_frame3d]
 2026.12.23. Added a test of read/write of PCD files in ascii, binary, and binary_compressed formats. [test]
 2026.12.23. Modified DEF_zPCDFieldReadBINCOMFunc not to read values from unaligned addresses directly. [zeo_vec3d_pcd]
 2026.12.23. Fixed _zPCDDataBINCOMFRead to fail if the decompressed data are shorter than required. [zeo_vec3d_pcd]

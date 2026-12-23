@@ -21,7 +21,7 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zCoord2D ){
   zCoord2D(const zVec2D &_pos, double _angle) : pos{_pos}, angle{_angle} {}
   ~zCoord2D(){}
   zCoord2D &create(double x, double y, double _angle);
-  zCoord2D &create(zVec2D &_pos, double _angle);
+  zCoord2D &create(const zVec2D &_pos, double _angle);
   void phaseNormalize();
   bool isTol(double tol);
   zCoord2D &copy(const zCoord2D &src);
@@ -31,12 +31,6 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zCoord2D ){
   zCoord2D &operator/=(double k);
   zCoord2D xform(const zCoord2D &c);
   zCoord2D cascade(const zCoord2D &c);
-  friend zCoord2D operator+(const zCoord2D &c1, const zCoord2D &c2);
-  friend zCoord2D operator-(const zCoord2D &c1, const zCoord2D &c2);
-  friend zCoord2D operator*(const zCoord2D &c, double k);
-  friend zCoord2D operator*(double k, const zCoord2D &c);
-  friend zCoord2D operator/(const zCoord2D &c, double k);
-  friend zCoord2D operator*(const zCoord2D &c1, const zCoord2D &c2);
 #endif /* __cplusplus */
 };
 
@@ -228,7 +222,7 @@ __END_DECLS
 
 #ifdef __cplusplus
 inline zCoord2D &zCoord2D::create(double x, double y, double _angle){ _zVec2DCreate( &pos, x, y ); angle = _angle; return *this; }
-inline zCoord2D &zCoord2D::create(zVec2D &_pos, double _angle){ _zVec2DCopy( &_pos, &pos ); angle = _angle; return *this; }
+inline zCoord2D &zCoord2D::create(const zVec2D &_pos, double _angle){ _zVec2DCopy( &_pos, &pos ); angle = _angle; return *this; }
 inline void zCoord2D::phaseNormalize(){ zCoord2DPhaseNormalize( this ); }
 inline bool zCoord2D::isTol(double tol=zTOL){ return zCoord2DIsTol( this, tol ); }
 inline zCoord2D &zCoord2D::copy(const zCoord2D &src){ _zCoord2DCopy( &src, this ); return *this; }

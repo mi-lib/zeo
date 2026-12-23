@@ -223,7 +223,7 @@ zVec3DOctree *zVec3DOctreeInit(zVec3DOctree *octree, double xmin, double ymin, d
 }
 
 /* initialize 3D octree as a cubed region with resolution multiplied by power of two. */
-zVec3DOctree *zVec3DOctreeInitAuto(zVec3DOctree *octree, zAABox3D *region, double resolution)
+zVec3DOctree *zVec3DOctreeInitAuto(zVec3DOctree *octree, const zAABox3D *region, double resolution)
 {
   double h;
   zVec3D center;
@@ -245,7 +245,7 @@ void zVec3DOctreeDestroy(zVec3DOctree *octree)
 }
 
 /* add a 3D point to 3D octree. */
-zVec3DOctant *zVec3DOctreeAddPoint(zVec3DOctree *octree, zVec3D *point)
+zVec3DOctant *zVec3DOctreeAddPoint(zVec3DOctree *octree, const zVec3D *point)
 {
   if( !zVec3DOctantPointIsInside( &octree->root, point ) ){
     ZRUNERROR( ZEO_ERR_OCTREE_POINT_OUTOFREGION );
