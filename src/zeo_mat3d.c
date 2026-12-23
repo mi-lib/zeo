@@ -854,17 +854,6 @@ zVec3D *zAAError(const zVec3D *a1, const zVec3D *a2, zVec3D *err)
 }
 
 /* ********************************************************** */
-/* differential kinematics
- * ********************************************************** */
-
-/* numerical differentiation of 3x3 matrix. */
-zVec3D *zMat3DDif(const zMat3D *m, const zMat3D *mnew, double dt, zVec3D *omega)
-{
-  zMat3DError( mnew, m, omega );
-  return zVec3DDivDRC( omega, dt );
-}
-
-/* ********************************************************** */
 /* eigensystem
  * ********************************************************** */
 

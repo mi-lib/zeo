@@ -343,6 +343,19 @@ void assert_div_alias_vec3d(void)
   zAssert( _zVec3DDivDRC (divisor in the destination, subnormal), v.c.x == 6.0e-300/k && v.c.y == 4.0e-300/k && v.c.z == 2.0e-300/k );
 }
 
+void assert_averate_vec3d(void)
+{
+  zVec3D v1, v2, rate, v;
+  double s;
+
+  zVec3DCreate( &v1, zRandF(-1,1), zRandF(-1,1), zRandF(-1,1) );
+  zVec3DCreate( &v2, zRandF(-1,1), zRandF(-1,1), zRandF(-1,1) );
+  s = zRandF(0.1,10);
+  zAssert( zVec3DAveRate, zVec3DAveRate( &v1, &v2, s, &rate ) == &rate &&
+    zVec3DIsTiny( zVec3DSubDRC( zVec3DCat( &v1, s, &rate, &v ), &v2 ) ) );
+  zAssert( zVec3DAveRate (zero interval), zVec3DAveRate( &v1, &v2, 0, &rate ) == NULL );
+}
+
 int main(void)
 {
   zRandInit();
@@ -357,5 +370,6 @@ int main(void)
   assert_vec3d_ztk();
   assert_div_range_vec3d();
   assert_div_alias_vec3d();
+  assert_averate_vec3d();
   return EXIT_SUCCESS;
 }

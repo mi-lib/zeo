@@ -126,6 +126,19 @@ void assert_div_range_vec6d(void)
   zAssert( zVec6DDiv (division by zero), result_zero );
 }
 
+void assert_averate_vec6d(void)
+{
+  zVec6D v1, v2, rate, v;
+  double s;
+
+  zVec6DCreate( &v1, zRandF(-1,1), zRandF(-1,1), zRandF(-1,1), zRandF(-1,1), zRandF(-1,1), zRandF(-1,1) );
+  zVec6DCreate( &v2, zRandF(-1,1), zRandF(-1,1), zRandF(-1,1), zRandF(-1,1), zRandF(-1,1), zRandF(-1,1) );
+  s = zRandF(0.1,10);
+  zAssert( zVec6DAveRate, zVec6DAveRate( &v1, &v2, s, &rate ) == &rate &&
+    zVec6DIsTiny( zVec6DSubDRC( zVec6DCat( &v1, s, &rate, &v ), &v2 ) ) );
+  zAssert( zVec6DAveRate (zero interval), zVec6DAveRate( &v1, &v2, 0, &rate ) == NULL );
+}
+
 int main(void)
 {
   zRandInit();
@@ -134,5 +147,6 @@ int main(void)
   assert_vecprod();
   assert_shift();
   assert_div_range_vec6d();
+  assert_averate_vec6d();
   return EXIT_SUCCESS;
 }

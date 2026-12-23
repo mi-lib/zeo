@@ -190,15 +190,17 @@ zEP *zEPCat(const zEP *ep1, double k, const zEP *ep2, zEP *ep)
   return zEPNormalize( ep, 0 );
 }
 
-/* numerically differentiate Euler parameters. */
-zEP *zEPDif(const zEP *ep1, const zEP *ep2, double dt, zEP *ep_vel)
+/* average rate of change of Euler parameter. */
+zEP *zEPAveRate(const zEP *ep1, const zEP *ep2, double s, zEP *rate)
 {
-  if( zIsTiny(dt) ){
-    ZRUNERROR( ZEO_ERR_ZERODIV );
+  if( s == 0 ){
+    ZRUNWARN( ZEO_ERR_ZERODIV );
     return NULL;
   }
-  zEPSub( ep2, ep1, ep_vel );
-  return zEPMulDRC( ep_vel, 1.0/dt );
+  zEPSub( ep2, ep1, rate );
+  rate->ex.w /= s;
+  _zVec3DDivDRC( &rate->ex.v, s );
+  return rate;
 }
 
 /* inner product of Euler parameters. */

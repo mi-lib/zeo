@@ -99,6 +99,26 @@ void assert_normalize(void)
   zAssert( zEPNormalize (not-a-number), zEPNormalize( &ep, 0 ) == NULL );
 }
 
+void assert_averate(void)
+{
+  zEP ep1, ep2, rate, ep;
+  double s;
+
+  zEPCreate( &ep1, zRandF(-1,1), zRandF(-1,1), zRandF(-1,1), zRandF(-1,1) );
+  zEPCreate( &ep2, zRandF(-1,1), zRandF(-1,1), zRandF(-1,1), zRandF(-1,1) );
+  s = zRandF(0.1,10);
+  zAssert( zEPAveRate, zEPAveRate( &ep1, &ep2, s, &rate ) == &rate );
+  zEPMul( &rate, s, &ep );
+  zEPAddDRC( &ep, &ep1 );
+  zEPSubDRC( &ep, &ep2 );
+  zAssert( zEPAveRate (value), zIsTiny( ep.e[0] ) && zIsTiny( ep.e[1] ) && zIsTiny( ep.e[2] ) && zIsTiny( ep.e[3] ) );
+  zEPSub( &ep2, &ep1, &ep );
+  zAssert( zEPAveRate (very small interval), zEPAveRate( &ep1, &ep2, 1.0e-13, &rate ) == &rate &&
+    zIsTiny( rate.e[0]*1.0e-13 - ep.e[0] ) && zIsTiny( rate.e[1]*1.0e-13 - ep.e[1] ) &&
+    zIsTiny( rate.e[2]*1.0e-13 - ep.e[2] ) && zIsTiny( rate.e[3]*1.0e-13 - ep.e[3] ) );
+  zAssert( zEPAveRate (zero interval), zEPAveRate( &ep1, &ep2, 0, &rate ) == NULL );
+}
+
 int main(void)
 {
   zRandInit();
@@ -108,5 +128,6 @@ int main(void)
   assert_vel();
   assert_cascade();
   assert_normalize();
+  assert_averate();
   return EXIT_SUCCESS;
 }

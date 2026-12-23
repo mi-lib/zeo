@@ -308,10 +308,19 @@ __ZEO_EXPORT zVec6D *zVec6DAngShift(const zVec6D *src, const zVec3D *pos, zVec6D
 __ZEO_EXPORT zVec6D *zVec6DAngShiftDRC(zVec6D *vec, const zVec3D *pos);
 
 /* ********************************************************** */
-/* differential kinematics
+/* average rate of change
  * ********************************************************** */
 
-__ZEO_EXPORT zVec6D *zVec6DDif(const zVec6D *v, const zVec6D *vnew, double dt, zVec6D *vel);
+/*! \brief average rate of change of a 6D vector.
+ *
+ * zVec6DAveRate() computes the average rate of change of a 6D vector that
+ * changes from \a v1 to \a v2 over an interval \a s, namely, ( \a v2 - \a v1 ) / \a s.
+ * The result is put into \a rate.
+ * \return
+ * zVec6DAveRate() returns a pointer \a rate.
+ * If \a s is zero, it returns the null pointer.
+ */
+__ZEO_EXPORT zVec6D *zVec6DAveRate(const zVec6D *v1, const zVec6D *v2, double s, zVec6D *rate);
 
 /* ********************************************************** */
 /* I/O

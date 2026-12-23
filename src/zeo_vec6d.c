@@ -163,14 +163,14 @@ zVec6D *zVec6DAngShiftDRC(zVec6D *vec, const zVec3D *pos)
 }
 
 /* ********************************************************** */
-/* differential kinematics
+/* average rate of change
  * ********************************************************** */
 
-/* numerical differentiation of a 6D vector. */
-zVec6D *zVec6DDif(const zVec6D *v, const zVec6D *vnew, double dt, zVec6D *vel)
+/* average rate of change of a 6D vector. */
+zVec6D *zVec6DAveRate(const zVec6D *v1, const zVec6D *v2, double s, zVec6D *rate)
 {
-  _zVec6DSub( vnew, v, vel );
-  return zVec6DDivDRC( vel, dt );
+  _zVec6DSub( v2, v1, rate );
+  return zVec6DDivDRC( rate, s );
 }
 
 /* ********************************************************** */

@@ -1,3 +1,8 @@
+2026.12.23. Added tests of zVec3DAveRate, zVec6DAveRate, and zEPAveRate. [test]
+2026.12.23. Renamed example/ep/ep_dif_test.c to example/ep/ep_averate_test.c. [example]
+2026.12.23. Modified zEPAveRate to reject only zero interval. [zeo_ep]
+2026.12.23. Abolished zMat3DDif. [zeo_mat3d]
+2026.12.23. Renamed zVec3DDif, zVec6DDif, and zEPDif to zVec3DAveRate, zVec6DAveRate, and zEPAveRate, respectively. [zeo_vec3d, zeo_vec6d, zeo_ep]
 2026.12.23. Added tests of C++ methods and operators of zFrame2D and zMat2D. [test]
 2026.12.23. Debugged zMat2D::transpose not to modify the original matrix. [zeo_mat2d]
 2026.12.23. Modified zMat2D::inv to put the inverse matrix of itself into the argument. [zeo_mat2d]

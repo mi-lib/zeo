@@ -851,12 +851,6 @@ __ZEO_EXPORT zVec3D *zMat3DError(const zMat3D *m1, const zMat3D *m2, zVec3D *err
 __ZEO_EXPORT zVec3D *zAAError(const zVec3D *a1, const zVec3D *a2, zVec3D *err);
 
 /* ********************************************************** */
-/* differential kinematics
- * ********************************************************** */
-
-__ZEO_EXPORT zVec3D *zMat3DDif(const zMat3D *m, const zMat3D *mnew, double dt, zVec3D *omega);
-
-/* ********************************************************** */
 /* eigensystem and singular value decomposition
  * ********************************************************** */
 

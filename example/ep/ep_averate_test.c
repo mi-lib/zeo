@@ -19,7 +19,7 @@ int main(void)
     /* m1=R(dw).m0 -> ep1 -> d_ep=(ep1-ep0)/dt -> we */
     zMat3DRot( &m0, &dw, &m1 );
     zMat3DToEP( &m1, &ep1 );
-    zEPDif( &ep0, &ep1, DT, &epvel );
+    zEPAveRate( &ep0, &ep1, DT, &epvel );
     zEPVel2AngVel( &epvel, &ep0, &we );
     /* compare */
     zVec3DSub( &we, &w, &err );

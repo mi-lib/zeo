@@ -562,14 +562,16 @@ __ZEO_EXPORT zVec3D *zVec3DRot(const zVec3D *v, const zVec3D *aa, zVec3D *rv);
 /* differential kinematics
  * ********************************************************** */
 
-/*! \brief compute average velocity of a 3D vector.
+/*! \brief average rate of change of a 3D vector.
  *
- * zVec3DDif() computes the avarage velocity when a 3D vector
- * \a v changes to \a vnew in the duration \a dt.
- * \a vel is a velocity vector computed.
- * \retval \a vel
+ * zVec3DAveRate() computes the average rate of change of a 3D vector that
+ * changes from \a v1 to \a v2 over an interval \a s, namely, ( \a v2 - \a v1 ) / \a s.
+ * The result is put into \a rate.
+ * \return
+ * zVec3DAveRate() returns a pointer \a rate.
+ * If \a s is zero, it returns the null pointer.
  */
-__ZEO_EXPORT zVec3D *zVec3DDif(const zVec3D *v, const zVec3D *vnew, double dt, zVec3D *vel);
+__ZEO_EXPORT zVec3D *zVec3DAveRate(const zVec3D *v1, const zVec3D *v2, double s, zVec3D *rate);
 
 /*! \brief convert from/to Eulerian angle differential to/from angular velocity.
  *

@@ -443,11 +443,11 @@ zVec3D *zVec3DRot(const zVec3D *v, const zVec3D *aa, zVec3D *rv)
 /* differential kinematics
  * ********************************************************** */
 
-/* numerical differentiation of a 3D vector. */
-zVec3D *zVec3DDif(const zVec3D *v, const zVec3D *vnew, double dt, zVec3D *vel)
+/* average rate of change of a 3D vector. */
+zVec3D *zVec3DAveRate(const zVec3D *v1, const zVec3D *v2, double s, zVec3D *rate)
 {
-  _zVec3DSub( vnew, v, vel );
-  return zVec3DDivDRC( vel, dt );
+  _zVec3DSub( v2, v1, rate );
+  return zVec3DDivDRC( rate, s );
 }
 
 /* convert z-y-x Eulerian angle differential to angular velocity. */

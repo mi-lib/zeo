@@ -161,7 +161,16 @@ __ZEO_EXPORT zEP *zEPCat(const zEP *ep1, double k, const zEP *ep2, zEP *ep);
 #define zEPMulDRC(ep,k)      zEPMul( ep, k, ep )
 #define zEPCatDRC(ep1,k,ep2) zEPCat( ep1, k, ep2, ep1 )
 
-__ZEO_EXPORT zEP *zEPDif(const zEP *ep1, const zEP *ep2, double dt, zEP *ep_vel);
+/*! \brief average rate of change of Euler parameter.
+ *
+ * zEPAveRate() computes the average rate of change of Euler parameter that
+ * changes from \a ep1 to \a ep2 over an interval \a s, namely, ( \a ep2 - \a ep1 ) / \a s.
+ * The result is put into \a rate.
+ * \return
+ * zEPAveRate() returns a pointer \a rate.
+ * If \a s is zero, it returns the null pointer.
+ */
+__ZEO_EXPORT zEP *zEPAveRate(const zEP *ep1, const zEP *ep2, double s, zEP *rate);
 
 /*! \brief inner product and normalization of the Euler parameter.
  *
