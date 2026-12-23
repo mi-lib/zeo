@@ -17,27 +17,32 @@
 
 /* minimum extent of a convex hull along the normal vectors of the faces, where faces with the zero
  * normal vector (degenerate faces) are skipped. The z-axis of the box is set for the normal vector,
- * and the lowest and highest values of the vertices along it are put into zmin and zmax. */
+ * and the lowest and highest values of the vertices along it are put into zmin and zmax. The highest
+ * value is not necessarily that of the face, since the normal vector of a thin face might be tilted
+ * due to rounding errors, so that some vertices might be in front of the face. */
 static bool _zOBB3DMinDir(zBox3D *obb, zPH3D *ch, double *zmin, double *zmax)
 {
-  zTri3D *bot = NULL;
-  double l, h, hmin = HUGE_VAL;
+  double l, lmin, lmax, hmin = HUGE_VAL;
   int i, j;
 
+  *zmin = *zmax = 0;
   for( i=0; i<zPH3DFaceNum(ch); i++ ){
     if( zVec3DIsTiny( zTri3DNorm(zPH3DFace(ch,i)) ) ) continue; /* degenerate face */
-    for( h=0, j=0; j<zPH3DVertNum(ch); j++ )
-      if( ( l = -zTri3DDistFromPointToPlane( zPH3DFace(ch,i), zPH3DVert(ch,j) ) ) > h ) h = l;
-    if( h < hmin ){
-      bot = zPH3DFace(ch,i);
-      hmin = h;
+    lmin = HUGE_VAL;
+    lmax = -HUGE_VAL;
+    for( j=0; j<zPH3DVertNum(ch); j++ ){
+      l = zVec3DInnerProd( zPH3DVert(ch,j), zTri3DNorm(zPH3DFace(ch,i)) );
+      if( l < lmin ) lmin = l;
+      if( l > lmax ) lmax = l;
+    }
+    if( lmax - lmin < hmin ){
+      hmin = lmax - lmin;
+      zVec3DCopy( zTri3DNorm(zPH3DFace(ch,i)), zBox3DAxis(obb,zZ) );
+      *zmin = lmin;
+      *zmax = lmax;
     }
   }
-  if( !bot ) return false;
-  zVec3DCopy( zTri3DNorm(bot), zBox3DAxis(obb,zZ) );
-  *zmax = zVec3DInnerProd( zTri3DVert(bot,0), zBox3DAxis(obb,zZ) );
-  *zmin = *zmax - hmin;
-  return true;
+  return hmin < HUGE_VAL;
 }
 
 /* project vertices of a convex hull onto the plane spanned by orthonormal vectors ex and ey. */

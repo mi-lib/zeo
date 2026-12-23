@@ -161,6 +161,38 @@ void assert_obb_random(void)
   zAssert( zVec3DDataOBB (random points), result );
 }
 
+/* pairs of points close to each other on the top and bottom of a plate, the convex hull of which has
+ * thin faces with normal vectors tilted due to rounding errors */
+void assert_obb_close_pair(void)
+{
+  zVec3DData data;
+  zFrame3D f;
+  zBox3D obb;
+  zVec3D p, q;
+  double r;
+  int i, k, testnum = 1000;
+  const int pairnum = 20;
+  bool result = true;
+
+  for( k=0; k<testnum; k++ ){
+    zVec3DDataInitArray( &data, 2*pairnum );
+    create_frame( &f, 10 );
+    for( i=0; i<pairnum; i++ ){
+      zVec3DCreate( &p, zRandF(-2,2), zRandF(-1,1), i % 2 );
+      zXform3D( &f, &p, &q );
+      zVec3DDataAdd( &data, &q );
+      r = pow( 10, zRandF(-7,-2) );
+      p.c.x += r * zRandF(-1,1);
+      p.c.y += r * zRandF(-1,1);
+      zXform3D( &f, &p, &q );
+      zVec3DDataAdd( &data, &q );
+    }
+    if( !zVec3DDataOBB( &data, &obb ) || !check_axes( &obb ) || !check_inside( &obb, &data, zTOL ) ) result = false;
+    zVec3DDataDestroy( &data );
+  }
+  zAssert( zVec3DDataOBB (pairs of close points), result );
+}
+
 /* degenerate cases */
 void assert_obb_degenerate(void)
 {
@@ -190,6 +222,7 @@ int main(int argc, char *argv[])
   assert_obb_box();
   assert_obb_planar();
   assert_obb_random();
+  assert_obb_close_pair();
   assert_obb_degenerate();
   return EXIT_SUCCESS;
 }

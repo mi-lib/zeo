@@ -1,3 +1,5 @@
+2026.12.23. Added a test of zVec3DDataOBB for pairs of points close to each other. [test]
+2026.12.23. Debugged _zOBB3DMinDir to take vertices in front of faces into account. [zeo_bv3d_obb]
 2026.12.23. Added tests of zPH3DInertia, zPH3DInertiaMass, zPH3DBaryInertia, and zPH3DBaryInertiaMass. [test]
 2026.12.23. Modified zPH3DBaryInertia to sum up inertia tensors of cones with the apex at the barycenter, and zPH3DInertia to convert it based on the parallel axis theorem, to avoid cancellation. [zeo_ph3d]
 2026.12.23. Added tests of zPH3DIsConvex for thin plates and of zPH3DVolume and zPH3DBarycenter for a thin box far from the origin. [test]
