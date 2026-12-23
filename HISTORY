@@ -1,3 +1,8 @@
+2026.12.23. Added tests of zPH3DInertia, zPH3DInertiaMass, zPH3DBaryInertia, and zPH3DBaryInertiaMass. [test]
+2026.12.23. Modified zPH3DBaryInertia to sum up inertia tensors of cones with the apex at the barycenter, and zPH3DInertia to convert it based on the parallel axis theorem, to avoid cancellation. [zeo_ph3d]
+2026.12.23. Added tests of zPH3DIsConvex for thin plates and of zPH3DVolume and zPH3DBarycenter for a thin box far from the origin. [test]
+2026.12.23. Modified zPH3DVolume and zPH3DBarycenter to measure from a vertex instead of the origin to avoid cancellation. [zeo_ph3d]
+2026.12.23. Added _zPH3DEdgeConcavity, and debugged zPH3DIsConvex to measure concavity at edges without using normal vectors. [zeo_ph3d]
 2026.12.23. Added tests of zVec3DAveRate, zVec6DAveRate, and zEPAveRate. [test]
 2026.12.23. Renamed example/ep/ep_dif_test.c to example/ep/ep_averate_test.c. [example]
 2026.12.23. Modified zEPAveRate to reject only zero interval. [zeo_ep]

@@ -262,48 +262,79 @@ bool zPH3DPointIsInside(const zPH3D *ph, const zVec3D *point, double margin)
   return margin > 0 && zPH3DBoundaryClosest( ph, point, &cp ) < margin;
 }
 
-/* volume of a 3D polyhedron. */
+/* volume of a 3D polyhedron.
+ * It is measured from a vertex instead of the origin to avoid cancellation. */
 double zPH3DVolume(const zPH3D *ph)
 {
   int i;
   double v;
 
   for( v=0, i=0; i<zPH3DFaceNum(ph); i++ )
-    v += zTri3DConeVolume( zPH3DFace(ph,i), ZVEC3DZERO );
+    v += zTri3DConeVolume( zPH3DFace(ph,i), zPH3DFaceVert(ph,0,0) );
   return v;
 }
 
-/* barycenter of a 3D polyhedron. */
+/* barycenter of a 3D polyhedron.
+ * It is measured from a vertex instead of the origin to avoid cancellation. */
 zVec3D *zPH3DBarycenter(const zPH3D *ph, zVec3D *c)
 {
-  int i;
-  zVec3D bc;
+  int i, j;
+  zVec3D *ref, d;
   double v, vol;
 
   zVec3DZero( c );
+  if( zPH3DFaceNum(ph) <= 0 ) return c;
+  ref = zPH3DFaceVert(ph,0,0);
   for( vol=0, i=0; i<zPH3DFaceNum(ph); i++ ){
-    v = zTri3DConeVolume( zPH3DFace(ph,i), ZVEC3DZERO );
+    v = zTri3DConeVolume( zPH3DFace(ph,i), ref );
     vol += v;
-    zTri3DConeBarycenter( zPH3DFace(ph,i), ZVEC3DZERO, &bc );
-    zVec3DMulDRC( &bc, v );
-    zVec3DAddDRC( c, &bc );
+    for( j=0; j<3; j++ ){
+      _zVec3DSub( zPH3DFaceVert(ph,i,j), ref, &d );
+      _zVec3DCatDRC( c, 0.25*v, &d );
+    }
   }
   if( vol > 0 )
     zVec3DDivDRC( c, vol );
-  return c;
+  return zVec3DAddDRC( c, ref );
 }
 
-/* inertia tensor of a 3D polyhedron. */
+/* inertia tensor about barycenter of a 3D polyhedron.
+ * It is the sum of those of cones with the common apex at the barycenter to avoid cancellation. */
+zMat3D *zPH3DBaryInertia(const zPH3D *ph, double density, zMat3D *inertia)
+{
+  int i, j;
+  zVec3D c, v[3];
+  zTri3D tri;
+  zMat3D ic;
+
+  zPH3DBarycenter( ph, &c );
+  zMat3DZero( inertia );
+  for( i=0; i<zPH3DFaceNum(ph); i++ ){
+    for( j=0; j<3; j++ ){
+      _zVec3DSub( zPH3DFaceVert(ph,i,j), &c, &v[j] );
+      zTri3DSetVert( &tri, j, &v[j] );
+    }
+    zTri3DConeInertia( &tri, density, &ic );
+    _zMat3DAddDRC( inertia, &ic );
+  }
+  return inertia;
+}
+
+/* inertia tensor about barycenter of a 3D polyhedron from mass. */
+zMat3D *zPH3DBaryInertiaMass(const zPH3D *ph, double mass, zMat3D *inertia)
+{
+  return zPH3DBaryInertia( ph, mass / zPH3DVolume( ph ), inertia );
+}
+
+/* inertia tensor of a 3D polyhedron.
+ * It is converted from that about the barycenter based on the parallel axis theorem. */
 zMat3D *zPH3DInertia(const zPH3D *ph, double density, zMat3D *inertia)
 {
-  int j;
-  zMat3D i;
+  zVec3D c;
 
-  zMat3DZero( inertia );
-  for( j=0; j<zPH3DFaceNum(ph); j++ ){
-    zTri3DConeInertia( zPH3DFace(ph,j), density, &i );
-    _zMat3DAddDRC( inertia, &i );
-  }
+  zPH3DBarycenter( ph, &c );
+  zPH3DBaryInertia( ph, density, inertia );
+  _zMat3DCatVec3DDoubleOuterProdDRC( inertia, -density * zPH3DVolume( ph ), &c );
   return inertia;
 }
 
@@ -311,28 +342,6 @@ zMat3D *zPH3DInertia(const zPH3D *ph, double density, zMat3D *inertia)
 zMat3D *zPH3DInertiaMass(const zPH3D *ph, double mass, zMat3D *inertia)
 {
   return zPH3DInertia( ph, mass / zPH3DVolume( ph ), inertia );
-}
-
-/* inertia tensor about barycenter of a 3D polyhedron. */
-zMat3D *zPH3DBaryInertia(const zPH3D *ph, double density, zMat3D *i)
-{
-  zVec3D c;
-
-  zPH3DInertia( ph, density, i );
-  zPH3DBarycenter( ph, &c );
-  _zMat3DCatVec3DDoubleOuterProdDRC( i, density * zPH3DVolume( ph ), &c );
-  return i;
-}
-
-/* inertia tensor about barycenter of a 3D polyhedron from mass. */
-zMat3D *zPH3DBaryInertiaMass(const zPH3D *ph, double mass, zMat3D *i)
-{
-  zVec3D c;
-
-  zPH3DInertiaMass( ph, mass, i );
-  zPH3DBarycenter( ph, &c );
-  _zMat3DCatVec3DDoubleOuterProdDRC( i, mass, &c );
-  return i;
 }
 
 /* axis-aligned bounding box of a 3D polyhedron. */
@@ -440,60 +449,77 @@ static int _zPH3DFaceRoot(int *parent, int i)
   return r;
 }
 
+/* depth of a concave edge from a vertex v0 to another v1 of a face. a is the vertex of the face
+ * opposite to the edge, and b is that of the other face sharing the edge. The four vertices form a
+ * tetrahedron, the signed volume of which is positive if the edge is concave. The depth is the minimum
+ * height of the tetrahedron, namely, the ratio of the volume to the maximum area of its faces, which is
+ * reliable even if the faces are so thin that their normal vectors are not. It is zero for a convex edge. */
+static double _zPH3DEdgeConcavity(const zVec3D *v0, const zVec3D *v1, const zVec3D *a, const zVec3D *b)
+{
+  zVec3D e, da, db, n;
+  double v, s, smax;
+
+  _zVec3DSub( v1, v0, &e );
+  _zVec3DSub( a, v0, &da );
+  _zVec3DSub( b, v0, &db );
+  _zVec3DOuterProd( &e, &da, &n );
+  if( ( v = _zVec3DInnerProd( &n, &db ) ) <= 0 ) return 0;
+  smax = _zVec3DNorm( &n );
+  _zVec3DOuterProd( &e, &db, &n );
+  if( ( s = _zVec3DNorm( &n ) ) > smax ) smax = s;
+  _zVec3DOuterProd( &da, &db, &n );
+  if( ( s = _zVec3DNorm( &n ) ) > smax ) smax = s;
+  _zVec3DSubDRC( &da, &e );
+  _zVec3DSubDRC( &db, &e );
+  _zVec3DOuterProd( &da, &db, &n );
+  if( ( s = _zVec3DNorm( &n ) ) > smax ) smax = s;
+  return v / smax;
+}
+
 /* check if a closed 3D polyhedron is convex.
  * Due to the theorem by Tietze, a connected closed surface without self-intersection is convex if
- * it is locally convex at every edge, namely, the vertex of a face opposite to an edge is not in
- * front of the plane of the other face sharing the edge. A polyhedron that has an edge shared by
- * more than two faces or consists of more than one components is not convex. A vertex in front of
- * the plane of a non-degenerate face proves the non-convexity even if the other face is degenerate.
- * Since the normal vectors of degenerate faces are not reliable, concave edges might be hidden by
- * them, so that the convexity of a polyhedron with degenerate faces that passes the above test is
+ * it is locally convex at every edge. A polyhedron that has an edge shared by more than two faces or
+ * consists of more than one components is not convex. Since concave edges might be hidden by
+ * degenerate faces, the convexity of a polyhedron with degenerate faces that passes the above test is
  * checked by its convex hull. */
 bool zPH3DIsConvex(const zPH3D *ph)
 {
   zAABox3D aabb;
-  zVec3D d;
-  int *edge, *parent = NULL, n, i, j, k, u, v, f, g, ncomp;
-  bool *degenerate = NULL, hasdegenerate = false, ret = false;
+  int *edge, *parent = NULL, *e, n, i, j, u, v, f, g, ncomp;
+  bool hasdegenerate = false, ret = false;
   double tol;
 
   if( zPH3DFaceNum(ph) <= 0 ) return false;
   zPH3DAABB( ph, &aabb );
   tol = zTOL * zMax3( aabb.max.c.x - aabb.min.c.x, aabb.max.c.y - aabb.min.c.y, aabb.max.c.z - aabb.min.c.z );
   n = 3 * zPH3DFaceNum(ph);
-  if( !( edge = zAlloc( int, 4*n ) ) || !( parent = zAlloc( int, zPH3DFaceNum(ph) ) ) ||
-      !( degenerate = zAlloc( bool, zPH3DFaceNum(ph) ) ) ){
+  if( !( edge = zAlloc( int, 5*n ) ) || !( parent = zAlloc( int, zPH3DFaceNum(ph) ) ) ){
     ZALLOCERROR();
     goto TERMINATE;
   }
-  /* each record: the smaller and larger indices of vertices, face, and the opposite vertex */
-  for( i=0; i<zPH3DFaceNum(ph); i++ ){
+  /* each record: the smaller and larger indices of vertices, face, the opposite vertex, and direction */
+  for( e=edge, i=0; i<zPH3DFaceNum(ph); i++ ){
     parent[i] = i;
-    if( ( degenerate[i] = zTri3DIsDegenerate( zPH3DFace(ph,i), tol ) ) ) hasdegenerate = true;
-    for( j=0; j<3; j++ ){
+    if( zTri3DIsDegenerate( zPH3DFace(ph,i), tol ) ) hasdegenerate = true;
+    for( j=0; j<3; j++, e+=5 ){
       u = zPH3DFaceVert(ph,i,j) - zPH3DVertBuf(ph);
       v = zPH3DFaceVert(ph,i,(j+1)%3) - zPH3DVertBuf(ph);
-      k = 12*i + 4*j;
-      edge[k  ] = zMin( u, v );
-      edge[k+1] = zMax( u, v );
-      edge[k+2] = i;
-      edge[k+3] = zPH3DFaceVert(ph,i,(j+2)%3) - zPH3DVertBuf(ph);
+      e[0] = zMin( u, v );
+      e[1] = zMax( u, v );
+      e[2] = i;
+      e[3] = zPH3DFaceVert(ph,i,(j+2)%3) - zPH3DVertBuf(ph);
+      e[4] = u < v ? 0 : 1;
     }
   }
-  qsort( edge, n, sizeof(int)*4, _zPH3DEdgeFaceCmp );
-  for( ncomp=zPH3DFaceNum(ph), i=0; i<n; i+=2 ){
-    if( i+1 >= n || _zPH3DEdgeFaceCmp( &edge[4*i], &edge[4*(i+1)] ) != 0 ||
-        ( i+2 < n && _zPH3DEdgeFaceCmp( &edge[4*i], &edge[4*(i+2)] ) == 0 ) )
+  qsort( edge, n, sizeof(int)*5, _zPH3DEdgeFaceCmp );
+  for( ncomp=zPH3DFaceNum(ph), e=edge, i=0; i<n; i+=2, e+=10 ){
+    if( i+1 >= n || _zPH3DEdgeFaceCmp( e, e+5 ) != 0 ||
+        ( i+2 < n && _zPH3DEdgeFaceCmp( e, e+10 ) == 0 ) )
       goto TERMINATE; /* an edge shared by more than two faces */
-    f = edge[4*i+2];
-    g = edge[4*(i+1)+2];
-    /* local convexity on both sides */
-    zVec3DSub( zPH3DVert(ph,edge[4*(i+1)+3]), zPH3DVert(ph,edge[4*i]), &d );
-    if( !degenerate[f] && zVec3DInnerProd( zTri3DNorm(zPH3DFace(ph,f)), &d ) > tol ) goto TERMINATE;
-    zVec3DSub( zPH3DVert(ph,edge[4*i+3]), zPH3DVert(ph,edge[4*i]), &d );
-    if( !degenerate[g] && zVec3DInnerProd( zTri3DNorm(zPH3DFace(ph,g)), &d ) > tol ) goto TERMINATE;
+    if( _zPH3DEdgeConcavity( zPH3DVert(ph,e[e[4]]), zPH3DVert(ph,e[1-e[4]]),
+          zPH3DVert(ph,e[3]), zPH3DVert(ph,e[8]) ) > tol ) goto TERMINATE;
     /* union of the two faces */
-    if( ( f = _zPH3DFaceRoot( parent, f ) ) != ( g = _zPH3DFaceRoot( parent, g ) ) ){
+    if( ( f = _zPH3DFaceRoot( parent, e[2] ) ) != ( g = _zPH3DFaceRoot( parent, e[7] ) ) ){
       parent[f] = g;
       ncomp--;
     }
@@ -503,7 +529,6 @@ bool zPH3DIsConvex(const zPH3D *ph)
  TERMINATE:
   zFree( edge );
   zFree( parent );
-  zFree( degenerate );
   return ret;
 }
 

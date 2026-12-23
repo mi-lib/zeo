@@ -294,6 +294,117 @@ void create_tetrahedron_degenerate(zPH3D *ph)
   zTri3DCreate( zPH3DFace(ph,5), zPH3DVert(ph,1), zPH3DVert(ph,2), zPH3DVert(ph,3) );
 }
 
+/* a thin plate of the thickness h with a bottom of n vertices, which is rotated and translated. */
+void create_plate(zPH3D *ph, zVec3D bottom[], int n, double h, double offset)
+{
+  zVec3D shift;
+  zMat3D r;
+  int i;
+
+  zVec3DCreate( &shift, 0, 0, h );
+  zPH3DCreatePrism( ph, bottom, n, &shift );
+  zMat3DFromZYX( &r, zRandF(-zPI,zPI), zRandF(-zPI,zPI), zRandF(-zPI,zPI) );
+  for( i=0; i<zPH3DVertNum(ph); i++ ){
+    zMulMat3DVec3DDRC( &r, zPH3DVert(ph,i) );
+    zPH3DVert(ph,i)->c.x += offset;
+  }
+  for( i=0; i<zPH3DFaceNum(ph); i++ ) zTri3DCalcNorm( zPH3DFace(ph,i) );
+}
+
+/* thin plates, the normal vectors of side faces of which are not reliable due to rounding errors. */
+void assert_ph3d_is_convex_plate(void)
+{
+  zVec3D square[] = {
+    _vec3D_( 0, 0, 0 ), _vec3D_( 2, 0, 0 ), _vec3D_( 2, 2, 0 ), _vec3D_( 0, 2, 0 ),
+  };
+  zVec3D lshape[] = {
+    _vec3D_( 0, 0, 0 ), _vec3D_( 2, 0, 0 ), _vec3D_( 2, 1, 0 ), _vec3D_( 1, 1, 0 ), _vec3D_( 1, 2, 0 ), _vec3D_( 0, 2, 0 ),
+  };
+  zPH3D ph;
+  double h, offset;
+  int i;
+  const int testnum = 1000;
+  bool result_convex = true, result_nonconvex = true;
+
+  for( i=0; i<testnum; i++ ){
+    h = pow( 10, zRandF(-11,0) );
+    offset = i % 2 ? 100 : 0;
+    create_plate( &ph, square, 4, h, offset );
+    if( !zPH3DIsConvex( &ph ) ) result_convex = false;
+    zPH3DDestroy( &ph );
+    create_plate( &ph, lshape, 6, h, offset );
+    if( zPH3DIsConvex( &ph ) ) result_nonconvex = false;
+    zPH3DDestroy( &ph );
+  }
+  zAssert( zPH3DIsConvex (thin square plates), result_convex );
+  zAssert( zPH3DIsConvex (thin L-shaped plates), result_nonconvex );
+}
+
+/* a thin box far from the origin, the coordinates of which are represented without rounding errors. */
+void assert_ph3d_volume_barycenter_far(void)
+{
+  zBox3D box;
+  zVec3D c, bc;
+  zPH3D ph;
+  double h = 1.0 / 1024;
+
+  zVec3DCreate( &c, 100000, -200000, 300000 );
+  zBox3DCreateAlign( &box, &c, 2, 4, h );
+  zBox3DToPH( &box, &ph );
+  zAssert( zPH3DVolume (thin box far from the origin), zIsTiny( zPH3DVolume( &ph ) - 8 * h ) );
+  zPH3DBarycenter( &ph, &bc );
+  zAssert( zPH3DBarycenter (thin box far from the origin), zVec3DEqual( &bc, &c ) );
+  zPH3DDestroy( &ph );
+}
+
+/* relative error of an inertia tensor. */
+bool check_inertia(const zMat3D *inertia, const zMat3D *ans, double tol)
+{
+  zMat3D err;
+
+  zMat3DSub( inertia, ans, &err );
+  return zMat3DNorm( &err ) <= tol * zMat3DNorm( ans );
+}
+
+/* boxes at various distances from the origin, the coordinates of which are represented without
+ * rounding errors, compared with the analytical solutions. */
+void assert_ph3d_inertia(void)
+{
+  zBox3D box;
+  zVec3D c;
+  zPH3D ph;
+  zMat3D inertia, i_bary, i_org;
+  double h, m;
+  const double density = 3, tol = 1.0e-6;
+  int i, k;
+  bool result_bary = true, result_bary_mass = true, result_org = true, result_org_mass = true;
+
+  for( k=0; k<2; k++ ){
+    h = k == 0 ? 6 : 1.0 / 1024;
+    m = density * 2 * 4 * h;
+    for( i=0; i<=16; i+=4 ){
+      zVec3DCreate( &c, 1 << i, -( 2 << i ), 3 << i );
+      zBox3DCreateAlign( &box, &c, 2, 4, h );
+      zBox3DToPH( &box, &ph );
+      zMat3DCreate( &i_bary, m*(16+h*h)/12, 0, 0, 0, m*(4+h*h)/12, 0, 0, 0, m*20/12 );
+      zMat3DCatVec3DDoubleOuterProd( &i_bary, -m, &c, &i_org );
+      zPH3DBaryInertia( &ph, density, &inertia );
+      if( !check_inertia( &inertia, &i_bary, tol ) ) result_bary = false;
+      zPH3DBaryInertiaMass( &ph, m, &inertia );
+      if( !check_inertia( &inertia, &i_bary, tol ) ) result_bary_mass = false;
+      zPH3DInertia( &ph, density, &inertia );
+      if( !check_inertia( &inertia, &i_org, tol ) ) result_org = false;
+      zPH3DInertiaMass( &ph, m, &inertia );
+      if( !check_inertia( &inertia, &i_org, tol ) ) result_org_mass = false;
+      zPH3DDestroy( &ph );
+    }
+  }
+  zAssert( zPH3DBaryInertia, result_bary );
+  zAssert( zPH3DBaryInertiaMass, result_bary_mass );
+  zAssert( zPH3DInertia, result_org );
+  zAssert( zPH3DInertiaMass, result_org_mass );
+}
+
 void assert_ph3d_is_convex(void)
 {
   zVec3D c;
@@ -540,6 +651,9 @@ int main(int argc, char *argv[])
   assert_ph3d_aabb();
   assert_ph3d_is_closed();
   assert_ph3d_is_convex();
+  assert_ph3d_is_convex_plate();
+  assert_ph3d_volume_barycenter_far();
+  assert_ph3d_inertia();
   assert_ph3d_read_ply();
 #ifdef __ZEO_USE_DAE
   assert_ph3d_read_dae();
