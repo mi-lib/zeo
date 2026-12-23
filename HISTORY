@@ -1,3 +1,5 @@
+2026.12.23. Added a test of zIntersectPH3D for a thin box slightly tilted relative to a box to colchk_test. [test]
+2026.12.23. Applied zLPTableauSetC to _zIntersectPH3DCenter and _zIntersectPG2DCenter. [zeo_col_ph, zeo_col_pg]
 2026.12.23. Added a test of zVec3DDataOBB for pairs of points close to each other. [test]
 2026.12.23. Debugged _zOBB3DMinDir to take vertices in front of faces into account. [zeo_bv3d_obb]
 2026.12.23. Added tests of zPH3DInertia, zPH3DInertiaMass, zPH3DBaryInertia, and zPH3DBaryInertiaMass. [test]

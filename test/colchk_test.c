@@ -328,6 +328,45 @@ void assert_intersect_ph_thin(void)
   zAssert( zIntersectPH3D (thin box crossing a box), fail == 0 );
 }
 
+/* a thin box slightly tilted relative to a box. Nearly parallel faces make the linear programming
+ * problem to find the base point ill-conditioned. */
+void assert_intersect_ph_tilt(void)
+{
+  /* offset, thickness, orientation (z-y-x Euler angles), tilt (angle-axis vector), height */
+  double val[][9] = {
+    { 1.255, 0.03988, 1.718, -1.444, -2.112, 2.419e-12, -2.537e-11, 2.65e-11, 0.2843 },
+    { 1.475, 0.002773, -0.9531, 2.279, 2.802, 5.665e-09, -3.426e-09, 6.958e-09, -0.228 },
+    { 21.64, 0.1925, 1.973, -1.071, -0.834, -6.687e-11, 2.796e-09, -3.308e-10, -0.8395 },
+    { 1.188, 0.05095, 2.572, -1.507, -1.061, -5.642e-10, 1.361e-09, 7.641e-10, -0.4386 },
+    { 315.2, 0.006478, -2.12, -0.2661, 1.711, -1.562e-11, 1.593e-12, 5.784e-12, -0.07906 },
+    { 12.53, 0.2773, 1.217, -1.559, -1.631, 8.365e-13, 3.985e-12, 2.405e-12, -0.8614 },
+  };
+  zPH3D ph1, ph2, ph;
+  zVec3D lo, hi, lo2, hi2, aa;
+  zMat3D r, dr, r2;
+  int i, fail = 0;
+
+  zVec3DCreate( &lo, -1, -1, -1 );
+  zVec3DCreate( &hi, 1, 1, 1 );
+  for( i=0; i<(int)( sizeof(val) / sizeof(val[0]) ); i++ ){
+    zMat3DFromZYX( &r, val[i][2], val[i][3], val[i][4] );
+    zVec3DCreate( &aa, val[i][5], val[i][6], val[i][7] );
+    zMat3DFromAA( &dr, &aa );
+    zMulMat3DMat3D( &r, &dr, &r2 );
+    zVec3DCreate( &lo2, -0.5, -0.5, val[i][8] );
+    zVec3DCreate( &hi2, 1.5, 1.5, val[i][8] + val[i][1] );
+    create_box_ph( &ph1, &lo, &hi, &r, val[i][0], 1 );
+    create_box_ph( &ph2, &lo2, &hi2, &r2, val[i][0], 1 );
+    if( !zIntersectPH3D( &ph1, &ph2, &ph ) ||
+        fabs( volume_ph( &ph ) - 2.25*val[i][1] ) > 1.0e-5 * 2.25*val[i][1] ) fail++;
+    zPH3DDestroy( &ph );
+    zPH3DDestroy( &ph1 );
+    zPH3DDestroy( &ph2 );
+  }
+  if( fail > 0 ) eprintf( "%d failures\n", fail );
+  zAssert( zIntersectPH3D (thin box slightly tilted relative to a box), fail == 0 );
+}
+
 void assert_intersect_ph_random(void)
 {
   zPH3D ph1, ph2, ph, ph_brep;
@@ -753,6 +792,7 @@ int main(void)
   assert_intersect_ph_status();
   assert_intersect_ph_flat();
   assert_intersect_ph_thin();
+  assert_intersect_ph_tilt();
   assert_intersect_ph_random();
   return 0;
 }

@@ -114,8 +114,7 @@ static bool _zIntersectPH3DCenter(zIntersectPH3DPlane *plane, int m, zVec3D *x, 
   zVecSetElemNC( b, 3, 1 );
   if( !zLPTableauCreate( &tab, a, b ) ) goto TERMINATE2;
   if( !zLPTableauFindFeasibleBase( &tab ) ) goto TERMINATE2;
-  zVecSetSize( tab.c, m );
-  zVecCopyNC( c, tab.c );
+  zLPTableauSetC( &tab, c );
   if( !zLPTableauSimplex( &tab ) ) goto TERMINATE2;
   if( zIndexSizeNC(tab.ib) != 4 ) goto TERMINATE2; /* never happens for bounded polyhedra */
   for( k=0; k<4; k++ ){

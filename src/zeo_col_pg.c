@@ -189,8 +189,7 @@ static bool _zIntersectPG2DCenter(zIntersectPG2DLine *line, int m, zVec2D *x, do
   zVecSetElemNC( b, 2, 1 );
   if( !zLPTableauCreate( &tab, a, b ) ) goto TERMINATE2;
   if( !zLPTableauFindFeasibleBase( &tab ) ) goto TERMINATE2;
-  zVecSetSize( tab.c, m );
-  zVecCopyNC( c, tab.c );
+  zLPTableauSetC( &tab, c );
   if( !zLPTableauSimplex( &tab ) ) goto TERMINATE2;
   if( zIndexSizeNC(tab.ib) != 3 ) goto TERMINATE2; /* never happens for bounded polygons */
   for( k=0; k<3; k++ ){
