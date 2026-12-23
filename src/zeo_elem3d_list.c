@@ -333,7 +333,7 @@ static void _zTriangulateDelaunay(_zTriangulateWS *ws)
   bool flipped;
 
   _zTriangulateFindAdj( ws );
-  for( iter=0; iter<Z_MAX_ITER_NUM; iter++ ){
+  for( iter=0; iter<ZM_MAX_ITER_NUM; iter++ ){
     for( flipped=false, i=0; i<ws->nt; i++ )
       for( k=0; k<3; k++ )
         if( _zTriangulateFlip( ws, i, k ) ) flipped = true;

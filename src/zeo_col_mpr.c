@@ -288,7 +288,7 @@ static bool _zMPRDepth(zMPRSimplex* portal, zVec3DData *data1, zVec3DData *data2
   zMPRSlot s;
   int i, iter = 0;
 
-  ZITERINIT( iter );
+  ZM_ITER_INIT( iter );
   for( i=0; i<iter; i++ ){
     /* compute portal direction and obtain next support point */
     _zMPRPortalDir( portal, &d );
@@ -304,7 +304,7 @@ static bool _zMPRDepth(zMPRSimplex* portal, zVec3DData *data1, zVec3DData *data2
     }
     _zMPRExpandPortal( portal, &s );
   }
-  ZITERWARN( iter );
+  ZM_ITER_WARN( iter );
   return false;
 }
 

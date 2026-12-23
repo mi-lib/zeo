@@ -77,7 +77,7 @@ zSphere3D *zSphere3DFit(zSphere3D *sphere, zVec3DData *data)
     zSphere3DRadius(sphere) += zVec3DDist( v, zSphere3DCenter(sphere) );
   zSphere3DRadius(sphere) /= zVec3DDataSize(data);
   /* iterative fitting */
-  ZITERINIT( iter );
+  ZM_ITER_INIT( iter );
   for( i=0; i<iter; i++ ){
     j = 0;
     zVec3DDataRewind( data );
@@ -94,7 +94,7 @@ zSphere3D *zSphere3DFit(zSphere3D *sphere, zVec3DData *data)
     zVec3DCatDRC( zSphere3DCenter(sphere), 0.5, (zVec3D*)&zVecElemNC(d,0) );
     zSphere3DRadius(sphere) += 0.5*zVecElemNC(d,3);
   }
-  ZITERWARN( iter );
+  ZM_ITER_WARN( iter );
 
  TERMINATE:
   zMatFree( c );

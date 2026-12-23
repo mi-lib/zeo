@@ -865,7 +865,7 @@ double zMat3DEigPower(const zMat3D *m, zVec3D *eigvec, int iter)
   int i;
 
   zVec3DCreate( eigvec, zRandF(-1,1), zRandF(-1,1), zRandF(-1,1) );
-  ZITERINIT( iter );
+  ZM_ITER_INIT( iter );
   for( i=0; i<iter; i++ ){
     zVec3DNormalize( eigvec, 0, &ev );
     zMulMat3DVec3D( m, &ev, eigvec );
@@ -873,7 +873,7 @@ double zMat3DEigPower(const zMat3D *m, zVec3D *eigvec, int iter)
     zVec3DCat( eigvec, -eigval, &ev, &err );
     if( _zVec3DNorm( &err ) <= zTOL * fabs( eigval ) ) break;
   }
-  if( i == iter ) ZITERWARN( iter );
+  if( i == iter ) ZM_ITER_WARN( iter );
   zVec3DDivDRC( eigvec, eigval );
   return eigval;
 }
@@ -933,7 +933,7 @@ bool zMat3DSymEig(const zMat3D *m, zVec3D *eigval, zMat3D *eigbase)
   tol = DBL_EPSILON * _zMat3DNorm( m );
   /* iterative elimination of non-diagonal components */
   i = 0; j = 1;
-  for( iter=0; iter<Z_MAX_ITER_NUM; iter++ ){
+  for( iter=0; iter<ZM_MAX_ITER_NUM; iter++ ){
     _zMat3DSymEigRot( &l, eigbase, i, j );
     i1 = ( i + 1 ) % 3; j1 = ( j + 1 ) % 3;
     i2 = ( i + 2 ) % 3; j2 = ( j + 2 ) % 3;
@@ -944,7 +944,7 @@ bool zMat3DSymEig(const zMat3D *m, zVec3D *eigval, zMat3D *eigbase)
     }
     if( fabs( l.e[j][i] ) <= tol ) goto TERMINATE;
   }
-  ZITERWARN( Z_MAX_ITER_NUM );
+  ZM_ITER_WARN( ZM_MAX_ITER_NUM );
   ret = false;
 
  TERMINATE:
@@ -1005,13 +1005,13 @@ int zMat3DSVD(const zMat3D *m, zMat3D *u, zVec3D *sv, zMat3D *v)
   zMat3DCopy( m, &w );
   zMat3DIdent( v );
   tiny = zSqr( 4 * DBL_EPSILON ) * _zMat3DSqrNorm( m ); /* squared norm of a negligible column */
-  for( iter=0; iter<Z_MAX_ITER_NUM; iter++ ){
+  for( iter=0; iter<ZM_MAX_ITER_NUM; iter++ ){
     rotated  = _zMat3DSVDRot( &w, v, 0, 1, tiny );
     rotated |= _zMat3DSVDRot( &w, v, 0, 2, tiny );
     rotated |= _zMat3DSVDRot( &w, v, 1, 2, tiny );
     if( !rotated ) break;
   }
-  if( iter == Z_MAX_ITER_NUM ) ZITERWARN( Z_MAX_ITER_NUM );
+  if( iter == ZM_MAX_ITER_NUM ) ZM_ITER_WARN( ZM_MAX_ITER_NUM );
   for( i=0; i<3; i++ )
     sv->e[i] = _zVec3DNorm( &w.v[i] );
   /* p: largest, q: second largest, r: smallest */

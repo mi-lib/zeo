@@ -861,7 +861,7 @@ __ZEO_EXPORT zVec3D *zAAError(const zVec3D *a1, const zVec3D *a2, zVec3D *err);
  *
  * zMat3DEigPower() computes the largest eigenvalue and the corresponding eigenvector of a 3x3 matrix
  * \a m by power method. The eigenvector is stored in \a eigvec.
- * \a iter is the maximum number of iterations. If 0 is given for the argument, Z_MAX_ITER_NUM defined
+ * \a iter is the maximum number of iterations. If 0 is given for the argument, ZM_MAX_ITER_NUM defined
  * in zm_misc.h is applied.
  * \return
  * zMat3DEigPower() returns the largest eigenvalue of \a m.
@@ -874,7 +874,7 @@ __ZEO_EXPORT double zMat3DEigPower(const zMat3D *m, zVec3D *eigvec, int iter);
  *
  * zMat3DEigPowerInv() computes the smallest eigenvalue and the corresponding eigenvector of a 3x3 matrix
  * \a m by the inverse power method. The eigenvector is stored in \a eigvec.
- * \a iter is the maximum number of iterations. If 0 is given for the argument, Z_MAX_ITER_NUM defined
+ * \a iter is the maximum number of iterations. If 0 is given for the argument, ZM_MAX_ITER_NUM defined
  * in zm_misc.h is applied.
  * \return
  * zMat3DEigPowerInv() returns the smallest eigenvalue of \a m. If \a m is singular, it returns 0
@@ -890,7 +890,7 @@ __ZEO_EXPORT double zMat3DEigPowerInv(const zMat3D *m, zVec3D *eigvec, int iter)
  * method. Each eigenvalue and eigenvector are stored in \a eigval and \a eigbase, respectively, in the
  * corresponding order.
  * \return
- * zMat3DSymEig() returns the false value if it does not converge within Z_MAX_ITER_NUM. Otherwise,
+ * zMat3DSymEig() returns the false value if it does not converge within ZM_MAX_ITER_NUM. Otherwise,
  * it returns the true value.
  * \notes
  * \a m must be symmetric. Otherwise, the correct result will not be expected.

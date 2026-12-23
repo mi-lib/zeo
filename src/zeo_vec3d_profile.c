@@ -185,7 +185,7 @@ zFrame3D *zVec3DDataICP(zVec3DData *src, zVec3DData *dest, zFrame3D *frame, doub
     if( converged || !ret ) break;
   }
   if( i == iter )
-    ZITERWARN( iter );
+    ZM_ITER_WARN( iter );
   zVec3DTreeDestroy( &dest_tree );
   return ret;
 }

@@ -1,3 +1,4 @@
+2026.12.24. Reflected renaming of ZM_MAX_ITER_NUM. [zeo_bvxd_boundingball, zeo_elemxd, zeo_mat3d, zeo_col_gjk, zeo_col_mpr, zeo_elem3d_list, zeo_shape3d_sphere, zeo_vec3d_profile]
 2026.12.23. Added a test of zIntersectPH3D for a thin box slightly tilted relative to a box to colchk_test. [test]
 2026.12.23. Applied zLPTableauSetC to _zIntersectPH3DCenter and _zIntersectPG2DCenter. [zeo_col_ph, zeo_col_pg]
 2026.12.23. Added a test of zVec3DDataOBB for pairs of points close to each other. [test]

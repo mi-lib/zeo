@@ -217,7 +217,7 @@ static void _zGJKPair(zGJKSimplex *s, zVec3D *c1, zVec3D *c2)
  * proportional to them. */
 
 /* maximum number of iterations, which is a safety guard against an infinite loop. */
-#define ZEO_GJK_MAX_ITER Z_MAX_ITER_NUM
+#define ZEO_GJK_MAX_ITER ZM_MAX_ITER_NUM
 
 /* squared size of a slot. */
 static double _zGJKSlotSqrSize(const zGJKSlot *slot)

@@ -440,7 +440,7 @@ static void _zEllips##dim##DClosest(const double r[], const zVec##dim##D *y, zVe
   for( s=0, i=0; i<dim; i++ ) \
     if( y->e[i] != 0 && ( d = r[i] * fabs( y->e[i] ) - a[i] ) > s ) s = d; \
   if( q > 1 && s < rmin2 ) s = rmin2; /* outside */ \
-  for( iter=0; iter<Z_MAX_ITER_NUM; iter++ ){ \
+  for( iter=0; iter<ZM_MAX_ITER_NUM; iter++ ){ \
     for( sum=dsum=0, i=0; i<dim; i++ ){ \
       if( y->e[i] == 0 ) continue; \
       d = s + a[i]; \

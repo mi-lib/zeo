@@ -231,7 +231,7 @@ int zVec##XD##DataBoundingBall(zVec##XD##Data *pointdata, BALLTYPE *bb, zVec##XD
     if( !_zBoundingBall##XD##DataReorder( &data, bb ) ) break; \
   } \
   if( i == ZEO_BOUNDINGBALL_MAX_RETRY_NUM ) \
-    ZITERWARN( ZEO_BOUNDINGBALL_MAX_RETRY_NUM ); \
+    ZM_ITER_WARN( ZEO_BOUNDINGBALL_MAX_RETRY_NUM ); \
  TERMINATE: \
   _zBoundingBall##XD##DataDestroy( &data ); \
   return num; \
