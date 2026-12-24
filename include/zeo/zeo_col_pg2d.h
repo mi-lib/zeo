@@ -1,11 +1,11 @@
 /* Zeo - Z/Geometry and optics computation library.
  * Copyright (C) 2005 Tomomichi Sugihara (Zhidao)
  *
- * zeo_col_pg - collision checking: polygons.
+ * zeo_col_pg2d - collision checking: polygons.
  */
 
-#ifndef __ZEO_COL_PG_H__
-#define __ZEO_COL_PG_H__
+#ifndef __ZEO_COL_PG2D_H__
+#define __ZEO_COL_PG2D_H__
 
 /* NOTE: never include this header file in user programs. */
 
@@ -46,4 +46,4 @@ __ZEO_EXPORT zIntersectStatus zIntersectPG2DStatus(const zPG2D *pg1, const zPG2D
 
 __END_DECLS
 
-#endif /* __ZEO_COL_PG_H__ */
+#endif /* __ZEO_COL_PG2D_H__ */

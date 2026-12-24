@@ -1,7 +1,7 @@
 /* Zeo - Z/Geometry and optics computation library.
  * Copyright (C) 2005 Tomomichi Sugihara (Zhidao)
  *
- * zeo_col_pg - collision checking: polygons.
+ * zeo_col_pg2d - collision checking: polygons.
  */
 
 #include <zeo/zeo_col.h>
@@ -19,7 +19,7 @@
  * them does not need to be taken again.
  *
  * The base point is the center of the largest disk inscribed in the intersection (the Chebyshev
- * center) in the same way with zIntersectPH3D(). See zeo_col_ph.c for the details. */
+ * center) in the same way with zIntersectPH3D(). See zeo_col_ph3d.c for the details. */
 
 /* an edge line n.(x-c)<=b with a unit outward normal vector n, where c is the reference point. */
 typedef struct{
@@ -116,7 +116,7 @@ static int _zIntersectPG2DLineCmp(const void *l1, const void *l2)
 }
 
 /* remove duplicate edge lines, e.g., of edges shared by the polygons, within the tolerance tol of
- * the offsets, in the same way with _zIntersectPH3DPlaneUnique() in zeo_col_ph.c. */
+ * the offsets, in the same way with _zIntersectPH3DPlaneUnique() in zeo_col_ph3d.c. */
 static int _zIntersectPG2DLineUnique(zIntersectPG2DLine *line, int m, double tol)
 {
   int i, n;

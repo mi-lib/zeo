@@ -1,11 +1,11 @@
 /* Zeo - Z/Geometry and optics computation library.
  * Copyright (C) 2005 Tomomichi Sugihara (Zhidao)
  *
- * zeo_col_box - collision checking: axis-aligned box and oriented box.
+ * zeo_col_box3d - collision checking: axis-aligned box and oriented box.
  */
 
-#ifndef __ZEO_COL_BOX_H__
-#define __ZEO_COL_BOX_H__
+#ifndef __ZEO_COL_BOX3D_H__
+#define __ZEO_COL_BOX3D_H__
 
 /* NOTE: never include this header file in user programs. */
 
@@ -113,4 +113,4 @@ __ZEO_EXPORT bool zColChkSphereBox3D(const zSphere3D *sphere, const zBox3D *box,
 
 __END_DECLS
 
-#endif /* __ZEO_COL_BOX_H__ */
+#endif /* __ZEO_COL_BOX3D_H__ */

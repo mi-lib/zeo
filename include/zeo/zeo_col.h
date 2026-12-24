@@ -144,11 +144,11 @@ __ZEO_EXPORT bool zColChkVec3DArray(zVec3D v1[], int n1, zVec3D v2[], int n2, do
 
 __END_DECLS
 
-#include <zeo/zeo_col_box.h> /* axis-aligned bounding box (AABB) and oriented bounding box (OBB) */
+#include <zeo/zeo_col_box3d.h> /* axis-aligned bounding box (AABB) and oriented bounding box (OBB) */
 #include <zeo/zeo_col_minkowski.h> /* Minkowski sum */
 #include <zeo/zeo_col_gjk.h> /* Gilbert-Johnson-Keerthi algorithm */
 #include <zeo/zeo_col_mpr.h> /* Minkowski Portal Refinement algorithm */
-#include <zeo/zeo_col_ph.h>  /* polyhedra */
-#include <zeo/zeo_col_pg.h>  /* polygons */
+#include <zeo/zeo_col_ph3d.h> /* polyhedra */
+#include <zeo/zeo_col_pg2d.h> /* polygons */
 
 #endif /* __ZEO_COL_H__ */

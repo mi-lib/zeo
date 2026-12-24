@@ -1,3 +1,5 @@
+2026.12.24. Renamed col_box_test and col_pg_test to col_box3d_test and col_pg2d_test, respectively. [test]
+2026.12.24. Renamed zeo_col_box, zeo_col_ph and zeo_col_pg to zeo_col_box3d, zeo_col_ph3d and zeo_col_pg2d, respectively. [zeo_col, zeo_col_box3d, zeo_col_ph3d, zeo_col_pg2d]
 2026.12.24. Added a test of zColChkVec3DData and zColChkVec3DArray to colchk_test. [test]
 2026.12.24. Added tests of zColChkPH3D for boxes with tiny gaps and boxes almost coinciding with each other to colchk_test. [test]
 2026.12.24. Added tests of zGJKDepth for boxes with tiny gaps and coplanar rectangles to gjk_test. [test]

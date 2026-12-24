@@ -1,7 +1,7 @@
 /* Zeo - Z/Geometry and optics computation library.
  * Copyright (C) 2005 Tomomichi Sugihara (Zhidao)
  *
- * zeo_col_ph - collision checking: polyhedron.
+ * zeo_col_ph3d - collision checking: polyhedron.
  */
 
 #include <zeo/zeo_col.h>

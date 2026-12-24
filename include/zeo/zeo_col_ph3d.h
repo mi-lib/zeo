@@ -1,11 +1,11 @@
 /* Zeo - Z/Geometry and optics computation library.
  * Copyright (C) 2005 Tomomichi Sugihara (Zhidao)
  *
- * zeo_col_ph - collision checking: polyhedra.
+ * zeo_col_ph3d - collision checking: polyhedra.
  */
 
-#ifndef __ZEO_COL_PH_H__
-#define __ZEO_COL_PH_H__
+#ifndef __ZEO_COL_PH3D_H__
+#define __ZEO_COL_PH3D_H__
 
 /* NOTE: never include this header file in user programs. */
 
@@ -65,4 +65,4 @@ __ZEO_EXPORT zIntersectStatus zIntersectPH3DStatus(zPH3D *ph1, zPH3D *ph2, zPH3D
 
 __END_DECLS
 
-#endif /* __ZEO_COL_PH_H__ */
+#endif /* __ZEO_COL_PH3D_H__ */
