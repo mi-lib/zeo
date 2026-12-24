@@ -12,6 +12,9 @@
 
 __BEGIN_DECLS
 
+/*! \brief tolerance of collision checking relative to the size of the problem. */
+#define ZEO_COL_RTOL ( 8 * DBL_EPSILON )
+
 /*! \brief status of the intersection of two sets.
  *
  * zIntersectStatus tells how two sets intersect with each other.

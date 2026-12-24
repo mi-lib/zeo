@@ -83,9 +83,10 @@ static bool _zIntersectPG2DApart(const zPG2D *pg1, const zPG2D *pg2, double marg
 }
 
 /* edge lines of a polygon with respect to a reference point c. sign is 1 if the vertices are in
- * counterclockwise order, and -1 otherwise. Degenerate edges, the lengths of which are zero, are
- * skipped. */
-static int _zIntersectPG2DLines(const zPG2D *pg, const zVec2D *c, double sign, zIntersectPG2DLine *line)
+ * counterclockwise order, and -1 otherwise. Degenerate edges, the lengths of which are not larger than
+ * tol, are skipped, since the normal vector of an edge between almost duplicate vertices is
+ * meaningless, and the half plane of it might cut off the polygon. */
+static int _zIntersectPG2DLines(const zPG2D *pg, const zVec2D *c, double sign, double tol, zIntersectPG2DLine *line)
 {
   zVec2D e, d;
   double l;
@@ -93,7 +94,7 @@ static int _zIntersectPG2DLines(const zPG2D *pg, const zVec2D *c, double sign, z
 
   for( i=0; i<zPG2DVertNum(pg); i++ ){
     zVec2DSub( zPG2DVert(pg,(i+1)%zPG2DVertNum(pg)), zPG2DVert(pg,i), &e );
-    if( zIsTiny( ( l = zVec2DNorm( &e ) ) ) ) continue;
+    if( ( l = zVec2DNorm( &e ) ) <= tol ) continue;
     zVec2DCreate( &line[m].n, sign*e.c.y/l, -sign*e.c.x/l );
     zVec2DSub( zPG2DVert(pg,i), c, &d );
     line[m].b = zVec2DInnerProd( &line[m].n, &d );
@@ -267,7 +268,7 @@ zIntersectStatus zIntersectPG2DStatus(const zPG2D *pg1, const zPG2D *pg2, zPG2D 
 {
   zIntersectPG2DLine *line;
   zVec2D c, x;
-  double r, rho, a1, a2;
+  double r, rho, a1, a2, tol;
   int m;
   bool apart;
   zIntersectStatus status = ZEO_INTERSECT_FAILURE;
@@ -287,9 +288,12 @@ zIntersectStatus zIntersectPG2DStatus(const zPG2D *pg1, const zPG2D *pg2, zPG2D 
     ZALLOCERROR();
     return ZEO_INTERSECT_FAILURE;
   }
+  /* tolerance of the lengths of edges, where the latter is for the rounding errors of the vertices of
+   * polygons far from the origin */
+  tol = _zMax( zTOL * r, ZEO_COL_RTOL * ( r + zVec2DNorm( &c ) ) );
   /* the base point, which is relative to the reference point c */
-  m = _zIntersectPG2DLines( pg1, &c, a1 > 0 ? 1 : -1, line );
-  m += _zIntersectPG2DLines( pg2, &c, a2 > 0 ? 1 : -1, line+m );
+  m = _zIntersectPG2DLines( pg1, &c, a1 > 0 ? 1 : -1, tol, line );
+  m += _zIntersectPG2DLines( pg2, &c, a2 > 0 ? 1 : -1, tol, line+m );
   m = _zIntersectPG2DLineUnique( line, m, zTOL * r );
   if( !_zIntersectPG2DCenter( line, m, &x, &rho ) ) goto TERMINATE;
   /* the polygons are not apart from each other beyond the tolerance after the quick rejection.

@@ -5,7 +5,6 @@
  */
 
 #include <zeo/zeo_col.h>
-#include <float.h>
 
 typedef struct{
   bool sw_w;  /* included in W (the smallest simplex) */
@@ -137,17 +136,16 @@ static int _zGJKSimplexAddSlot(zGJKSimplex *s, zGJKSlot *slot)
   return -1;
 }
 
-/* The tolerances of the GJK algorithm are relative to the size of the problem, namely, the maximum
+/* The tolerances of the GJK algorithm are ZEO_COL_RTOL times the size of the problem, namely, the maximum
  * norm of the support points of the simplex and the corresponding points on the original convex
  * hulls, so that they do not depend on the scale and the position of the convex hulls. The norms of
  * the original points are taken into account, since the rounding errors of the support points are
  * proportional to them.
- * The relative tolerance has to be larger than the rounding errors, otherwise the algorithm might
- * fail to find the contact or to converge. The rounding error of the closest point, which is a linear
- * combination of at most four support points, is estimated at about 4 DBL_EPSILON, and it is doubled
- * for safety. A larger tolerance is not preferable, since a margin of collision checking smaller than
- * the tolerance makes no sense. */
-#define ZEO_GJK_TOL ( 8 * DBL_EPSILON )
+ * ZEO_COL_RTOL has to be larger than the rounding errors, otherwise the algorithm might fail to find the
+ * contact or to converge. The rounding error of the closest point, which is a linear combination of at
+ * most four support points, is estimated at about 4 DBL_EPSILON, and it is doubled for safety. A larger
+ * tolerance is not preferable, since a margin of collision checking smaller than the tolerance makes no
+ * sense. */
 
 /* find the closest point in/on the testing simplex. */
 /* @param[in,out] s  simplex */
@@ -182,7 +180,7 @@ static zVec3D *_zGJKSimplexClosest(zGJKSimplex *s, zVec3D *v)
   /* minimize the simplex. A vertex is removed if its contribution to the closest point is within the
    * tolerance. */
   for( s->n=0, i=0; i<4; i++ ){
-    if( zIsTol( s->slot[i].s, ZEO_GJK_TOL ) ){
+    if( zIsTol( s->slot[i].s, ZEO_COL_RTOL ) ){
       s->slot[i].s = 0;
       s->slot[i].sw_w = false;
     } else{
@@ -245,22 +243,22 @@ static double _zGJKSlotSqrSize(const zGJKSlot *slot)
 } while(0)
 
 /* check if the origin is reached, namely, the distance between the two convex hulls, which is the
- * norm of v, is not larger than ZEO_GJK_TOL times the size of the problem (r2 is the squared size). */
+ * norm of v, is not larger than ZEO_COL_RTOL times the size of the problem (r2 is the squared size). */
 static bool _zGJKIsTouched(const zVec3D *v, double r2)
 {
-  return _zVec3DSqrNorm( v ) <= ZEO_GJK_TOL * ZEO_GJK_TOL * r2;
+  return _zVec3DSqrNorm( v ) <= ZEO_COL_RTOL * ZEO_COL_RTOL * r2;
 }
 
 /* check if the iteration of GJK converges. v is the closest point of the current simplex to the
  * origin, and w is the support point in the direction of -v. The distance between the convex hulls
  * is between v.w/|v| and |v|, so that the iteration terminates if the difference is not larger
- * than ZEO_GJK_TOL times the size of the problem, namely, |v|^2 - v.w <= ZEO_GJK_TOL |v| r. */
+ * than ZEO_COL_RTOL times the size of the problem, namely, |v|^2 - v.w <= ZEO_COL_RTOL |v| r. */
 static bool _zGJKIsConverged(const zVec3D *v, const zVec3D *w, double r2)
 {
   double vv, d;
 
   vv = _zVec3DSqrNorm( v );
-  return ( d = vv - _zVec3DInnerProd( v, w ) ) <= 0 || d * d <= ZEO_GJK_TOL * ZEO_GJK_TOL * vv * r2;
+  return ( d = vv - _zVec3DInnerProd( v, w ) ) <= 0 || d * d <= ZEO_COL_RTOL * ZEO_COL_RTOL * vv * r2;
 }
 
 /* check if the two convex hulls collide, namely, the simplex contains the origin, or the origin is
@@ -395,8 +393,8 @@ typedef struct{
 #define _zEPAFace(epa,i)   zArrayElemNC(&(epa)->face,i)
 #define _zEPAFaceVert(epa,f,i) _zEPAVert( epa, (f)->v[i] )
 
-/* tolerance of the problem, namely, ZEO_GJK_TOL times the size of the problem. */
-#define _zEPATol(epa)      ( ZEO_GJK_TOL * sqrt( (epa)->r2 ) )
+/* tolerance of the problem, namely, ZEO_COL_RTOL times the size of the problem. */
+#define _zEPATol(epa)      ( ZEO_COL_RTOL * sqrt( (epa)->r2 ) )
 
 /* reserve a cell of an array, which is doubled if full. */
 #define _zEPAArrayReserve(array,type) do{\

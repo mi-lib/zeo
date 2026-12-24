@@ -252,11 +252,48 @@ void assert_intersect_pg2d_lower(void)
   zAssert( zIntersectPG2DStatus (segments and points), result );
 }
 
+/* convex polygons with an almost duplicate vertex of various sizes and positions, the error of which is
+ * about the rounding error. */
+void assert_intersect_pg2d_duplicate(void)
+{
+  zVec2D v1[32], v2[32], vc[256];
+  zPG2D pg1, pg2, pgcol;
+  double offset[] = { 0, 1.0e3, 1.0e6 };
+  double scale, a, d, theta;
+  int i, j, k, n1, n2, nc;
+  bool result = true;
+
+  for( i=0; i<N*3; i++ ){
+    scale = pow( 10, zRandF(-6,6) );
+    n1 = random_convex( v1, 0, 0, 1 );
+    n2 = random_convex( v2, zRandF(-0.5,0.5), zRandF(-0.5,0.5), 1 );
+    nc = clip( v1, n1, v2, n2, vc );
+    if( nc < 3 || ( a = area2( vc, nc ) ) < 0.1 ) continue;
+    k = zRandI( 0, n1-1 );
+    for( j=n1++; j>k; j-- ) zVec2DCopy( &v1[j-1], &v1[j] );
+    d = zRandF( 0, 5.0e-13 );
+    theta = zRandF( -zPI, zPI );
+    v1[k].c.x += d * cos(theta);
+    v1[k].c.y += d * sin(theta);
+    for( j=0; j<n1; j++ ) zVec2DCreate( &v1[j], ( v1[j].c.x + offset[i%3] )*scale, ( v1[j].c.y - offset[i%3] )*scale );
+    for( j=0; j<n2; j++ ) zVec2DCreate( &v2[j], ( v2[j].c.x + offset[i%3] )*scale, ( v2[j].c.y - offset[i%3] )*scale );
+    create_pg( &pg1, v1, n1 );
+    create_pg( &pg2, v2, n2 );
+    if( zIntersectPG2DStatus( &pg1, &pg2, &pgcol ) != ZEO_INTERSECT_SOLID || !check_output( &pgcol ) ||
+        fabs( area2( zPG2DVertBuf(&pgcol), zPG2DVertNum(&pgcol) )/(scale*scale) - a ) > 1.0e-7 ) result = false;
+    zPG2DDestroy( &pg1 );
+    zPG2DDestroy( &pg2 );
+    zPG2DDestroy( &pgcol );
+  }
+  zAssert( zIntersectPG2DStatus (almost duplicate vertices), result );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
   assert_intersect_pg2d_status();
   assert_intersect_pg2d_random();
   assert_intersect_pg2d_lower();
+  assert_intersect_pg2d_duplicate();
   return 0;
 }

@@ -388,6 +388,96 @@ void assert_gjk_depth_flat(void)
   zAssert( zGJKDepth (coplanar rectangles), result );
 }
 
+/* two boxes with a tiny gap, touching each other or overlapping, which are arranged at random or on the
+ * line passing their centers, for which the results of zMPR and zGJK have to coincide. */
+void assert_mpr_touch(void)
+{
+  zVec3D v1[8], v2[8], p, shift, c1, c2, pos, dir;
+  zVec3DData data1, data2;
+  zMat3D r;
+  double scale, offset, gap, depth;
+  int i, j;
+  bool expected, result = true, result_depth = true;
+
+  for( i=0; i<N; i++ ){
+    scale = pow( 10, zRandF(-6,6) );
+    offset = i % 2 ? 1.0e3 : 0;
+    gap = ( zRandI(-1,1) ) * 1.0e-14 * ( offset + 10 ) * pow( 10, zRandF(0,3) );
+    expected = gap <= 0;
+    zMat3DFromZYX( &r, zRandF(-zPI,zPI), zRandF(-zPI,zPI), zRandF(-zPI,zPI) );
+    switch( i % 3 ){
+    case 0:  zVec3DCreate( &shift, 1+gap, zRandF(-0.9,0.9), zRandF(-0.9,0.9) ); break;
+    case 1:  zVec3DCreate( &shift, 1+gap, 0, 0 ); break;
+    default: zVec3DCreate( &shift, 1+gap, 1+gap, 1+gap );
+    }
+    for( j=0; j<8; j++ ){
+      zVec3DCreate( &p, j & 1, ( j >> 1 ) & 1, ( j >> 2 ) & 1 );
+      create_box_point_xform( &p, NULL, &r, offset, scale, &v1[j] );
+      create_box_point_xform( &p, &shift, &r, offset, scale, &v2[j] );
+    }
+    zVec3DDataAssignArrayDirect( &data1, v1, 8 );
+    zVec3DDataAssignArrayDirect( &data2, v2, 8 );
+    if( zMPR( &data1, &data2 ) != expected || zGJK( &data1, &data2, &c1, &c2 ) != expected ) result = false;
+    if( zMPRDepth( &data1, &data2, &depth, &pos, &dir ) != expected ) result_depth = false;
+    if( expected && !( fabs( depth ) <= 1.0e-10 * ( offset + 10 ) * scale ) ) result_depth = false;
+    zVec3DDataDestroy( &data1 );
+    zVec3DDataDestroy( &data2 );
+  }
+  zAssert( zMPR + zGJK (consistency for touching boxes), result );
+  zAssert( zMPRDepth (touching boxes), result_depth );
+}
+
+/* sets of points on a plane, on a line or at a point, the Minkowski difference of which is mostly flat,
+ * where zMPR has to terminate and to coincide with zGJK. */
+#define NF 6
+void assert_mpr_flat(void)
+{
+  zVec3D v1[NF], v2[NF], p, c1, c2, c, pos, dir;
+  zVec3DData data1, data2;
+  zMat3D r;
+  double scale, offset, depth, d;
+  int i, j, n1, n2, dim1, dim2;
+  bool ret, result = true, result_depth = true;
+
+  for( i=0; i<N*10; i++ ){
+    scale = pow( 10, zRandF(-6,6) );
+    offset = i % 2 ? 1.0e3 : 0;
+    dim1 = zRandI(0,2); n1 = dim1 == 0 ? 1 : NF;
+    dim2 = zRandI(0,2); n2 = dim2 == 0 ? 1 : NF;
+    zMat3DFromZYX( &r, zRandF(-zPI,zPI), zRandF(-zPI,zPI), zRandF(-zPI,zPI) );
+    for( j=0; j<n1; j++ ){
+      zVec3DCreate( &p, zRandF(-1,1), dim1 == 2 ? zRandF(-1,1) : 0, 0 );
+      create_box_point_xform( &p, NULL, &r, offset, scale, &v1[j] );
+    }
+    for( j=0; j<n2; j++ ){
+      zVec3DCreate( &p, zRandF(-1,1), dim2 == 2 ? zRandF(-1,1) : 0, i % 5 == 0 ? 0.01 : 0 );
+      create_box_point_xform( &p, NULL, &r, offset, scale, &v2[j] );
+    }
+    if( i % 7 == 0 && n1 == n2 ) /* identical sets */
+      for( j=0; j<n1; j++ ) zVec3DCopy( &v1[j], &v2[j] );
+    zVec3DDataAssignArrayDirect( &data1, v1, n1 );
+    zVec3DDataAssignArrayDirect( &data2, v2, n2 );
+    ret = zGJK( &data1, &data2, &c1, &c2 );
+    d = zVec3DDist( &c1, &c2 );
+    if( ret || d > 1.0e-13 * ( offset + 10 ) * scale ){
+      if( zMPR( &data1, &data2 ) != ret ) result = false;
+      if( zMPRDepth( &data1, &data2, &depth, &pos, &dir ) != ret ) result = false;
+      if( ret ){ /* the point of contact has to be shared by the two sets */
+        d = 1.0e-12 * ( offset + 10 ) * scale;
+        if( zIsNan( depth ) || depth < 0 ) result_depth = false;
+        zGJKPoint( &data1, &pos, &c );
+        if( depth == 0 && !( zVec3DDist( &pos, &c ) <= d ) ) result_depth = false;
+        zGJKPoint( &data2, &pos, &c );
+        if( depth == 0 && !( zVec3DDist( &pos, &c ) <= d ) ) result_depth = false;
+      }
+    }
+    zVec3DDataDestroy( &data1 );
+    zVec3DDataDestroy( &data2 );
+  }
+  zAssert( zMPR + zGJK (consistency for flat sets of points), result );
+  zAssert( zMPRDepth (point of contact of flat sets of points), result_depth );
+}
+
 /* a point outside of, on the face of and inside of a box of various sizes and positions. */
 void assert_gjk_point_scale(void)
 {
@@ -430,5 +520,7 @@ int main(int argc, char *argv[])
   assert_gjk_depth_box();
   assert_gjk_depth_gap();
   assert_gjk_depth_flat();
+  assert_mpr_touch();
+  assert_mpr_flat();
   return 0;
 }

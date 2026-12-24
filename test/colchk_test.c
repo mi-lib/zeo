@@ -515,6 +515,61 @@ void assert_colchk_tri(void)
   zAssert( zColChkEdgeTri3D + zColChkTri3D (coplanar case), result_touch );
 }
 
+/* thin or degenerate triangles of various sizes against the GJK algorithm. */
+void assert_colchk_tri_scale(void)
+{
+  zVec3D v1[3], v2[3], u, w, c1, c2;
+  zVec3DData data1, data2, data3;
+  zEdge3D edge;
+  zTri3D tri1, tri2;
+  double height[] = { 1, 1.0e-6, 1.0e-10, 1.0e-13, 1.0e-14, 1.0e-15, 0 };
+  double scale, margin, d_tri, d_edge;
+  int i, j;
+  bool result_edge = true, result_tri = true, result_segment = true;
+
+  for( i=0; i<N*10; i++ ){
+    scale = pow( 10, zRandF(-6,6) );
+    margin = scale * ( i % 2 ? 0 : zRandF(-0.05,0.05) );
+    zVec3DCreate( &v1[0], zRandF(-1,1), zRandF(-1,1), zRandF(-1,1) );
+    zVec3DCreate( &u, zRandF(-1,1), zRandF(-1,1), zRandF(-1,1) );
+    zVec3DCreate( &w, zRandF(-1,1), zRandF(-1,1), zRandF(-1,1) );
+    zVec3DAdd( &v1[0], &u, &v1[1] );
+    zVec3DCat( &v1[0], zRandF(0,1), &u, &v1[2] );
+    zVec3DCatDRC( &v1[2], height[i%7], &w );
+    for( j=0; j<3; j++ ){
+      zVec3DMulDRC( &v1[j], scale );
+      zVec3DCreate( &v2[j], scale*zRandF(-1,1), scale*zRandF(-1,1), scale*zRandF(-1,1) );
+    }
+    zTri3DCreate( &tri1, &v1[0], &v1[1], &v1[2] );
+    zTri3DCreate( &tri2, &v2[0], &v2[1], &v2[2] );
+    zEdge3DCreate( &edge, &v2[0], &v2[1] );
+    zVec3DDataAssignArrayDirect( &data1, v1, 3 );
+    zVec3DDataAssignArrayDirect( &data2, v2, 3 );
+    zVec3DDataAssignArrayDirect( &data3, v2, 2 );
+    d_tri = -zGJKDepth( &data1, &data2, &c1, &c2 );
+    d_edge = -zGJKDepth( &data1, &data3, &c1, &c2 );
+    zVec3DDataDestroy( &data1 );
+    zVec3DDataDestroy( &data2 );
+    zVec3DDataDestroy( &data3 );
+    if( fabs( d_tri - margin ) > 1.0e-12 * scale &&
+        ( zColChkTri3D( &tri1, &tri2, margin ) != ( d_tri < margin ) ||
+          zColChkTri3D( &tri2, &tri1, margin ) != ( d_tri < margin ) ) ) result_tri = false;
+    if( fabs( d_edge - margin ) > 1.0e-12 * scale &&
+        zColChkEdgeTri3D( &edge, &tri1, margin ) != ( d_edge < margin ) ) result_edge = false;
+    /* two segments crossing each other, the signed distance between which is zero */
+    zVec3DMid( &v1[0], &v1[1], &c1 );
+    zVec3DSub( &c1, &v2[0], &c2 );
+    zVec3DAdd( &c1, &c2, &v2[1] );
+    zEdge3DCreate( &edge, &v2[0], &v2[1] );
+    zTri3DCreate( &tri1, &v1[0], &v1[1], &v1[1] );
+    if( zColChkEdgeTri3D( &edge, &tri1, -1.0e-12*scale ) ||
+        !zColChkEdgeTri3D( &edge, &tri1, 1.0e-12*scale ) ) result_segment = false;
+  }
+  zAssert( zColChkEdgeTri3D (triangles of various sizes), result_edge );
+  zAssert( zColChkTri3D (triangles of various sizes), result_tri );
+  zAssert( zColChkEdgeTri3D (crossing segments), result_segment );
+}
+
 /* boxes apart from each other along an axis or from a corner. */
 void assert_colchk_ph(void)
 {
@@ -878,6 +933,7 @@ int main(void)
   assert_intersect_plane();
   assert_colchk_plane();
   assert_colchk_tri();
+  assert_colchk_tri_scale();
   assert_colchk_vec3D_data();
   assert_colchk_ph();
   assert_colchk_ph_tiny();

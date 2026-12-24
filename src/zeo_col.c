@@ -72,11 +72,17 @@ static bool _zColChkVec3DArraySAT(zVec3D v1[], int n1, zVec3D v2[], int n2, cons
   return smax <= 0 ? smax < margin : zColChkVec3DArray( v1, n1, v2, n2, margin, NULL, NULL );
 }
 
-/* check if convex hulls of two sets of 3D points, either of which has no volume, are in collision
- * with each other within a margin. The signed distance between them is zero if they intersect. */
-static bool _zColChkVec3DArrayFlat(zVec3D v1[], int n1, zVec3D v2[], int n2, double margin)
+/* tolerance of the problem, namely, ZEO_COL_RTOL times the maximum norm of two sets of 3D points. */
+static double _zColChkVec3DArrayTol(const zVec3D v1[], int n1, const zVec3D v2[], int n2)
 {
-  return margin > 0 && zColChkVec3DArray( v1, n1, v2, n2, margin, NULL, NULL );
+  double l2, r2 = 0;
+  int i;
+
+  for( i=0; i<n1; i++ )
+    if( ( l2 = _zVec3DSqrNorm( &v1[i] ) ) > r2 ) r2 = l2;
+  for( i=0; i<n2; i++ )
+    if( ( l2 = _zVec3DSqrNorm( &v2[i] ) ) > r2 ) r2 = l2;
+  return ZEO_COL_RTOL * sqrt( r2 );
 }
 
 /* check if an edge and a plane are in collision with each other.
@@ -196,8 +202,8 @@ bool zColChkEdgeTri3D(const zEdge3D *edge, const zTri3D *tri, double margin)
   zVec3DSub( &v2[1], &v2[0], &e );
   zVec3DSub( &v2[2], &v2[1], &a[0] );
   zVec3DOuterProd( &e, &a[0], &a[0] );
-  if( zVec3DIsTiny( &a[0] ) ) /* degenerate triangle */
-    return _zColChkVec3DArrayFlat( v1, 2, v2, 3, margin );
+  if( zTri3DIsDegenerate( tri, _zColChkVec3DArrayTol( v1, 2, v2, 3 ) ) )
+    return zColChkVec3DArray( v1, 2, v2, 3, margin, NULL, NULL );
   for( i=0; i<3; i++ ){
     zVec3DSub( &v2[(i+1)%3], &v2[i], &e );
     zVec3DOuterProd( &e, &a[7], &a[i+1] );
@@ -230,6 +236,7 @@ int zIntersectEdgeTri3D(const zEdge3D *edge, const zTri3D *tri, zVec3D ip[])
 bool zColChkTri3D(const zTri3D *tri1, const zTri3D *tri2, double margin)
 {
   zVec3D v1[3], v2[3], e1[3], e2[3], a[23];
+  double tol;
   int i, j;
 
   for( i=0; i<3; i++ ){
@@ -242,8 +249,9 @@ bool zColChkTri3D(const zTri3D *tri1, const zTri3D *tri2, double margin)
   }
   zVec3DOuterProd( &e1[0], &e1[1], &a[0] );
   zVec3DOuterProd( &e2[0], &e2[1], &a[1] );
-  if( zVec3DIsTiny( &a[0] ) || zVec3DIsTiny( &a[1] ) ) /* degenerate triangle */
-    return _zColChkVec3DArrayFlat( v1, 3, v2, 3, margin );
+  tol = _zColChkVec3DArrayTol( v1, 3, v2, 3 );
+  if( zTri3DIsDegenerate( tri1, tol ) || zTri3DIsDegenerate( tri2, tol ) )
+    return zColChkVec3DArray( v1, 3, v2, 3, margin, NULL, NULL );
   for( i=0; i<3; i++ ){
     for( j=0; j<3; j++ )
       zVec3DOuterProd( &e1[i], &e2[j], &a[2+i*3+j] );

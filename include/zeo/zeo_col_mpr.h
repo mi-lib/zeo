@@ -14,15 +14,18 @@ __BEGIN_DECLS
 /*! \brief Minkowski Portal Refinement algorithm for collision detection.
  *
  * zMPR() checks if two convex objects are in collision. Each object is represented as the
- * convex hull of a set of 3D points \a data1 and \a data2. Every geometric test in the algorithm
- * is made with the tolerance of zTOL in length, so that the result coincides with that of zGJK()
- * except that the distance or the penetration depth between the objects is as small as zTOL.
+ * convex hull of a set of 3D points \a data1 and \a data2. Two objects touching each other within the
+ * tolerance of zGJK() are regarded to be in collision, so that the result coincides with that of zGJK().
  *
  * zMPRDepth() checks if the two convex objects are in collision, and if yes, computes the
  * penetration depth of the objects. Each object is represented as the convex hull of a set of
  * 3D points \a data1 and \a data2.
  * The penetration depth, the point of collision, and the penetration direction are stored
  * in \a depth, \a pos and \a dir, respectively.
+ * The penetration depth is measured around the direction from the center of the Minkowski difference of
+ * the objects to the origin, so that it can be larger than the minimum one computed by zGJKDepth().
+ * If the Minkowski difference is flat, \a depth is zero and \a dir is the zero vector, unless the origin
+ * is on the line passing the center and a vertex of it.
  * \return
  * zMPR() and zMPRDepth() return the true value if the two objects are in collisiond.
  * Otherwise, the false value is returned.
