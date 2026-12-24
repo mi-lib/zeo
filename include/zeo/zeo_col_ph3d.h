@@ -18,7 +18,8 @@ __BEGIN_DECLS
  * as convex. If \a margin is positive, the pair of points found by zGJK() is put into \a p1 and
  * \a p2. Otherwise, that found by zGJKDepth(), which is heavier than zGJK() if they intersect, is put
  * into them.
- * The null pointer can be given for \a p1 and \a p2.
+ * The null pointer can be given for \a p1 and \a p2. If both are the null pointer and \a margin is not
+ * positive, it is faster since the pair of points is not computed.
  * \return
  * zColChkPH3D() returns the true value if \a ph1 and \a ph2 are in collision with each other.
  * Otherwise, it returns the false value.

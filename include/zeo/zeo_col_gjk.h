@@ -56,6 +56,19 @@ __ZEO_EXPORT bool zGJKPoint(zVec3DData *data, zVec3D *p, zVec3D *c);
  */
 __ZEO_EXPORT double zGJKDepth(zVec3DData *data1, zVec3DData *data2, zVec3D *c1, zVec3D *c2);
 
+/*! \brief check if two convex hulls penetrate each other deeper than a tolerance.
+ *
+ * zGJKIsPenetrated() checks if the penetration depth of the convex hulls of two sets of 3D points
+ * \a data1 and \a data2 is larger than \a depth_tol, which has to be non-negative.
+ * It is equivalent to comparing the value returned by zGJKDepth() with \a depth_tol, but is faster since
+ * the depth itself is not computed.
+ * \return
+ * zGJKIsPenetrated() returns the true value if the penetration depth is larger than \a depth_tol.
+ * Otherwise, including the case that the convex hulls are apart from or touch each other within the
+ * tolerance of zGJK(), it returns the false value.
+ */
+__ZEO_EXPORT bool zGJKIsPenetrated(zVec3DData *data1, zVec3DData *data2, double depth_tol);
+
 __END_DECLS
 
 #endif /* __ZEO_COL_GJK_H__ */

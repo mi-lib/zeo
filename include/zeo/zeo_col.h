@@ -131,7 +131,8 @@ __ZEO_EXPORT int zIntersectTri3D(const zTri3D *tri1, const zTri3D *tri2, zVec3D 
  * zColChkVec3DData() checks if the convex hulls of two sets of 3D points \a data1 and \a data2 are in
  * collision with each other within a margin \a margin. If \a margin is positive, the pair of points
  * found by zGJK() is put into \a p1 and \a p2. Otherwise, that found by zGJKDepth() is put into them.
- * The null pointer can be given for \a p1 and \a p2.
+ * The null pointer can be given for \a p1 and \a p2. If both are the null pointer and \a margin is not
+ * positive, it is faster since the pair of points is not computed.
  *
  * zColChkVec3DArray() does the same check for two arrays of 3D points \a v1 and \a v2, the numbers of
  * which are \a n1 and \a n2, respectively.

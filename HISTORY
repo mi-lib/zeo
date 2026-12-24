@@ -1,3 +1,7 @@
+2026.12.25. Added a test of zGJKIsPenetrated to gjk_test. [test]
+2026.12.25. Modified zColChkVec3DData to use zGJKIsPenetrated if the margin is not positive and the pair of points is not required. [zeo_col]
+2026.12.25. Added zGJKIsPenetrated. [zeo_col_gjk]
+2026.12.25. Modified _zEPA to be cancelled as soon as it turns out whether the penetration depth is larger than a tolerance. [zeo_col_gjk]
 2026.12.24. Added a test of zIntersectEdgeTri3D and zIntersectTri3D to colchk_test. [test]
 2026.12.24. Abolished declaration of zIntersectVecListPlane3D. [zeo_col]
 2026.12.24. Modified zIntersectTri3D to return vertices of the intersection, at most six, in the case that triangles are on the same plane. [zeo_col]

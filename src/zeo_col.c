@@ -14,6 +14,7 @@ bool zColChkVec3DData(zVec3DData *data1, zVec3DData *data2, double margin, zVec3
 {
   zVec3D _p1, _p2;
 
+  if( margin <= 0 && !p1 && !p2 ) return zGJKIsPenetrated( data1, data2, -margin );
   if( !p1 ) p1 = &_p1;
   if( !p2 ) p2 = &_p2;
   return margin > 0 ?

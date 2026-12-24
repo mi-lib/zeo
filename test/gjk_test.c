@@ -388,6 +388,91 @@ void assert_gjk_depth_flat(void)
   zAssert( zGJKDepth (coplanar rectangles), result );
 }
 
+/* consistency of zGJKIsPenetrated with zGJKDepth for tolerances around the depth. */
+bool check_gjk_is_penetrated(zVec3DData *data1, zVec3DData *data2, double scale)
+{
+  zVec3D c1, c2;
+  double d, depth_tol[7];
+  int i;
+
+  d = zGJKDepth( data1, data2, &c1, &c2 );
+  depth_tol[0] = 0;
+  depth_tol[1] = fabs( d );
+  depth_tol[2] = fabs( d ) * ( 1 - 1.0e-6 );
+  depth_tol[3] = fabs( d ) * ( 1 + 1.0e-6 );
+  depth_tol[4] = fabs( d ) * zRandF(0,1);
+  depth_tol[5] = fabs( d ) * zRandF(1,2);
+  depth_tol[6] = zRandF(0,1) * scale;
+  for( i=0; i<7; i++ )
+    if( zGJKIsPenetrated( data1, data2, depth_tol[i] ) != ( d > depth_tol[i] ) ) return false;
+  return true;
+}
+
+/* zGJKIsPenetrated for boxes with a tiny gap or overlap, random sets of points and coplanar rectangles. */
+void assert_gjk_is_penetrated(void)
+{
+  zVec3DData data1, data2;
+  zVec3D v1[NP], v2[NP], p, shift;
+  zMat3D r;
+  double scale, offset, gap, tol;
+  int i, j;
+  bool result_gap = true, result_box = true, result_rand = true, result_flat = true;
+
+  for( i=0; i<N; i++ ){
+    scale = pow( 10, zRandF(-9,9) );
+    offset = i % 2 ? 1.0e3 : 0;
+    tol = i % 2 ? 1.0e-11 : 1.0e-14;
+    zMat3DFromZYX( &r, zRandF(-zPI,zPI), zRandF(-zPI,zPI), zRandF(-zPI,zPI) );
+    /* boxes face to face with each other */
+    gap = i % 10 < 2 ? 0 : ( i % 4 < 2 ? 1 : -1 ) * tol * pow( 10, zRandF(1,4) );
+    create_box_points_xform( &data1, 0, &r, offset, scale, 10 );
+    create_box_points_xform( &data2, 1 + gap, &r, offset, scale, 10 );
+    if( zGJKIsPenetrated( &data1, &data2, 0 ) != ( gap < 0 ) ) result_gap = false;
+    if( gap < 0 && ( !zGJKIsPenetrated( &data1, &data2, ( -gap - tol ) * scale ) ||
+                      zGJKIsPenetrated( &data1, &data2, ( -gap + tol ) * scale ) ) ) result_gap = false;
+    zVec3DDataDestroy( &data1 );
+    zVec3DDataDestroy( &data2 );
+    /* boxes of the same orientation, random sets of points and coplanar rectangles */
+    zVec3DCreate( &shift, zRandF(-1.1,1.1), zRandF(-1.1,1.1), i % 4 < 2 ? 0 : zRandF(-1.1,1.1) );
+    for( j=0; j<8; j++ ){
+      zVec3DCreate( &p, j & 1, ( j >> 1 ) & 1, ( j >> 2 ) & 1 );
+      create_box_point_xform( &p, NULL, &r, offset, scale, &v1[j] );
+      create_box_point_xform( &p, &shift, &r, offset, scale, &v2[j] );
+    }
+    zVec3DDataAssignArrayDirect( &data1, v1, 8 );
+    zVec3DDataAssignArrayDirect( &data2, v2, 8 );
+    if( !check_gjk_is_penetrated( &data1, &data2, scale ) ) result_box = false;
+    zVec3DDataDestroy( &data1 );
+    zVec3DDataDestroy( &data2 );
+    shift.c.z = 0;
+    for( j=0; j<4; j++ ){
+      zVec3DCreate( &p, j & 1, ( j >> 1 ) & 1, 0 );
+      create_box_point_xform( &p, NULL, &r, offset, scale, &v1[j] );
+      create_box_point_xform( &p, &shift, &r, offset, scale, &v2[j] );
+    }
+    zVec3DDataAssignArrayDirect( &data1, v1, 4 );
+    zVec3DDataAssignArrayDirect( &data2, v2, 4 );
+    if( zGJKIsPenetrated( &data1, &data2, 0 ) ) result_flat = false;
+    zVec3DDataDestroy( &data1 );
+    zVec3DDataDestroy( &data2 );
+    for( j=0; j<NP; j++ ){
+      zVec3DCreate( &p, zRandF(0,1), zRandF(0,1), zRandF(0,1) );
+      create_box_point_xform( &p, NULL, &r, offset, scale, &v1[j] );
+      zVec3DCreate( &p, zRandF(0,1), zRandF(0,1), zRandF(0,1) );
+      create_box_point_xform( &p, &shift, &r, offset, scale, &v2[j] );
+    }
+    zVec3DDataAssignArrayDirect( &data1, v1, NP );
+    zVec3DDataAssignArrayDirect( &data2, v2, NP );
+    if( !check_gjk_is_penetrated( &data1, &data2, scale ) ) result_rand = false;
+    zVec3DDataDestroy( &data1 );
+    zVec3DDataDestroy( &data2 );
+  }
+  zAssert( zGJKIsPenetrated (boxes with a tiny gap), result_gap );
+  zAssert( zGJKIsPenetrated + zGJKDepth (consistency for boxes), result_box );
+  zAssert( zGJKIsPenetrated + zGJKDepth (consistency for random sets of points), result_rand );
+  zAssert( zGJKIsPenetrated (coplanar rectangles), result_flat );
+}
+
 /* two boxes with a tiny gap, touching each other or overlapping, which are arranged at random or on the
  * line passing their centers, for which the results of zMPR and zGJK have to coincide. */
 void assert_mpr_touch(void)
@@ -520,6 +605,7 @@ int main(int argc, char *argv[])
   assert_gjk_depth_box();
   assert_gjk_depth_gap();
   assert_gjk_depth_flat();
+  assert_gjk_is_penetrated();
   assert_mpr_touch();
   assert_mpr_flat();
   return 0;

@@ -726,8 +726,11 @@ static void _zEPAPair(zEPA *epa, zEPAFace *f, zVec3D *c1, zVec3D *c2)
 
 /* penetration depth by EPA. Zero is returned if the depth is not larger than the tolerance, and
  * -HUGE_VAL is returned on failure. c1 and c2 are not modified on failure or if the Minkowski
- * difference is degenerate, so that they have to be initialized by GJK. */
-static double _zEPA(zVec3DData *data1, zVec3DData *data2, zVec3D *c1, zVec3D *c2, zGJKSimplex *s)
+ * difference is degenerate, so that they have to be initialized by GJK.
+ * If depth_tol is not negative, the iteration is cancelled as soon as it turns out whether the depth is
+ * larger than depth_tol. In this case, a lower bound of the depth is returned, which is larger than
+ * depth_tol if and only if the depth is, and c1 and c2 are not modified. */
+static double _zEPA(zVec3DData *data1, zVec3DData *data2, zVec3D *c1, zVec3D *c2, zGJKSimplex *s, double depth_tol)
 {
   zEPA epa;
   zEPAFace *f;
@@ -743,13 +746,16 @@ static double _zEPA(zVec3DData *data1, zVec3DData *data2, zVec3D *c1, zVec3D *c2
   for( iter=0; ; iter++ ){
     if( ( i = _zEPAClosestFace( &epa ) ) < 0 ) goto TERMINATE;
     f = _zEPAFace( &epa, i );
-    _zEPASupportMap( &epa, &f->n, &slot );
     /* the penetration depth is between the distance of the closest face and that of the support plane */
+    if( depth_tol >= 0 && f->d > depth_tol && f->d > _zEPATol(&epa) ) goto CANCEL;
+    _zEPASupportMap( &epa, &f->n, &slot );
+    if( depth_tol >= 0 && zVec3DInnerProd( &f->n, &slot.w ) <= depth_tol ) goto CANCEL;
     if( iter >= ZEO_GJK_MAX_ITER || !_zEPAFaceIsVisible( &epa, f, &slot.w ) ||
         zVec3DInnerProd( &f->n, &slot.w ) - f->d <= _zEPATol(&epa) ) break;
     if( ( iv = _zEPAAddVert( &epa, &slot ) ) < 0 || !_zEPAExpand( &epa, i, iv ) ) goto TERMINATE;
   }
   _zEPAPair( &epa, f, c1, c2 );
+ CANCEL:
   ret = f->d > _zEPATol(&epa) ? f->d : 0;
  TERMINATE:
   _zEPADestroy( &epa );
@@ -761,5 +767,14 @@ double zGJKDepth(zVec3DData *data1, zVec3DData *data2, zVec3D *c1, zVec3D *c2)
 {
   zGJKSimplex s;
 
-  return _zGJK( data1, data2, c1, c2, &s ) ? _zEPA( data1, data2, c1, c2, &s ) : -zVec3DDist( c1, c2 );
+  return _zGJK( data1, data2, c1, c2, &s ) ? _zEPA( data1, data2, c1, c2, &s, -1 ) : -zVec3DDist( c1, c2 );
+}
+
+/* check if two convex hulls penetrate each other deeper than a tolerance. */
+bool zGJKIsPenetrated(zVec3DData *data1, zVec3DData *data2, double depth_tol)
+{
+  zGJKSimplex s;
+  zVec3D c1, c2;
+
+  return _zGJK( data1, data2, &c1, &c2, &s ) && _zEPA( data1, data2, &c1, &c2, &s, depth_tol ) > depth_tol;
 }
