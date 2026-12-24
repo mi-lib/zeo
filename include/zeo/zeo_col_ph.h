@@ -15,10 +15,9 @@ __BEGIN_DECLS
  *
  * zColChkPH3D() checks if the convex hulls of two polyhedra \a ph1 and \a ph2 are in collision
  * with each other within a margin \a margin (see zeo_col.h). Namely, \a ph1 and \a ph2 are regarded
- * as convex. If they intersect and \a margin is negative, the penetration depth is computed by the
- * expanding polytope algorithm in the same way with zGJKDepth(), which is heavier than zGJK(). The
- * pair of the closest points of them, or a point in the intersection of them if they intersect, is
- * put into \a p1 and \a p2 (see zGJK()).
+ * as convex. If \a margin is positive, the pair of points found by zGJK() is put into \a p1 and
+ * \a p2. Otherwise, that found by zGJKDepth(), which is heavier than zGJK() if they intersect, is put
+ * into them.
  * The null pointer can be given for \a p1 and \a p2.
  * \return
  * zColChkPH3D() returns the true value if \a ph1 and \a ph2 are in collision with each other.

@@ -118,7 +118,7 @@ static bool _zColChkTriAABox3DGJK(const zTri3D *t, const zAABox3D *box, double m
 
   for( i=0; i<3; i++ ) zVec3DCopy( zTri3DVert(t,i), &v[i] );
   for( i=0; i<8; i++ ) zAABox3DVert( box, i, &bv[i] );
-  return _zColChkVec3DArray( v, 3, bv, 8, margin );
+  return zColChkVec3DArray( v, 3, bv, 8, margin, NULL, NULL );
 }
 
 /* check if a triangle and an axis-aligned box are in collision with each other.
@@ -306,7 +306,7 @@ static bool _zColChkBox3DGJK(const zBox3D *b1, const zBox3D *b2, double margin)
     zBox3DVert( b1, i, &v1[i] );
     zBox3DVert( b2, i, &v2[i] );
   }
-  return _zColChkVec3DArray( v1, 8, v2, 8, margin );
+  return zColChkVec3DArray( v1, 8, v2, 8, margin, NULL, NULL );
 }
 
 /* check if two (oriented) boxes are in collision with each other.

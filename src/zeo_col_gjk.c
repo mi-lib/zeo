@@ -5,6 +5,7 @@
  */
 
 #include <zeo/zeo_col.h>
+#include <float.h>
 
 typedef struct{
   bool sw_w;  /* included in W (the smallest simplex) */
@@ -136,6 +137,18 @@ static int _zGJKSimplexAddSlot(zGJKSimplex *s, zGJKSlot *slot)
   return -1;
 }
 
+/* The tolerances of the GJK algorithm are relative to the size of the problem, namely, the maximum
+ * norm of the support points of the simplex and the corresponding points on the original convex
+ * hulls, so that they do not depend on the scale and the position of the convex hulls. The norms of
+ * the original points are taken into account, since the rounding errors of the support points are
+ * proportional to them.
+ * The relative tolerance has to be larger than the rounding errors, otherwise the algorithm might
+ * fail to find the contact or to converge. The rounding error of the closest point, which is a linear
+ * combination of at most four support points, is estimated at about 4 DBL_EPSILON, and it is doubled
+ * for safety. A larger tolerance is not preferable, since a margin of collision checking smaller than
+ * the tolerance makes no sense. */
+#define ZEO_GJK_TOL ( 8 * DBL_EPSILON )
+
 /* find the closest point in/on the testing simplex. */
 /* @param[in,out] s  simplex */
 /* @param[out]    v  a separating vector when closest */
@@ -166,9 +179,10 @@ static zVec3D *_zGJKSimplexClosest(zGJKSimplex *s, zVec3D *v)
     ZRUNERROR( ZEO_ERR_FATAL );
     return NULL;
   }
-  /* minimize the simplex. */
+  /* minimize the simplex. A vertex is removed if its contribution to the closest point is within the
+   * tolerance. */
   for( s->n=0, i=0; i<4; i++ ){
-    if( zIsTiny( s->slot[i].s ) ){
+    if( zIsTol( s->slot[i].s, ZEO_GJK_TOL ) ){
       s->slot[i].s = 0;
       s->slot[i].sw_w = false;
     } else{
@@ -210,12 +224,6 @@ static void _zGJKPair(zGJKSimplex *s, zVec3D *c1, zVec3D *c2)
     }
 }
 
-/* The tolerances of the termination are relative to the size of the problem, namely, the maximum
- * norm of the support points of the simplex and the corresponding points on the original convex
- * hulls, so that they do not depend on the scale and the position of the convex hulls. The norms of
- * the original points are taken into account, since the rounding errors of the support points are
- * proportional to them. */
-
 /* maximum number of iterations, which is a safety guard against an infinite loop. */
 #define ZEO_GJK_MAX_ITER ZM_MAX_ITER_NUM
 
@@ -237,22 +245,22 @@ static double _zGJKSlotSqrSize(const zGJKSlot *slot)
 } while(0)
 
 /* check if the origin is reached, namely, the distance between the two convex hulls, which is the
- * norm of v, is not larger than zTOL times the size of the problem (r2 is the squared size). */
+ * norm of v, is not larger than ZEO_GJK_TOL times the size of the problem (r2 is the squared size). */
 static bool _zGJKIsTouched(const zVec3D *v, double r2)
 {
-  return _zVec3DSqrNorm( v ) <= zTOL * zTOL * r2;
+  return _zVec3DSqrNorm( v ) <= ZEO_GJK_TOL * ZEO_GJK_TOL * r2;
 }
 
 /* check if the iteration of GJK converges. v is the closest point of the current simplex to the
  * origin, and w is the support point in the direction of -v. The distance between the convex hulls
  * is between v.w/|v| and |v|, so that the iteration terminates if the difference is not larger
- * than zTOL times the size of the problem, namely, |v|^2 - v.w <= zTOL |v| r. */
+ * than ZEO_GJK_TOL times the size of the problem, namely, |v|^2 - v.w <= ZEO_GJK_TOL |v| r. */
 static bool _zGJKIsConverged(const zVec3D *v, const zVec3D *w, double r2)
 {
   double vv, d;
 
   vv = _zVec3DSqrNorm( v );
-  return ( d = vv - _zVec3DInnerProd( v, w ) ) <= 0 || d * d <= zTOL * zTOL * vv * r2;
+  return ( d = vv - _zVec3DInnerProd( v, w ) ) <= 0 || d * d <= ZEO_GJK_TOL * ZEO_GJK_TOL * vv * r2;
 }
 
 /* check if the two convex hulls collide, namely, the simplex contains the origin, or the origin is
@@ -387,8 +395,8 @@ typedef struct{
 #define _zEPAFace(epa,i)   zArrayElemNC(&(epa)->face,i)
 #define _zEPAFaceVert(epa,f,i) _zEPAVert( epa, (f)->v[i] )
 
-/* tolerance of the problem, namely, zTOL times the size of the problem. */
-#define _zEPATol(epa)      ( zTOL * sqrt( (epa)->r2 ) )
+/* tolerance of the problem, namely, ZEO_GJK_TOL times the size of the problem. */
+#define _zEPATol(epa)      ( ZEO_GJK_TOL * sqrt( (epa)->r2 ) )
 
 /* reserve a cell of an array, which is doubled if full. */
 #define _zEPAArrayReserve(array,type) do{\
@@ -718,18 +726,20 @@ static void _zEPAPair(zEPA *epa, zEPAFace *f, zVec3D *c1, zVec3D *c2)
   }
 }
 
-/* penetration depth by EPA. If the penetration depth is regarded as zero, c1 and c2 are not modified. */
-static bool _zEPA(zVec3DData *data1, zVec3DData *data2, zVec3D *c1, zVec3D *c2, zGJKSimplex *s)
+/* penetration depth by EPA. Zero is returned if the depth is not larger than the tolerance, and
+ * -HUGE_VAL is returned on failure. c1 and c2 are not modified on failure or if the Minkowski
+ * difference is degenerate, so that they have to be initialized by GJK. */
+static double _zEPA(zVec3DData *data1, zVec3DData *data2, zVec3D *c1, zVec3D *c2, zGJKSimplex *s)
 {
   zEPA epa;
   zEPAFace *f;
   zGJKSlot slot;
   int i, iv, iter;
-  bool ret = false;
+  double ret = -HUGE_VAL;
 
   _zEPAInit( &epa, data1, data2 );
   if( ( i = _zEPACreateTetra( &epa, s ) ) <= 0 ){
-    ret = i == 0;
+    if( i == 0 ) ret = 0;
     goto TERMINATE;
   }
   for( iter=0; ; iter++ ){
@@ -742,32 +752,16 @@ static bool _zEPA(zVec3DData *data1, zVec3DData *data2, zVec3D *c1, zVec3D *c2, 
     if( ( iv = _zEPAAddVert( &epa, &slot ) ) < 0 || !_zEPAExpand( &epa, i, iv ) ) goto TERMINATE;
   }
   _zEPAPair( &epa, f, c1, c2 );
-  ret = true;
+  ret = f->d > _zEPATol(&epa) ? f->d : 0;
  TERMINATE:
   _zEPADestroy( &epa );
   return ret;
 }
 
 /* GJK algorithm followed by EPA for the penetration depth. */
-bool zGJKDepth(zVec3DData *data1, zVec3DData *data2, zVec3D *c1, zVec3D *c2)
+double zGJKDepth(zVec3DData *data1, zVec3DData *data2, zVec3D *c1, zVec3D *c2)
 {
   zGJKSimplex s;
 
-  return _zGJK( data1, data2, c1, c2, &s ) ? _zEPA( data1, data2, c1, c2, &s ) : false;
-}
-
-/* check if two convex hulls penetrate each other deeper than a given depth.
- * If the final simplex of the GJK algorithm is a tetrahedron, the origin is strictly inside of it,
- * since the vertices with tiny weights have been removed. Then, the origin is also strictly inside of
- * the Minkowski difference, which contains the tetrahedron, namely, the penetration depth is
- * positive. Hence, the expanding polytope algorithm is skipped in this case if the given depth is
- * zero. */
-bool _zGJKPenetrate(zVec3DData *data1, zVec3DData *data2, double depth, zVec3D *c1, zVec3D *c2)
-{
-  zGJKSimplex s;
-  zVec3D d1, d2;
-
-  if( !_zGJK( data1, data2, c1, c2, &s ) ) return false;
-  if( depth == 0 && s.n == 4 ) return true;
-  return _zEPA( data1, data2, &d1, &d2, &s ) && zVec3DSqrDist( &d1, &d2 ) > depth * depth;
+  return _zGJK( data1, data2, c1, c2, &s ) ? _zEPA( data1, data2, c1, c2, &s ) : -zVec3DDist( c1, c2 );
 }

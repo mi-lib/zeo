@@ -77,7 +77,7 @@ static bool _zIntersectPG2DApart(const zPG2D *pg1, const zPG2D *pg2, double marg
   }
   for( i=0; i<n1; i++ ) zVec3DCreate( &v[i], zPG2DVert(pg1,i)->c.x, zPG2DVert(pg1,i)->c.y, 0 );
   for( i=0; i<n2; i++ ) zVec3DCreate( &v[n1+i], zPG2DVert(pg2,i)->c.x, zPG2DVert(pg2,i)->c.y, 0 );
-  *apart = !_zColChkVec3DArray( v, n1, v+n1, n2, margin );
+  *apart = !zColChkVec3DArray( v, n1, v+n1, n2, margin, NULL, NULL );
   zFree( v );
   return true;
 }

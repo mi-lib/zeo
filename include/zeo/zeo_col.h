@@ -126,18 +126,21 @@ __ZEO_EXPORT int zIntersectTri3D(const zTri3D *tri1, const zTri3D *tri2, zVec3D 
  */
 __ZEO_EXPORT int zIntersectVecListPlane3D(zVec3DList *vl, zPlane3D *plane, zVec3D ip[]);
 
-/*! \brief check if convex hulls of two sets of 3D points apart from each other are within a margin.
+/*! \brief check if convex hulls of two sets of 3D points are in collision with each other.
  *
- * _zColChkVec3DArray() checks if the distance between the convex hulls of two sets of 3D points \a v1
- * and \a v2, the numbers of which are \a n1 and \a n2, respectively, is less than a margin \a margin,
- * supposing that they are apart from each other.
+ * zColChkVec3DData() checks if the convex hulls of two sets of 3D points \a data1 and \a data2 are in
+ * collision with each other within a margin \a margin. If \a margin is positive, the pair of points
+ * found by zGJK() is put into \a p1 and \a p2. Otherwise, that found by zGJKDepth() is put into them.
+ * The null pointer can be given for \a p1 and \a p2.
+ *
+ * zColChkVec3DArray() does the same check for two arrays of 3D points \a v1 and \a v2, the numbers of
+ * which are \a n1 and \a n2, respectively.
  * \return
- * _zColChkVec3DArray() returns the true value if the distance is less than \a margin. Otherwise, it
- * returns the false value.
- * \notes
- * This is for internal implementations of the library. No need to call this function in user's codes.
+ * zColChkVec3DData() and zColChkVec3DArray() return the true value if the convex hulls are in collision
+ * with each other. Otherwise, they return the false value.
  */
-__ZEO_EXPORT bool _zColChkVec3DArray(zVec3D v1[], int n1, zVec3D v2[], int n2, double margin);
+__ZEO_EXPORT bool zColChkVec3DData(zVec3DData *data1, zVec3DData *data2, double margin, zVec3D *p1, zVec3D *p2);
+__ZEO_EXPORT bool zColChkVec3DArray(zVec3D v1[], int n1, zVec3D v2[], int n2, double margin, zVec3D *p1, zVec3D *p2);
 
 __END_DECLS
 

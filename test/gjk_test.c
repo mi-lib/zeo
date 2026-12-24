@@ -300,7 +300,7 @@ void check_gjk_depth_box(bool aligned, bool *result_col, bool *result_depth)
       zVec3DDataAdd( &data1, create_box_point_xform( &p, NULL, &r, offset, scale, &c1 ) );
       zVec3DDataAdd( &data2, create_box_point_xform( &p, &shift, &r, offset, scale, &c1 ) );
     }
-    if( !zGJKDepth( &data1, &data2, &c1, &c2 ) ) *result_col = false;
+    if( zGJKDepth( &data1, &data2, &c1, &c2 ) < 0 ) *result_col = false;
     d = zVec3DDist( &c1, &c2 ) / scale;
     if( fabs( d - depth ) > 1.0e-9 ) *result_depth = false;
     zVec3DDataDestroy( &data1 );
@@ -318,6 +318,74 @@ void assert_gjk_depth_box(void)
   check_gjk_depth_box( true, &result_col, &result_depth );
   zAssert( zGJKDepth (aligned boxes of various sizes), result_col );
   zAssert( zGJKDepth (penetration depth of aligned boxes of various sizes), result_depth );
+}
+
+/* signed penetration depth of two boxes face to face with each other, the gap between which is slightly
+ * positive or negative. */
+void assert_gjk_depth_gap(void)
+{
+  zVec3DData data1, data2;
+  zVec3D c1, c2;
+  zMat3D r;
+  double scale, offset, gap, tol, d;
+  int i;
+  bool result_sign = true, result_depth = true, result_touch = true;
+
+  for( i=0; i<N; i++ ){
+    scale = pow( 10, zRandF(-9,9) );
+    offset = i % 2 ? 1.0e3 : 0;
+    tol = i % 2 ? 1.0e-11 : 1.0e-14;
+    gap = ( i % 4 < 2 ? 1 : -1 ) * tol * pow( 10, zRandF(1,4) );
+    zMat3DFromZYX( &r, zRandF(-zPI,zPI), zRandF(-zPI,zPI), zRandF(-zPI,zPI) );
+    create_box_points_xform( &data1, 0, &r, offset, scale, 10 );
+    create_box_points_xform( &data2, 1 + gap, &r, offset, scale, 10 );
+    d = zGJKDepth( &data1, &data2, &c1, &c2 ) / scale;
+    if( ( d > 0 ) != ( gap < 0 ) || ( d >= 0 ) != zGJK( &data1, &data2, &c1, &c2 ) ) result_sign = false;
+    if( fabs( d + gap ) > tol ) result_depth = false;
+    zVec3DDataDestroy( &data1 );
+    zVec3DDataDestroy( &data2 );
+    /* touching boxes */
+    create_box_points_xform( &data1, 0, &r, offset, scale, 10 );
+    create_box_points_xform( &data2, 1, &r, offset, scale, 10 );
+    if( zGJKDepth( &data1, &data2, &c1, &c2 ) != 0 ) result_touch = false;
+    zVec3DDataDestroy( &data1 );
+    zVec3DDataDestroy( &data2 );
+  }
+  zAssert( zGJKDepth (sign for boxes with a tiny gap), result_sign );
+  zAssert( zGJKDepth (signed depth of boxes with a tiny gap), result_depth );
+  zAssert( zGJKDepth (touching boxes), result_touch );
+}
+
+/* two rectangles overlapping each other on a plane, the penetration depth of which is zero. */
+void assert_gjk_depth_flat(void)
+{
+  zVec3D v1[4], v2[4], p, shift, c1, c2, c;
+  zVec3DData data1, data2;
+  zMat3D r;
+  double scale, offset;
+  int i, j;
+  bool result = true;
+
+  for( i=0; i<N; i++ ){
+    scale = pow( 10, zRandF(-6,6) );
+    offset = i % 2 ? 1.0e3 : 0;
+    zMat3DFromZYX( &r, zRandF(-zPI,zPI), zRandF(-zPI,zPI), zRandF(-zPI,zPI) );
+    zVec3DCreate( &shift, zRandF(-0.9,0.9), zRandF(-0.9,0.9), 0 );
+    for( j=0; j<4; j++ ){
+      zVec3DCreate( &p, j & 1, ( j >> 1 ) & 1, 0 );
+      create_box_point_xform( &p, NULL, &r, offset, scale, &v1[j] );
+      create_box_point_xform( &p, &shift, &r, offset, scale, &v2[j] );
+    }
+    zVec3DDataAssignArrayDirect( &data1, v1, 4 );
+    zVec3DDataAssignArrayDirect( &data2, v2, 4 );
+    /* a point shared by the two rectangles has to be found */
+    if( zGJKDepth( &data1, &data2, &c1, &c2 ) != 0 ||
+        !zGJKPoint( &data1, &c1, &c ) || !zGJKPoint( &data2, &c2, &c ) ||
+        zVec3DDist( &c1, &c2 ) > 1.0e-14 * ( offset + 10 ) * scale ) result = false;
+    zVec3DDataDestroy( &data1 );
+    zVec3DDataDestroy( &data2 );
+  }
+  zAssert( zGJKDepth (coplanar rectangles), result );
 }
 
 /* a point outside of, on the face of and inside of a box of various sizes and positions. */
@@ -360,5 +428,7 @@ int main(int argc, char *argv[])
   assert_gjk_box_scale();
   assert_gjk_point_scale();
   assert_gjk_depth_box();
+  assert_gjk_depth_gap();
+  assert_gjk_depth_flat();
   return 0;
 }

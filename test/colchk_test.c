@@ -1,5 +1,6 @@
 #include <zeo/zeo_col.h>
 #include <zeo/zeo_brep.h>
+#include <zeo/zeo_shape3d.h>
 
 #define N 1000
 
@@ -560,6 +561,97 @@ void assert_colchk_ph(void)
   zAssert( zColChkPH3D (negative margin), result_negative );
 }
 
+/* a box and the corresponding polyhedron. */
+void create_box_and_ph(zBox3D *box, zPH3D *ph, const zVec3D *c, const zVec3D *u, const zVec3D *w, const zVec3D *n, double du, double dw, double dn)
+{
+  zBox3DCreate( box, c, u, w, n, du, dw, dn );
+  zBox3DToPH( box, ph );
+}
+
+/* boxes face to face with each other, the difference between the gap and the margin of which is tiny,
+ * and boxes almost coinciding with each other. A pair of boxes in collision as polyhedra also has to be
+ * in collision as boxes. */
+void assert_colchk_ph_tiny(void)
+{
+  zPH3D ph1, ph2;
+  zBox3D box1, box2;
+  zVec3D c1, c2, u, w, n;
+  double offset[] = { 0, 10, 1000 }, e, margin, gap, s1, s2, sn1, sn2;
+  int i, j, k;
+  bool ret, result = true, result_touch = true, result_box = true, result_coincide = true;
+
+  for( i=0; i<N; i++ ){
+    j = i % 3;
+    e = 1.0e-14 * ( offset[j] + 10 );
+    zVec3DCreate( &c1, zRandF(-1,1)*offset[j], zRandF(-1,1)*offset[j], zRandF(-1,1)*offset[j] );
+    basis_rand( &u, &w, &n );
+    s1 = zRandF(0.5,2);
+    s2 = zRandF(0.5,2);
+    sn1 = zRandF(0.1,2);
+    sn2 = zRandF(0.1,2);
+    create_box_and_ph( &box1, &ph1, &c1, &u, &w, &n, s1, s1, sn1 );
+    for( k=-1; k<=1; k++ ){
+      margin = 100 * e * k;
+      gap = margin + ( zRandI(0,1) ? 1 : -1 ) * zRandF(5,50) * e;
+      point_on_basis( &c1, &u, zRandF(-0.4,0.4), &w, zRandF(-0.4,0.4), &n, 0.5*(sn1+sn2)+gap, &c2 );
+      create_box_and_ph( &box2, &ph2, &c2, &u, &w, &n, s2, s2, sn2 );
+      if( ( ret = zColChkPH3D( &ph1, &ph2, margin, NULL, NULL ) ) != ( gap < margin ) ) result = false;
+      if( ret && !zColChkBox3D( &box1, &box2, margin ) ) result_box = false;
+      zPH3DDestroy( &ph2 );
+    }
+    /* touching boxes */
+    point_on_basis( &c1, &u, zRandF(-0.4,0.4), &w, zRandF(-0.4,0.4), &n, 0.5*(sn1+sn2), &c2 );
+    create_box_and_ph( &box2, &ph2, &c2, &u, &w, &n, s2, s2, sn2 );
+    if( zColChkPH3D( &ph1, &ph2, 0, NULL, NULL ) || !zColChkPH3D( &ph1, &ph2, 10*e, NULL, NULL ) ) result_touch = false;
+    zPH3DDestroy( &ph2 );
+    /* boxes almost coinciding with each other */
+    point_on_basis( &c1, &u, zRandF(-1,1)*1.0e-12, &w, zRandF(-1,1)*1.0e-12, &n, zRandF(-0.9,0.9)*sn1, &c2 );
+    create_box_and_ph( &box2, &ph2, &c2, &u, &w, &n, s1, s1, sn1 );
+    if( !zColChkPH3D( &ph1, &ph2, zTOL, NULL, NULL ) || !zColChkPH3D( &ph1, &ph2, 0, NULL, NULL ) ) result_coincide = false;
+    zPH3DDestroy( &ph2 );
+    zPH3DDestroy( &ph1 );
+  }
+  zAssert( zColChkPH3D (tiny gap), result );
+  zAssert( zColChkPH3D + zColChkBox3D (consistency for tiny gap), result_box );
+  zAssert( zColChkPH3D (touching boxes), result_touch );
+  zAssert( zColChkPH3D (almost coinciding boxes), result_coincide );
+}
+
+/* sets of points given as an array and a list, the convex hulls of which are apart from each other,
+ * touching each other or overlapping. */
+void assert_colchk_vec3D_data(void)
+{
+  zVec3D v1[8], v2[8], c1, c2, u, w, n, p1, p2, q1, q2;
+  zVec3DData data1, data2;
+  double margin, gap;
+  int i, j;
+  bool expected, result_data = true, result_array = true, result_pair = true;
+
+  for( i=0; i<N; i++ ){
+    expected = gap_rand( &margin, &gap );
+    zVec3DCreate( &c1, zRandF(-5,5), zRandF(-5,5), zRandF(-5,5) );
+    basis_rand( &u, &w, &n );
+    zVec3DCat( &c1, 2+gap, &n, &c2 );
+    for( j=0; j<8; j++ ){
+      point_on_basis( &c1, &u, j & 1 ? 2 : -2, &w, j & 2 ? 2 : -2, &n, j & 4 ? 1 : -1, &v1[j] );
+      point_on_basis( &c2, &u, j & 1 ? 2 : -2, &w, j & 2 ? 2 : -2, &n, j & 4 ? 1 : -1, &v2[j] );
+    }
+    zVec3DDataAssignArrayDirect( &data1, v1, 8 );
+    zVec3DDataInitList( &data2 );
+    for( j=0; j<8; j++ ) zVec3DDataAdd( &data2, &v2[j] );
+    if( zColChkVec3DData( &data1, &data2, margin, &p1, &p2 ) != expected ||
+        zColChkVec3DData( &data1, &data2, margin, NULL, NULL ) != expected ) result_data = false;
+    if( zColChkVec3DArray( v1, 8, v2, 8, margin, &q1, &q2 ) != expected ) result_array = false;
+    if( !zVec3DEqual( &p1, &q1 ) || !zVec3DEqual( &p2, &q2 ) ) result_pair = false;
+    if( ( margin <= 0 || gap > 0 ) && !zIsTol( zVec3DDist( &p1, &p2 ) - fabs( gap ), zTOL*10 ) ) result_pair = false;
+    zVec3DDataDestroy( &data1 );
+    zVec3DDataDestroy( &data2 );
+  }
+  zAssert( zColChkVec3DData, result_data );
+  zAssert( zColChkVec3DArray, result_array );
+  zAssert( zColChkVec3DData + zColChkVec3DArray (pair of points), result_pair );
+}
+
 /* convex polytopes for the reference of the signed distance */
 typedef struct{
   int nv, ne, nn;
@@ -786,7 +878,9 @@ int main(void)
   assert_intersect_plane();
   assert_colchk_plane();
   assert_colchk_tri();
+  assert_colchk_vec3D_data();
   assert_colchk_ph();
+  assert_colchk_ph_tiny();
   assert_colchk_signed_dist();
   assert_intersect_ph_box();
   assert_intersect_ph_status();

@@ -6,19 +6,32 @@
 
 #include <zeo/zeo_col.h>
 
-/* check if convex hulls of two sets of 3D points apart from each other are within a margin. */
-bool _zColChkVec3DArray(zVec3D v1[], int n1, zVec3D v2[], int n2, double margin)
+/* check if convex hulls of two sets of 3D points are in collision with each other within a margin.
+ * A margin, the absolute value of which is smaller than the tolerance of the GJK algorithm, is
+ * equivalent to the tolerance with the same sign (negative for zero), since zGJK() returns the true
+ * value and zGJKDepth() returns zero if the signed distance is within the tolerance. */
+bool zColChkVec3DData(zVec3DData *data1, zVec3DData *data2, double margin, zVec3D *p1, zVec3D *p2)
+{
+  zVec3D _p1, _p2;
+
+  if( !p1 ) p1 = &_p1;
+  if( !p2 ) p2 = &_p2;
+  return margin > 0 ?
+    zGJK( data1, data2, p1, p2 ) || zVec3DSqrDist( p1, p2 ) < margin * margin :
+    zGJKDepth( data1, data2, p1, p2 ) > -margin;
+}
+
+/* check if convex hulls of two arrays of 3D points are in collision with each other within a margin. */
+bool zColChkVec3DArray(zVec3D v1[], int n1, zVec3D v2[], int n2, double margin, zVec3D *p1, zVec3D *p2)
 {
   zVec3DArray array1, array2;
   zVec3DData data1, data2;
-  zVec3D c1, c2;
 
-  if( margin <= 0 ) return false;
   zArrayAssign( &array1, n1, v1 );
   zArrayAssign( &array2, n2, v2 );
   zVec3DDataAssignArray( &data1, &array1 );
   zVec3DDataAssignArray( &data2, &array2 );
-  return zGJK( &data1, &data2, &c1, &c2 ) || zVec3DSqrDist( &c1, &c2 ) < margin * margin;
+  return zColChkVec3DData( &data1, &data2, margin, p1, p2 );
 }
 
 /* separation of convex hulls of two sets of 3D points along an axis, which is negative if their
@@ -56,23 +69,14 @@ static bool _zColChkVec3DArraySAT(zVec3D v1[], int n1, zVec3D v2[], int n2, cons
     if( ( s = _zColChkVec3DArraySep( v1, n1, v2, n2, &a[i] ) ) >= margin ) return false;
     if( s > smax ) smax = s;
   }
-  return smax <= 0 ? smax < margin : _zColChkVec3DArray( v1, n1, v2, n2, margin );
+  return smax <= 0 ? smax < margin : zColChkVec3DArray( v1, n1, v2, n2, margin, NULL, NULL );
 }
 
 /* check if convex hulls of two sets of 3D points, either of which has no volume, are in collision
  * with each other within a margin. The signed distance between them is zero if they intersect. */
 static bool _zColChkVec3DArrayFlat(zVec3D v1[], int n1, zVec3D v2[], int n2, double margin)
 {
-  zVec3DArray array1, array2;
-  zVec3DData data1, data2;
-  zVec3D c1, c2;
-
-  zArrayAssign( &array1, n1, v1 );
-  zArrayAssign( &array2, n2, v2 );
-  zVec3DDataAssignArray( &data1, &array1 );
-  zVec3DDataAssignArray( &data2, &array2 );
-  if( zGJK( &data1, &data2, &c1, &c2 ) ) return margin > 0;
-  return margin > 0 && zVec3DSqrDist( &c1, &c2 ) < margin * margin;
+  return margin > 0 && zColChkVec3DArray( v1, n1, v2, n2, margin, NULL, NULL );
 }
 
 /* check if an edge and a plane are in collision with each other.
