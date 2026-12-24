@@ -49,6 +49,9 @@ typedef enum{
  *  3. \a edge is perfectly on \a plane. In this case, though infinite number of intersection points
  *     exist, the function only sets the two endpoints of \a edge into the first and second
  *     components of \a ip.
+ * An endpoint of \a edge is regarded to be on \a plane if the distance between them is within the
+ * rounding error, namely, ZEO_COL_RTOL times the size of the problem. If only one of the endpoints is on
+ * \a plane, it is the intersection point.
  * Consequently, the number of intersection points is at most two, so that the size of \a ip
  * has to be more than or equal to two.
  * \return
@@ -91,20 +94,24 @@ __ZEO_EXPORT int zIntersectPlane3D(const zPlane3D *plane1, const zPlane3D *plane
  * other within a margin \a margin.
  * zIntersectEdgeTri3D() calculates all the intersection points between \a edge and \a tri and sets
  * them into \a ip.
- * In the case that \a edge is included in \a tri, though infinite number of intersection points
- * exist, the function only sets the two endpoints of \a edge into the first and second components
- * of \a ip. Consequently, the number of intersection points is at most two, so that the size of
- * \a ip has to be more than or equal to two.
+ * In the case that \a edge and \a tri are on the same plane, though infinite number of intersection points
+ * may exist, the function only sets the two endpoints of the part of \a edge included in \a tri into the
+ * first and second components of \a ip. Consequently, the number of intersection points is at most two,
+ * so that the size of \a ip has to be more than or equal to two.
  *
  * zColChkTri3D() checks if two 3D triangles \a tri1 and \a tri2 are in collision with each other
  * within a margin \a margin.
  * zIntersectTri3D() calculates all the intersection points between \a tri1 and \a tri2 and sets
  * them into \a ip.
- * In the case that one is included in the other (or the two perfectly coincide with each other),
- * though infinite number of intersection points exist, the function only sets the three vertices
- * of the included into the first three components of \a ip. Consequently, the number of
- * intersection points is at most three, so that the size of \a ip has to be more than or equal
- * to three.
+ * If the intersection is a line segment, its two endpoints are set.
+ * In the case that \a tri1 and \a tri2 are on the same plane, though infinite number of intersection points
+ * may exist, the function only sets the vertices of the intersection, which is a convex polygon in general,
+ * into \a ip in the order along its boundary. Consequently, the number of intersection points is at most
+ * six, so that the size of \a ip has to be more than or equal to six.
+ *
+ * Vertices are regarded to be on a plane or an edge within the same rounding error as that of
+ * zIntersectEdgePlane3D(). zIntersectEdgeTri3D() returns zero if \a tri is degenerate, and so does
+ * zIntersectTri3D() if both \a tri1 and \a tri2 are degenerate.
  * \return
  * zColChkTriPlane3D(), zColChkEdgeTri3D() and zColChkTri3D() return the true value if the given
  * two elements are in collision with each other. Otherwise, the false value is returned.
@@ -118,16 +125,6 @@ __ZEO_EXPORT bool zColChkEdgeTri3D(const zEdge3D *edge, const zTri3D *tri, doubl
 __ZEO_EXPORT int zIntersectEdgeTri3D(const zEdge3D *edge, const zTri3D *tri, zVec3D ip[]);
 __ZEO_EXPORT bool zColChkTri3D(const zTri3D *tri1, const zTri3D *tri2, double margin);
 __ZEO_EXPORT int zIntersectTri3D(const zTri3D *tri1, const zTri3D *tri2, zVec3D ip[]);
-
-/*! \brief intersection between a loop of vertices and 3D plane.
- *
- * zIntersectVecListPlane3D() computes all intersection points between a loop of vertices given
- * by \a vl and a 3D plane \a plane.
- * \a ip is an array of 3D vectors to store the intersection points.
- * \retval the number of intersection points.
- * \notes the size of \a ip has to be larger than the valued returned by the function.
- */
-__ZEO_EXPORT int zIntersectVecListPlane3D(zVec3DList *vl, zPlane3D *plane, zVec3D ip[]);
 
 /*! \brief check if convex hulls of two sets of 3D points are in collision with each other.
  *

@@ -97,26 +97,38 @@ bool zColChkEdgePlane3D(const zEdge3D *edge, const zPlane3D *plane, double margi
   return _zMax( _zMin(s0,s1), -_zMax(s0,s1) ) < margin;
 }
 
+/* intersection of a convex polygon and 3D plane, where a vertex is regarded to be on the plane if the distance
+ * from it to the plane is not larger than tol. A point and a line segment are dealt with as polygons with one
+ * and two vertices, respectively. The number of the points is at most n, since each vertex provides at most
+ * one point, namely, itself or the crossing point on the edge to the next vertex. */
+static int _zIntersectVec3DArrayPlane3D(const zVec3D v[], int n, const zPlane3D *plane, double tol, zVec3D ip[])
+{
+  double s[6];
+  int i, j, m = 0;
+
+  for( i=0; i<n; i++ ){
+    s[i] = zPlane3DDistFromPoint( plane, &v[i] );
+    if( zIsTol( s[i], tol ) ) s[i] = 0;
+  }
+  for( i=0; i<n; i++ ){
+    j = ( i + 1 ) % n;
+    if( s[i] == 0 )
+      zVec3DCopy( &v[i], &ip[m++] );
+    else
+    if( ( ( s[i] > 0 && s[j] < 0 ) || ( s[i] < 0 && s[j] > 0 ) ) && ( n > 2 || i == 0 ) )
+      zVec3DInterDiv( &v[i], &v[j], s[i]/(s[i]-s[j]), &ip[m++] );
+  }
+  return m;
+}
+
 /* intersection between 3D edge and 3D plane. */
 int zIntersectEdgePlane3D(const zEdge3D *edge, const zPlane3D *plane, zVec3D ip[])
 {
-  double s0, s1, d;
-  zVec3D v;
+  zVec3D v[2];
 
-  s0 = zPlane3DDistFromPoint( plane, zEdge3DVert(edge,0) );
-  s1 = zPlane3DDistFromPoint( plane, zEdge3DVert(edge,1) );
-  if( ( s0 > 0 && s1 > 0 ) || ( s0 < 0 && s1 < 0 ) ) return 0;
-  zVec3DSub( zPlane3DOrg(plane), zEdge3DVert(edge,0), &v );
-  d = zVec3DInnerProd( zEdge3DVec(edge), zPlane3DNorm(plane) );
-  if( zIsTiny( d ) ){
-    zVec3DCopy( zEdge3DVert(edge,0), &ip[0] );
-    zVec3DCopy( zEdge3DVert(edge,1), &ip[1] );
-    return 2;
-  }
-  zVec3DMul( zEdge3DVec(edge),
-    zVec3DInnerProd(&v,zPlane3DNorm(plane) )/d, &v );
-  zVec3DAdd( zEdge3DVert(edge,0), &v, &ip[0] );
-  return 1;
+  zVec3DCopy( zEdge3DVert(edge,0), &v[0] );
+  zVec3DCopy( zEdge3DVert(edge,1), &v[1] );
+  return _zIntersectVec3DArrayPlane3D( v, 2, plane, _zColChkVec3DArrayTol( v, 2, zPlane3DOrg(plane), 1 ), ip );
 }
 
 /* intersection between two 3D planes */
@@ -168,22 +180,73 @@ bool zColChkTriPlane3D(const zTri3D *tri, const zPlane3D *plane, double margin)
 /* intersection of 3D plane and triangle. */
 int zIntersectTriPlane3D(const zTri3D *tri, const zPlane3D *plane, zVec3D ip[])
 {
-  int i, j, k;
-  int n, ne;
-  zVec3D v[2];
-  zEdge3D edge;
+  zVec3D v[3];
+  int i;
 
-  for( n=0, i=0; i<3; i++ ){
-    zEdge3DCreate( &edge, zTri3DVert(tri,i), zTri3DVertNext(tri,i) );
-    ne = zIntersectEdgePlane3D( &edge, plane, v );
-    for( j=0; j<ne; j++ ){
-      for( k=0; k<n; k++ )
-        if( zVec3DEqual( &v[j], &ip[k] ) ) break;
-      if( k == n )
-        zVec3DCopy( &v[j], &ip[n++] );
-    }
+  for( i=0; i<3; i++ ) zVec3DCopy( zTri3DVert(tri,i), &v[i] );
+  return _zIntersectVec3DArrayPlane3D( v, 3, plane, _zColChkVec3DArrayTol( v, 3, zPlane3DOrg(plane), 1 ), ip );
+}
+
+/* clip a convex polygon by a half space { x | a^T ( x - o ) >= 0 }, where a is a unit vector.
+ * The vertices outside of the half space are consecutive due to the convexity, which are replaced by at
+ * most two points on the boundary. Hence, the number of vertices increases at most by one. */
+static int _zClipVec3DArray(zVec3D v[], int n, const zVec3D *o, const zVec3D *a, double tol)
+{
+  zVec3D d, tmp[6];
+  double s[6];
+  int i, i0, i1, m, imin = 0;
+
+  for( i=0; i<n; i++ ){
+    zVec3DSub( &v[i], o, &d );
+    s[i] = zVec3DInnerProd( &d, a );
+    if( s[i] < s[imin] ) imin = i;
   }
-  return n;
+  if( n == 0 || s[imin] >= -tol ) return n;
+  /* the first and the last of the consecutive vertices to be kept */
+  for( i0=1; i0<n && s[(imin+i0)%n]<-tol; i0++ );
+  if( i0 == n ) return 0;
+  for( i1=n-1; s[(imin+i1)%n]<-tol; i1-- );
+  for( m=0, i=i0; i<=i1; i++ )
+    zVec3DCopy( &v[(imin+i)%n], &tmp[m++] );
+  i = ( imin + i1 ) % n;
+  if( s[i] > tol ){
+    i1 = ( i + 1 ) % n;
+    zVec3DInterDiv( &v[i1], &v[i], s[i1]/(s[i1]-s[i]), &tmp[m++] );
+  }
+  i = ( imin + i0 ) % n;
+  if( s[i] > tol && n > 2 ){ /* the two boundary points are identical in the case of a line segment */
+    i0 = ( i + n - 1 ) % n;
+    zVec3DInterDiv( &v[i0], &v[i], s[i0]/(s[i0]-s[i]), &tmp[m++] );
+  }
+  for( i=0; i<m; i++ ) zVec3DCopy( &tmp[i], &v[i] );
+  return m;
+}
+
+/* intersection of a convex polygon with n vertices (n<=3) and 3D triangle.
+ * The polygon is firstly clipped by the three planes that stand on the edges of the triangle, and then, the
+ * intersection of the rest and the identical plane of the triangle is found. In this order, whether they are on
+ * the same plane is judged only in the area of the triangle, where the distance from the plane is accurate.
+ * The number of the points is at most six, or not larger than n if n is less than three. v is overwritten,
+ * the size of which has to be six if n is three. */
+static int _zIntersectVec3DArrayTri3D(zVec3D v[], int n, const zTri3D *tri, double tol, zVec3D ip[])
+{
+  zPlane3D plane;
+  zVec3D e, a;
+  int i, m;
+
+  if( !zTri3DToPlane3D( tri, &plane ) ) return 0;
+  for( i=0; i<3; i++ ){
+    zVec3DSub( zTri3DVertNext(tri,i), zTri3DVert(tri,i), &e );
+    zVec3DOuterProd( zPlane3DNorm(&plane), &e, &a );
+    zVec3DNormalizeDRC( &a, 0 );
+    n = _zClipVec3DArray( v, n, zTri3DVert(tri,i), &a, tol );
+  }
+  n = _zIntersectVec3DArrayPlane3D( v, n, &plane, tol, ip );
+  /* unify adjacent points at the same position */
+  for( m=0, i=0; i<n; i++ )
+    if( m == 0 || zVec3DDist( &ip[i], &ip[m-1] ) > tol ) zVec3DCopy( &ip[i], &ip[m++] );
+  while( m > 1 && zVec3DDist( &ip[m-1], &ip[0] ) <= tol ) m--;
+  return m;
 }
 
 /* check if an edge and a triangle are in collision with each other.
@@ -216,17 +279,13 @@ bool zColChkEdgeTri3D(const zEdge3D *edge, const zTri3D *tri, double margin)
 /* intersection of 3D edge and triangle. */
 int zIntersectEdgeTri3D(const zEdge3D *edge, const zTri3D *tri, zVec3D ip[])
 {
-  int i, ne, n = 0;
-  zVec3D v[2];
-  zPlane3D plane;
+  zVec3D v1[2], v2[3];
+  int i;
 
-  if( zTri3DToPlane3D( tri, &plane ) ){
-    ne = zIntersectEdgePlane3D( edge, &plane, v );
-    for( i=0; i<ne; i++ )
-      if( zTri3DPointIsInside( tri, &v[i], zTOL ) )
-        zVec3DCopy( &v[i], &ip[n++] );
-  }
-  return n;
+  zVec3DCopy( zEdge3DVert(edge,0), &v1[0] );
+  zVec3DCopy( zEdge3DVert(edge,1), &v1[1] );
+  for( i=0; i<3; i++ ) zVec3DCopy( zTri3DVert(tri,i), &v2[i] );
+  return _zIntersectVec3DArrayTri3D( v1, 2, tri, _zColChkVec3DArrayTol( v1, 2, v2, 3 ), ip );
 }
 
 /* check if two triangles are in collision with each other.
@@ -263,33 +322,36 @@ bool zColChkTri3D(const zTri3D *tri1, const zTri3D *tri2, double margin)
   return _zColChkVec3DArraySAT( v1, 3, v2, 3, a, 23, margin );
 }
 
-/* intersection of two 3D triangles. */
+/* ratio of the minimum height to the longest edge of a triangle given by three vertices, which is an index of
+ * the accuracy of the normal vector. */
+static double _zVec3DArrayTriAspect(const zVec3D v[])
+{
+  zVec3D e[3], n;
+  double l2, l2max = 0;
+  int i;
+
+  for( i=0; i<3; i++ ){
+    zVec3DSub( &v[(i+1)%3], &v[i], &e[i] );
+    if( ( l2 = _zVec3DSqrNorm( &e[i] ) ) > l2max ) l2max = l2;
+  }
+  zVec3DOuterProd( &e[0], &e[1], &n );
+  return l2max > 0 ? zVec3DNorm( &n ) / l2max : 0;
+}
+
+/* intersection of two 3D triangles. The thinner triangle is clipped by the other, the normal vector of which
+ * is more accurate. */
 int zIntersectTri3D(const zTri3D *tri1, const zTri3D *tri2, zVec3D ip[])
 {
-  int i, j;
-  int np[2], n = 0;
-  zVec3D v[2][3];
-  zPlane3D plane;
+  zVec3D v1[6], v2[6];
+  double tol;
+  int i;
 
-  zTri3DToPlane3D( tri2, &plane );
-  np[0] = zIntersectTriPlane3D( tri1, &plane, v[0] );
-  zTri3DToPlane3D( tri1, &plane );
-  np[1] = zIntersectTriPlane3D( tri2, &plane, v[1] );
-  for( i=0; i<np[0]; i++ ){
-    if( !zTri3DPointIsInside( tri2, &v[0][i], zTOL ) )
-      continue;
-    for( j=0; j<n; j++ )
-      if( zVec3DEqual( &v[0][i], &ip[j] ) ) break;
-    if( j == n )
-      zVec3DCopy( &v[0][i], &ip[n++] );
+  for( i=0; i<3; i++ ){
+    zVec3DCopy( zTri3DVert(tri1,i), &v1[i] );
+    zVec3DCopy( zTri3DVert(tri2,i), &v2[i] );
   }
-  for( i=0; i<np[1]; i++ ){
-    if( !zTri3DPointIsInside( tri1, &v[1][i], zTOL ) )
-      continue;
-    for( j=0; j<n; j++ )
-      if( zVec3DEqual( &v[1][i], &ip[j] ) ) break;
-    if( j == n )
-      zVec3DCopy( &v[1][i], &ip[n++] );
-  }
-  return n;
+  tol = _zColChkVec3DArrayTol( v1, 3, v2, 3 );
+  return _zVec3DArrayTriAspect( v1 ) > _zVec3DArrayTriAspect( v2 ) ?
+    _zIntersectVec3DArrayTri3D( v2, 3, tri1, tol, ip ) :
+    _zIntersectVec3DArrayTri3D( v1, 3, tri2, tol, ip );
 }

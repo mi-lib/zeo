@@ -515,6 +515,196 @@ void assert_colchk_tri(void)
   zAssert( zColChkEdgeTri3D + zColChkTri3D (coplanar case), result_touch );
 }
 
+/* an edge and a triangle on, touching, crossing and apart from a plane of various sizes and positions. */
+void assert_intersect_edge_plane(void)
+{
+  zVec3D p, q, u, w, n, v[3], x, ip[3];
+  zPlane3D plane;
+  zEdge3D edge;
+  zTri3D tri;
+  double scale, offset, tol, h0, h1;
+  int i, j, num, num_expected;
+  bool result_edge = true, result_tri = true;
+
+  for( i=0; i<N*10; i++ ){
+    scale = pow( 10, zRandF(-6,6) );
+    offset = i % 2 ? 100 : 1;
+    basis_rand( &u, &w, &n );
+    zVec3DCreate( &p, zRandF(-offset,offset), zRandF(-offset,offset), zRandF(-offset,offset) );
+    h0 = zRandF(0.1,1) * ( zRandI(0,1) ? 1 : -1 );
+    h1 = zRandF(0.1,1) * ( zRandI(0,1) ? 1 : -1 );
+    switch( i % 5 ){
+    case 0: h0 = h1 = 0; num_expected = 2; break; /* on the plane */
+    case 1: h0 = 0;      num_expected = 1; break; /* touching the plane at an endpoint */
+    case 2: h1 = 0;      num_expected = 1; break;
+    case 3: h1 = h1 * h0 < 0 ? h1 : -h1; num_expected = 1; break; /* crossing the plane */
+    default: h1 = h1 * h0 > 0 ? h1 : -h1; num_expected = 0; /* apart from the plane */
+    }
+    point_on_basis( &p, &u, zRandF(-1,1), &w, zRandF(-1,1), &n, 0, &q );
+    point_on_basis( &p, &u, zRandF(-1,1), &w, zRandF(-1,1), &n, h0, &v[0] );
+    point_on_basis( &p, &u, zRandF(-1,1), &w, zRandF(-1,1), &n, h1, &v[1] );
+    point_on_basis( &p, &u, zRandF(-1,1), &w, zRandF(-1,1), &n, h0, &v[2] );
+    zVec3DMulDRC( &q, scale );
+    for( j=0; j<3; j++ ) zVec3DMulDRC( &v[j], scale );
+    zPlane3DCreate( &plane, &q, &n );
+    tol = 1.0e-13 * ( offset + 1 ) * scale;
+    zEdge3DCreate( &edge, &v[0], &v[1] );
+    if( ( num = zIntersectEdgePlane3D( &edge, &plane, ip ) ) != num_expected ) result_edge = false;
+    if( num == 2 && ( !zVec3DMatch( &ip[0], &v[0] ) || !zVec3DMatch( &ip[1], &v[1] ) ) ) result_edge = false;
+    if( num == 1 ){
+      zVec3DInterDiv( &v[0], &v[1], h0/(h0-h1), &x );
+      if( zVec3DDist( &ip[0], &x ) > tol ) result_edge = false;
+    }
+    /* the first and the last vertices are at the same height */
+    num_expected = i % 5 == 0 ? 3 : ( i % 5 == 1 || i % 5 == 3 ? 2 : num_expected );
+    zTri3DCreate( &tri, &v[0], &v[1], &v[2] );
+    if( ( num = zIntersectTriPlane3D( &tri, &plane, ip ) ) != num_expected ) result_tri = false;
+    for( j=0; j<num; j++ )
+      if( fabs( zPlane3DDistFromPoint( &plane, &ip[j] ) ) > tol ) result_tri = false;
+  }
+  zAssert( zIntersectEdgePlane3D, result_edge );
+  zAssert( zIntersectTriPlane3D, result_tri );
+}
+
+/* distance from a point to the boundary of a triangle. */
+double tri_boundary_dist(const zTri3D *tri, const zVec3D *p)
+{
+  zEdge3D edge;
+  double d, dmin = HUGE_VAL;
+  int i;
+
+  for( i=0; i<3; i++ ){
+    zEdge3DCreate( &edge, zTri3DVert(tri,i), zTri3DVertNext(tri,i) );
+    if( ( d = zEdge3DDistFromPoint( &edge, p ) ) < dmin ) dmin = d;
+  }
+  return dmin;
+}
+
+/* area of a convex polygon. */
+double polygon_area(const zVec3D v[], int n)
+{
+  zVec3D e1, e2, s;
+  int i;
+
+  zVec3DZero( &s );
+  for( i=1; i<n-1; i++ ){
+    zVec3DSub( &v[i], &v[0], &e1 );
+    zVec3DSub( &v[i+1], &v[0], &e2 );
+    zVec3DOuterProd( &e1, &e2, &e1 );
+    zVec3DAddDRC( &s, &e1 );
+  }
+  return 0.5 * zVec3DNorm( &s );
+}
+
+/* area of the intersection of two 2D triangles. */
+double tri2D_intersection_area(const zVec2D v1[], const zVec2D v2[])
+{
+  zPG2D pg1, pg2, pgcol;
+  double area = 0;
+  int i;
+
+  zPG2DAlloc( &pg1, 3, 0 );
+  zPG2DAlloc( &pg2, 3, 0 );
+  zPG2DInit( &pgcol );
+  for( i=0; i<3; i++ ){
+    zVec2DCopy( &v1[i], zPG2DVert(&pg1,i) );
+    zVec2DCopy( &v2[i], zPG2DVert(&pg2,i) );
+  }
+  if( zIntersectPG2DStatus( &pg1, &pg2, &pgcol ) == ZEO_INTERSECT_SOLID ) area = fabs( zPG2DArea( &pgcol ) );
+  zPG2DDestroy( &pg1 );
+  zPG2DDestroy( &pg2 );
+  zPG2DDestroy( &pgcol );
+  return area;
+}
+
+/* a triangle on a grid or at random, which is not thin. */
+void tri2D_rand(zVec2D v[], bool on_grid)
+{
+  zVec2D e1, e2;
+  int i;
+
+  do{
+    for( i=0; i<3; i++ )
+      if( on_grid )
+        zVec2DCreate( &v[i], zRandI(-2,2), zRandI(-2,2) );
+      else
+        zVec2DCreate( &v[i], zRandF(-2,2), zRandF(-2,2) );
+    zVec2DSub( &v[1], &v[0], &e1 );
+    zVec2DSub( &v[2], &v[0], &e2 );
+  } while( fabs( zVec2DOuterProd( &e1, &e2 ) ) < 0.5 );
+}
+
+/* intersection of an edge / a triangle and a triangle on the same plane or not. All the points have to be on
+ * both, and to be endpoints of the edge or on the boundary of either triangle. On the same plane, the area of
+ * the intersection has to coincide with that in 2D. */
+void assert_intersect_tri(void)
+{
+  zVec2D q1[3], q2[3];
+  zVec3D p, u, w, n, v1[3], v2[3], ip[6];
+  zTri3D tri1, tri2;
+  zEdge3D edge;
+  double scale, offset, tol, d;
+  int i, j, num;
+  bool on_plane, on_grid;
+  bool result_edge = true, result_tri = true, result_area = true, result_through = true;
+
+  for( i=0; i<N*10; i++ ){
+    on_plane = i % 2 == 0;
+    on_grid = i / 2 % 2 == 0;
+    offset = i / 4 % 2 == 0 ? 0 : 10;
+    scale = pow( 10, zRandF(-4,4) );
+    tol = 1.0e-13 * ( offset + 1 ) * scale;
+    basis_rand( &u, &w, &n );
+    zVec3DCreate( &p, zRandF(-offset,offset), zRandF(-offset,offset), zRandF(-offset,offset) );
+    tri2D_rand( q1, on_grid );
+    tri2D_rand( q2, on_grid );
+    for( j=0; j<3; j++ ){
+      d = on_plane ? 0 : ( on_grid ? zRandI(-1,1) : zRandF(-2,2) );
+      point_on_basis( &p, &u, q1[j].c.x, &w, q1[j].c.y, &n, 0, &v1[j] );
+      point_on_basis( &p, &u, q2[j].c.x, &w, q2[j].c.y, &n, d, &v2[j] );
+      zVec3DMulDRC( &v1[j], scale );
+      zVec3DMulDRC( &v2[j], scale );
+    }
+    zTri3DCreate( &tri1, &v1[0], &v1[1], &v1[2] );
+    zTri3DCreate( &tri2, &v2[0], &v2[1], &v2[2] );
+    zEdge3DCreate( &edge, &v2[0], &v2[1] );
+    /* edge and triangle */
+    num = zIntersectEdgeTri3D( &edge, &tri1, ip );
+    if( num < 0 || num > 2 || ( num == 0 ? zColChkEdgeTri3D( &edge, &tri1, -tol ) : !zColChkEdgeTri3D( &edge, &tri1, tol ) ) )
+      result_edge = false;
+    for( j=0; j<num; j++ ){
+      if( zTri3DDistFromPoint( &tri1, &ip[j] ) > tol || zEdge3DDistFromPoint( &edge, &ip[j] ) > tol ) result_edge = false;
+      if( num == 2 && zVec3DDist( &ip[j], &v2[0] ) > tol && zVec3DDist( &ip[j], &v2[1] ) > tol &&
+          tri_boundary_dist( &tri1, &ip[j] ) > tol ) result_edge = false;
+    }
+    /* two triangles */
+    num = zIntersectTri3D( &tri1, &tri2, ip );
+    if( num < 0 || num > 6 || ( num == 0 ? zColChkTri3D( &tri1, &tri2, -tol ) : !zColChkTri3D( &tri1, &tri2, tol ) ) )
+      result_tri = false;
+    for( j=0; j<num; j++ )
+      if( zTri3DDistFromPoint( &tri1, &ip[j] ) > tol || zTri3DDistFromPoint( &tri2, &ip[j] ) > tol ||
+          ( tri_boundary_dist( &tri1, &ip[j] ) > tol && tri_boundary_dist( &tri2, &ip[j] ) > tol ) ) result_tri = false;
+    if( on_plane &&
+        fabs( polygon_area( ip, num ) - tri2D_intersection_area( q1, q2 ) * scale * scale ) > 100 * tol * scale )
+      result_area = false;
+    /* an edge on the plane which passes through the triangle from an outside point to another via the barycenter */
+    zTri3DBarycenter( &tri1, &p );
+    d = zRandF(-zPI,zPI);
+    point_on_basis( &p, &u, 10*scale*cos(d), &w, 10*scale*sin(d), &n, 0, &v2[0] );
+    point_on_basis( &p, &u,-10*scale*cos(d), &w,-10*scale*sin(d), &n, 0, &v2[1] );
+    zEdge3DCreate( &edge, &v2[0], &v2[1] );
+    tol *= 10;
+    if( zIntersectEdgeTri3D( &edge, &tri1, ip ) != 2 ||
+        tri_boundary_dist( &tri1, &ip[0] ) > tol || tri_boundary_dist( &tri1, &ip[1] ) > tol ||
+        zEdge3DDistFromPoint( &edge, &ip[0] ) > tol || zEdge3DDistFromPoint( &edge, &ip[1] ) > tol ||
+        zVec3DDist( &ip[0], &ip[1] ) < 0.01 * scale ) result_through = false;
+  }
+  zAssert( zIntersectEdgeTri3D, result_edge );
+  zAssert( zIntersectEdgeTri3D (passing through on the same plane), result_through );
+  zAssert( zIntersectTri3D, result_tri );
+  zAssert( zIntersectTri3D (area on the same plane), result_area );
+}
+
 /* thin or degenerate triangles of various sizes against the GJK algorithm. */
 void assert_colchk_tri_scale(void)
 {
@@ -934,6 +1124,8 @@ int main(void)
   assert_colchk_plane();
   assert_colchk_tri();
   assert_colchk_tri_scale();
+  assert_intersect_edge_plane();
+  assert_intersect_tri();
   assert_colchk_vec3D_data();
   assert_colchk_ph();
   assert_colchk_ph_tiny();
