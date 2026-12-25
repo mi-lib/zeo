@@ -24,6 +24,15 @@ __BEGIN_DECLS
  *   K. Sugihara, M. Iri, H. Inagaki and T. Imai, Topology-Oriented Implementation - An Approach
  *   to Robust Geometric Algorithms, Algorithmica, 27(1):5-20, 2000.
  * The combinatorial structure is kept consistent regardless of numerical errors.
+ *
+ * In C++, zCC3D() is empty, and has to be created by create() or fromXXX() before operations.
+ * zCC3D(universe) creates a cell complex of a single void cell (see zCC3DCreate()). It throws
+ * std::invalid_argument if \a universe is degenerate, and std::bad_alloc if it fails to allocate
+ * memory. The destructor destroys the cell complex. A cell complex cannot be copied, while it can be
+ * moved. The methods return the same with the corresponding functions, where create() and fromXXX()
+ * destroy the previous cell complex in advance, and toPH3D() and cutXXX() destroy the previous
+ * polyhedron to be output in advance. The polyhedra to be input and output of cutXXX() have to be
+ * different from each other. init() does not free anything.
  */
 typedef struct{
   zVec3D p;    /*!< position */
@@ -90,6 +99,63 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zCC3D ){
   int _corner[8];                  /* corners of the universe */
   zIndexStruct _ws[_ZEO_CC3D_WS_NUM]; /* workspaces reused in operations */
   /*! \endcond */
+#ifdef __cplusplus
+  zCC3D();
+  explicit zCC3D(const zAABox3D &_universe);
+  zCC3D(const zCC3D &) = delete;
+  zCC3D(zCC3D &&src) noexcept;
+  zCC3D &operator=(const zCC3D &) = delete;
+  ~zCC3D();
+  zCC3D *init();
+  zCC3D *create(const zAABox3D *_universe);
+  zCC3D *create(const zAABox3D &_universe);
+  zCC3D *fromPH3D(const zPH3D *ph);
+  zCC3D *fromPH3D(const zPH3D &ph);
+  zCC3D *fromPH3DConvex(const zPH3D *ph);
+  zCC3D *fromPH3DConvex(const zPH3D &ph);
+  zCC3D *fromPH3DNonconvex(const zPH3D *ph);
+  zCC3D *fromPH3DNonconvex(const zPH3D &ph);
+  zCC3D *fromAABox3D(const zAABox3D *box);
+  zCC3D *fromAABox3D(const zAABox3D &box);
+  void destroy();
+  int vertNum() const;
+  int faceNum() const;
+  int cellNum() const;
+  bool cellIsSolid(int i) const;
+  zCC3D *cutByPlane3D(const zPlane3D *plane);
+  zCC3D *cutByPlane3D(const zPlane3D &plane);
+  zCC3D *merge(const zPH3D *ph);
+  zCC3D *merge(const zPH3D &ph);
+  zCC3D *mergeConvex(const zPH3D *ph);
+  zCC3D *mergeConvex(const zPH3D &ph);
+  zCC3D *mergeNonconvex(const zPH3D *ph);
+  zCC3D *mergeNonconvex(const zPH3D &ph);
+  zCC3D *subtract(const zPH3D *ph);
+  zCC3D *subtract(const zPH3D &ph);
+  zCC3D *subtractConvex(const zPH3D *ph);
+  zCC3D *subtractConvex(const zPH3D &ph);
+  zCC3D *subtractNonconvex(const zPH3D *ph);
+  zCC3D *subtractNonconvex(const zPH3D &ph);
+  zCC3D *intersect(const zPH3D *ph);
+  zCC3D *intersect(const zPH3D &ph);
+  zCC3D *intersectConvex(const zPH3D *ph);
+  zCC3D *intersectConvex(const zPH3D &ph);
+  zCC3D *intersectNonconvex(const zPH3D *ph);
+  zCC3D *intersectNonconvex(const zPH3D &ph);
+  zPH3D *toPH3D(zPH3D *ph);
+  zPH3D *cut(const zPH3D *ph, zPH3D *cutph);
+  zPH3D *cut(const zPH3D &ph, zPH3D *cutph);
+  zPH3D *cutConvex(const zPH3D *ph, zPH3D *cutph);
+  zPH3D *cutConvex(const zPH3D &ph, zPH3D *cutph);
+  zPH3D *cutNonconvex(const zPH3D *ph, zPH3D *cutph);
+  zPH3D *cutNonconvex(const zPH3D &ph, zPH3D *cutph);
+  double volume() const;
+  zVec3D *barycenter(zVec3D *c) const;
+  zVec3D barycenter() const;
+  zVec3D *areaNormalVec(zVec3D *norm) const;
+  zVec3D areaNormalVec() const;
+  bool check();
+#endif /* __cplusplus */
 };
 
 #define zCC3DVertNum(cc)       zArraySize(&(cc)->vert)
@@ -249,5 +315,89 @@ __ZEO_EXPORT zVec3D *zCC3DAreaNormalVec(const zCC3D *cc, zVec3D *norm);
 __ZEO_EXPORT bool zCC3DCheck(zCC3D *cc);
 
 __END_DECLS
+
+#ifdef __cplusplus
+/* C++ methods */
+inline zCC3D::zCC3D(){ zCC3DInit( this ); }
+inline zCC3D::zCC3D(const zAABox3D &_universe) : zCC3D(){
+  if( !( _universe.min.c.x < _universe.max.c.x && _universe.min.c.y < _universe.max.c.y && _universe.min.c.z < _universe.max.c.z ) )
+    throw std::invalid_argument( "zCC3D: degenerate universe" );
+  if( !zCC3DCreate( this, &_universe ) ) throw std::bad_alloc();
+}
+inline zCC3D::zCC3D(zCC3D &&src) noexcept : zCC3D(){
+  zAABox3DCopy( &src.universe, &universe );
+  tol = src.tol;
+  zArrayMove( &src.vert, &vert );
+  zArrayMove( &src.he, &he );
+  zArrayMove( &src.face, &face );
+  zArrayMove( &src.cell, &cell );
+  _stamp = src._stamp;
+  _tag = src._tag;
+  _plane = src._plane;
+  _useon = src._useon;
+  for( int i=0; i<8; i++ ) _corner[i] = src._corner[i];
+  zCC3DDestroy( &src ); /* workspaces are not moved */
+}
+inline zCC3D::~zCC3D(){ zCC3DDestroy( this ); }
+inline zCC3D *zCC3D::init(){ return zCC3DInit( this ); }
+inline zCC3D *zCC3D::create(const zAABox3D *_universe){
+  zAABox3D tmp;
+  zAABox3DCopy( _universe, &tmp ); /* might be the universe of this cell complex */
+  zCC3DDestroy( this );
+  return zCC3DCreate( this, &tmp );
+}
+inline zCC3D *zCC3D::create(const zAABox3D &_universe){ return create( &_universe ); }
+inline zCC3D *zCC3D::fromPH3D(const zPH3D *ph){ zCC3DDestroy( this ); return zCC3DFromPH3D( this, ph ); }
+inline zCC3D *zCC3D::fromPH3D(const zPH3D &ph){ return fromPH3D( &ph ); }
+inline zCC3D *zCC3D::fromPH3DConvex(const zPH3D *ph){ zCC3DDestroy( this ); return zCC3DFromPH3DConvex( this, ph ); }
+inline zCC3D *zCC3D::fromPH3DConvex(const zPH3D &ph){ return fromPH3DConvex( &ph ); }
+inline zCC3D *zCC3D::fromPH3DNonconvex(const zPH3D *ph){ zCC3DDestroy( this ); return zCC3DFromPH3DNonconvex( this, ph ); }
+inline zCC3D *zCC3D::fromPH3DNonconvex(const zPH3D &ph){ return fromPH3DNonconvex( &ph ); }
+inline zCC3D *zCC3D::fromAABox3D(const zAABox3D *box){
+  zAABox3D tmp;
+  zAABox3DCopy( box, &tmp ); /* might be the universe of this cell complex */
+  zCC3DDestroy( this );
+  return zCC3DFromAABox3D( this, &tmp );
+}
+inline zCC3D *zCC3D::fromAABox3D(const zAABox3D &box){ return fromAABox3D( &box ); }
+inline void zCC3D::destroy(){ zCC3DDestroy( this ); }
+inline int zCC3D::vertNum() const { return zCC3DVertNum( this ); }
+inline int zCC3D::faceNum() const { return zCC3DFaceNum( this ); }
+inline int zCC3D::cellNum() const { return zCC3DCellNum( this ); }
+inline bool zCC3D::cellIsSolid(int i) const { return zArrayPosIsValid( &cell, i ) && zCC3DCellIsSolid( this, i ); }
+inline zCC3D *zCC3D::cutByPlane3D(const zPlane3D *plane){ return zCC3DCutByPlane3D( this, plane ); }
+inline zCC3D *zCC3D::cutByPlane3D(const zPlane3D &plane){ return zCC3DCutByPlane3D( this, &plane ); }
+inline zCC3D *zCC3D::merge(const zPH3D *ph){ return zCC3DMerge( this, ph ); }
+inline zCC3D *zCC3D::merge(const zPH3D &ph){ return zCC3DMerge( this, &ph ); }
+inline zCC3D *zCC3D::mergeConvex(const zPH3D *ph){ return zCC3DMergeConvex( this, ph ); }
+inline zCC3D *zCC3D::mergeConvex(const zPH3D &ph){ return zCC3DMergeConvex( this, &ph ); }
+inline zCC3D *zCC3D::mergeNonconvex(const zPH3D *ph){ return zCC3DMergeNonconvex( this, ph ); }
+inline zCC3D *zCC3D::mergeNonconvex(const zPH3D &ph){ return zCC3DMergeNonconvex( this, &ph ); }
+inline zCC3D *zCC3D::subtract(const zPH3D *ph){ return zCC3DSubtract( this, ph ); }
+inline zCC3D *zCC3D::subtract(const zPH3D &ph){ return zCC3DSubtract( this, &ph ); }
+inline zCC3D *zCC3D::subtractConvex(const zPH3D *ph){ return zCC3DSubtractConvex( this, ph ); }
+inline zCC3D *zCC3D::subtractConvex(const zPH3D &ph){ return zCC3DSubtractConvex( this, &ph ); }
+inline zCC3D *zCC3D::subtractNonconvex(const zPH3D *ph){ return zCC3DSubtractNonconvex( this, ph ); }
+inline zCC3D *zCC3D::subtractNonconvex(const zPH3D &ph){ return zCC3DSubtractNonconvex( this, &ph ); }
+inline zCC3D *zCC3D::intersect(const zPH3D *ph){ return zCC3DIntersect( this, ph ); }
+inline zCC3D *zCC3D::intersect(const zPH3D &ph){ return zCC3DIntersect( this, &ph ); }
+inline zCC3D *zCC3D::intersectConvex(const zPH3D *ph){ return zCC3DIntersectConvex( this, ph ); }
+inline zCC3D *zCC3D::intersectConvex(const zPH3D &ph){ return zCC3DIntersectConvex( this, &ph ); }
+inline zCC3D *zCC3D::intersectNonconvex(const zPH3D *ph){ return zCC3DIntersectNonconvex( this, ph ); }
+inline zCC3D *zCC3D::intersectNonconvex(const zPH3D &ph){ return zCC3DIntersectNonconvex( this, &ph ); }
+inline zPH3D *zCC3D::toPH3D(zPH3D *ph){ zPH3DDestroy( ph ); return zCC3DToPH3D( this, ph ); }
+inline zPH3D *zCC3D::cut(const zPH3D *ph, zPH3D *cutph){ zPH3DDestroy( cutph ); return zCC3DCut( this, ph, cutph ); }
+inline zPH3D *zCC3D::cut(const zPH3D &ph, zPH3D *cutph){ return cut( &ph, cutph ); }
+inline zPH3D *zCC3D::cutConvex(const zPH3D *ph, zPH3D *cutph){ zPH3DDestroy( cutph ); return zCC3DCutConvex( this, ph, cutph ); }
+inline zPH3D *zCC3D::cutConvex(const zPH3D &ph, zPH3D *cutph){ return cutConvex( &ph, cutph ); }
+inline zPH3D *zCC3D::cutNonconvex(const zPH3D *ph, zPH3D *cutph){ zPH3DDestroy( cutph ); return zCC3DCutNonconvex( this, ph, cutph ); }
+inline zPH3D *zCC3D::cutNonconvex(const zPH3D &ph, zPH3D *cutph){ return cutNonconvex( &ph, cutph ); }
+inline double zCC3D::volume() const { return zCC3DVolume( this ); }
+inline zVec3D *zCC3D::barycenter(zVec3D *c) const { return zCC3DBarycenter( this, c ); }
+inline zVec3D zCC3D::barycenter() const { zVec3D c; zCC3DBarycenter( this, &c ); return c; }
+inline zVec3D *zCC3D::areaNormalVec(zVec3D *norm) const { return zCC3DAreaNormalVec( this, norm ); }
+inline zVec3D zCC3D::areaNormalVec() const { zVec3D norm; zCC3DAreaNormalVec( this, &norm ); return norm; }
+inline bool zCC3D::check(){ return zCC3DCheck( this ); }
+#endif /* __cplusplus */
 
 #endif /* __ZEO_CC3D_H__ */
