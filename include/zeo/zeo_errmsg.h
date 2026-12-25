@@ -176,6 +176,7 @@
 #define ZEO_WARN_STL_MISSINGDATA                   "missing data in STL"
 #define ZEO_WARN_STL_TOOMANYVERT                   "too many vertices in an outer loop"
 #define ZEO_WARN_STL_TOOFEWVERT                    "too few vertices in an outer loop"
+#define ZEO_WARN_STL_INVALIDFACET                  "invalid facet ignored"
 
 #define ZEO_WARN_SHAPE_DUP                         "%s: name of a shape duplicated."
 #define ZEO_WARN_SHAPE_INVALID_BB                  "bounding-box not generated because it is only for polyhedra."

@@ -72,6 +72,7 @@ static zPH3D *_zSTLToPH3D(zVec3DTree *vert_tree, _zSTLFacetList *facet_list, zPH
 {
   if( !zVec3DTreeToArray( vert_tree, zPH3DVertArray(ph) ) ||
       !_zSTLFacetListToTri3DArray( facet_list, zPH3DVertArray(ph), zPH3DFaceArray(ph) ) ){
+    zPH3DDestroy( ph );
     ph = NULL;
   }
   zVec3DTreeDestroy( vert_tree );
@@ -117,10 +118,11 @@ static bool _zPH3DFReadSTL_ASCIIloop(FILE *fp, char buf[], zVec3D v[])
   return false;
 }
 
-/* scan a facet of a 3D polyhedron from ASCII STL format */
+/* scan a facet of a 3D polyhedron from ASCII STL format (a facet without a valid outer loop is skipped) */
 static zPH3D *_zPH3DFReadSTL_ASCIIfacet(FILE *fp, char buf[], zPH3D *ph, zVec3DTree *vert_tree, _zSTLFacetList *facet_list)
 {
   zVec3D normal, v[3];
+  bool is_valid = false;
 
   while( !feof( fp ) ){
     if( !zFToken( fp, buf, BUFSIZ ) ){
@@ -131,9 +133,13 @@ static zPH3D *_zPH3DFReadSTL_ASCIIfacet(FILE *fp, char buf[], zPH3D *ph, zVec3DT
       zVec3DFScan( fp, &normal );
     } else
     if( strcmp( buf, "outer" ) == 0 ){
-      _zPH3DFReadSTL_ASCIIloop( fp, buf, v );
+      is_valid = _zPH3DFReadSTL_ASCIIloop( fp, buf, v );
     } else
     if( strcmp( buf, "endfacet" ) == 0 ){
+      if( !is_valid ){
+        ZRUNWARN( ZEO_WARN_STL_INVALIDFACET );
+        return ph;
+      }
       if( !_zSTLFacetListReg( facet_list, vert_tree, &normal, v ) ) break;
       return ph;
     }
@@ -165,6 +171,8 @@ static zPH3D *_zPH3DFReadSTL_ASCIIsolid(FILE *fp, zPH3D *ph, char shapenamebuf[]
     zeo_ph_echo_while_reading ? eprintf( "\r%d facets", ++i ) : 0;
     if( !_zPH3DFReadSTL_ASCIIfacet( fp, buf, ph, &vert_tree, &facet_list ) ) break; /* read a facet */
   }
+  zVec3DTreeDestroy( &vert_tree );
+  zListDestroy( _zSTLFacetListCell, &facet_list );
   return NULL;
 }
 

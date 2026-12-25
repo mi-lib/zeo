@@ -516,6 +516,59 @@ void assert_ph3d_read_ply(void)
   zAssert( zPH3DWriteFilePLY_Bin + zPH3DReadFilePLY, result_bin );
 }
 
+#define STL_TEST_FILE "ph3d_test_out.stl"
+
+/* read a string as an ASCII STL file. */
+zPH3D *read_stl_string(zPH3D *ph, const char *str)
+{
+  FILE *fp;
+  char name[BUFSIZ];
+  zPH3D *ret;
+
+  if( !( fp = fopen( STL_TEST_FILE, "wt" ) ) ) return NULL;
+  fputs( str, fp );
+  fclose( fp );
+  ret = zPH3DReadFileSTL( ph, STL_TEST_FILE, name, BUFSIZ );
+  remove( STL_TEST_FILE );
+  return ret;
+}
+
+#define STL_TEST_FACET1 "facet normal 0 0 1 outer loop vertex 0 0 0 vertex 1 0 0 vertex 0 1 0 endloop endfacet\n"
+#define STL_TEST_FACET2 "facet normal 0 0 1 outer loop vertex 1 0 0 vertex 1 1 0 vertex 0 1 0 endloop endfacet\n"
+#define STL_TEST_FACET_FEWVERT "facet normal 0 0 1 outer loop vertex 5 0 0 vertex 6 0 0 endloop endfacet\n"
+#define STL_TEST_FACET_NOLOOP  "facet normal 0 0 1 endfacet\n"
+#define STL_TEST_FACET_NOINIT  "facet normal 0 0 1 outer vertex 5 0 0 vertex 6 0 0 vertex 5 1 0 endloop endfacet\n"
+
+void assert_ph3d_read_stl(void)
+{
+  zPH3D ph;
+  bool result = false, result_noend, result_facet, result_invalid = false, result_empty = false;
+
+  if( read_stl_string( &ph, "solid test\n" STL_TEST_FACET1 STL_TEST_FACET2 "endsolid\n" ) ){
+    result = zPH3DVertNum(&ph) == 4 && zPH3DFaceNum(&ph) == 2;
+    zPH3DDestroy( &ph );
+  }
+  zEchoOff();
+  /* without the terminator */
+  result_noend = read_stl_string( &ph, "solid test\n" STL_TEST_FACET1 STL_TEST_FACET2 ) == NULL;
+  /* truncated in the middle of a facet */
+  result_facet = read_stl_string( &ph, "solid test\n" STL_TEST_FACET1 "facet normal 0 0 1 outer loop vertex 1 0 0" ) == NULL;
+  /* facets with too few vertices, without the loop and without the initiator of the loop */
+  if( read_stl_string( &ph, "solid test\n" STL_TEST_FACET_FEWVERT STL_TEST_FACET1
+        STL_TEST_FACET_FEWVERT STL_TEST_FACET_NOLOOP STL_TEST_FACET_NOINIT STL_TEST_FACET2 "endsolid\n" ) ){
+    result_invalid = zPH3DVertNum(&ph) == 4 && zPH3DFaceNum(&ph) == 2;
+    zPH3DDestroy( &ph );
+  }
+  if( read_stl_string( &ph, "solid test\n" STL_TEST_FACET_FEWVERT "endsolid\n" ) ){
+    result_empty = zPH3DVertNum(&ph) == 0 && zPH3DFaceNum(&ph) == 0;
+    zPH3DDestroy( &ph );
+  }
+  zEchoOn();
+  zAssert( zPH3DReadFileSTL (ASCII), result );
+  zAssert( zPH3DReadFileSTL (truncated ASCII file), result_noend && result_facet );
+  zAssert( zPH3DReadFileSTL (invalid facets), result_invalid && result_empty );
+}
+
 #ifdef __ZEO_USE_DAE
 #define DAE_TEST_FILE "ph3d_test.dae"
 
@@ -655,6 +708,7 @@ int main(int argc, char *argv[])
   assert_ph3d_volume_barycenter_far();
   assert_ph3d_inertia();
   assert_ph3d_read_ply();
+  assert_ph3d_read_stl();
 #ifdef __ZEO_USE_DAE
   assert_ph3d_read_dae();
 #endif /* __ZEO_USE_DAE */

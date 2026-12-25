@@ -1,3 +1,6 @@
+2026.12.25. Debugged _zPH3DFReadSTL_ASCIIfacet to skip facets without three vertices. [zeo_ph3d_stl]
+2026.12.25. Added a test of zPH3DReadFileSTL to ph3d_test. [test]
+2026.12.25. Debugged _zPH3DFReadSTL_ASCIIsolid and _zSTLToPH3D to free the working memory when they fail. [zeo_ph3d_stl]
 2026.12.25. Added cpp_vec3d_tree_test. [test]
 2026.12.25. Redefined zVec3DTree without ZEDA_DEF_TREE_CLASS for C++, and added methods. [zeo_vec3d_tree]
 2026.12.25. Added cpp_cc3d_test. [test]
