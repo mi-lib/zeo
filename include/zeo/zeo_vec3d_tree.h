@@ -9,14 +9,8 @@
 
 /* NOTE: never include this header file in user programs. */
 
-/*! \struct zVec3DTree
- * \brief 3D vector tree class
- *
- * zVec3DTree represents a binary tree composed from 3D vectors.
- * It is particularly utilized for the nearest neighbor search.
- * Initialize a tree by zVec3DTreeInit() and then incrementally add 3D vectors by zVec3DTreeAdd().
- * The nearest neighbor to a vector in the tree is found by zVec3DTreeNN().
- * The tree is freed by calling zVec3DTreeDestroy().
+/*! \struct zVec3DTreeData
+ * \brief data of a node of a 3D vector tree
  */
 ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zVec3DTreeData ){
   int id;          /*!< identifier of a tree node */
@@ -31,7 +25,65 @@ __ZEO_EXPORT zVec3DTreeData *zVec3DTreeDataInit(zVec3DTreeData *data);
 
 __END_DECLS
 
-ZEDA_DEF_TREE_CLASS( __ZEO_EXPORT, zVec3DTree, zVec3DTreeData )
+/*! \struct zVec3DTree
+ * \brief 3D vector tree class
+ *
+ * zVec3DTree represents a binary tree composed from 3D vectors.
+ * It is particularly utilized for the nearest neighbor search.
+ * Initialize a tree by zVec3DTreeInit() and then incrementally add 3D vectors by zVec3DTreeAddPoint().
+ * The nearest neighbor to a vector in the tree is found by zVec3DTreeNN().
+ * The tree is freed by calling zVec3DTreeDestroy().
+ * The root of a tree also has a point, and any node represents the subtree under it.
+ *
+ * In C++, zVec3DTree() initializes an empty tree, to which 3D vectors can be added immediately. The
+ * destructor destroys the tree. A tree cannot be copied, while it can be moved. The methods return the
+ * same with the corresponding functions, where fromXXX() destroy the previous tree in advance, and
+ * vicinity(), toArray() and toList() destroy the previous set of vectors to be output in advance. The
+ * set of vectors given to fromXXX() must not refer to those in the tree itself. toData() adds vectors
+ * to a set of vectors, which has to be initialized. init() does not free anything.
+ * nearestNeighbor(point) returns a pointer to the nearest neighbor, or the null pointer if the tree is
+ * empty.
+ * \note
+ * Nodes other than the root belong to the tree. Do not destroy them.
+ */
+ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zVec3DTree ){
+  ZEDA_DEF_TREE_CLASS_PROPERTY( zVec3DTree, zVec3DTreeData )
+#ifdef __cplusplus
+  zVec3DTree();
+  zVec3DTree(const zVec3DTree &) = delete;
+  zVec3DTree(zVec3DTree &&src) noexcept;
+  zVec3DTree &operator=(const zVec3DTree &) = delete;
+  ~zVec3DTree();
+  zVec3DTree *init();
+  void destroy();
+  bool isEmpty() const;
+  bool isLeaf() const;
+  zVec3DTree *addPoint(const zVec3D *point);
+  zVec3DTree *addPoint(const zVec3D &point);
+  zVec3DTree *addData(zVec3DData *pointdata);
+  const zVec3DTree *part(const zVec3D *point) const;
+  const zVec3DTree *part(const zVec3D &point) const;
+  double nearestNeighbor(const zVec3D *point, zVec3DTree **nn) const;
+  double nearestNeighbor(const zVec3D &point, zVec3DTree **nn) const;
+  const zVec3D *nearestNeighbor(const zVec3D *point) const;
+  const zVec3D *nearestNeighbor(const zVec3D &point) const;
+  zVec3DData *vicinity(const zVec3D *point, double radius, zVec3DData *vicinitydata) const;
+  zVec3DData *vicinity(const zVec3D &point, double radius, zVec3DData *vicinitydata) const;
+  zVec3DTree *fromArray(const zVec3DArray *array);
+  zVec3DTree *fromArray(const zVec3DArray &array);
+  zVec3DTree *fromList(const zVec3DList *list);
+  zVec3DTree *fromList(const zVec3DList &list);
+  zVec3DTree *fromData(zVec3DData *pointdata);
+  zVec3DArray *toArray(zVec3DArray *array) const;
+  zVec3DList *toList(zVec3DList *list) const;
+  zVec3DData *toData(zVec3DData *pointdata) const;
+  void fprint(FILE *fp = stdout) const;
+  void valueFPrint(FILE *fp = stdout) const;
+#endif /* __cplusplus */
+};
+
+/* zVec3DTreeInit(), zVec3DTreeDestroy() and zVec3DTreeNodeAlloc() */
+ZEDA_DEF_TREE_CLASS_METHOD_PROTOTYPE( __ZEO_EXPORT, zVec3DTree, zVec3DTreeData )
 
 __BEGIN_DECLS
 
@@ -99,5 +151,47 @@ __ZEO_EXPORT void zVec3DTreeFPrint(FILE *fp, const zVec3DTree *tree);
 __ZEO_EXPORT void zVec3DTreeValueFPrint(FILE *fp, const zVec3DTree *tree);
 
 __END_DECLS
+
+#ifdef __cplusplus
+/* C++ methods */
+inline zVec3DTree::zVec3DTree(){ zVec3DTreeInit( this ); }
+inline zVec3DTree::zVec3DTree(zVec3DTree &&src) noexcept : parent{NULL}, child{src.child[0],src.child[1]}, size{src.size} {
+  zCopy( zVec3DTreeData, &src.data, &data );
+  zVec3DTreeInit( &src );
+}
+inline zVec3DTree::~zVec3DTree(){ zVec3DTreeDestroy( this ); }
+inline zVec3DTree *zVec3DTree::init(){ return zVec3DTreeInit( this ); }
+inline void zVec3DTree::destroy(){ zVec3DTreeDestroy( this ); }
+inline bool zVec3DTree::isEmpty() const { return zTreeIsEmpty( this ); }
+inline bool zVec3DTree::isLeaf() const { return zTreeIsLeaf( this ); }
+inline zVec3DTree *zVec3DTree::addPoint(const zVec3D *point){ return zVec3DTreeAddPoint( this, point ); }
+inline zVec3DTree *zVec3DTree::addPoint(const zVec3D &point){ return zVec3DTreeAddPoint( this, &point ); }
+inline zVec3DTree *zVec3DTree::addData(zVec3DData *pointdata){ return zVec3DTreeAddData( this, pointdata ); }
+inline const zVec3DTree *zVec3DTree::part(const zVec3D *point) const { return zVec3DTreePart( this, point ); }
+inline const zVec3DTree *zVec3DTree::part(const zVec3D &point) const { return zVec3DTreePart( this, &point ); }
+inline double zVec3DTree::nearestNeighbor(const zVec3D *point, zVec3DTree **nn) const { return zVec3DTreeNN( this, point, nn ); }
+inline double zVec3DTree::nearestNeighbor(const zVec3D &point, zVec3DTree **nn) const { return zVec3DTreeNN( this, &point, nn ); }
+inline const zVec3D *zVec3DTree::nearestNeighbor(const zVec3D *point) const {
+  zVec3DTree *nn;
+  zVec3DTreeNN( this, point, &nn );
+  return nn ? &nn->data.point : NULL;
+}
+inline const zVec3D *zVec3DTree::nearestNeighbor(const zVec3D &point) const { return nearestNeighbor( &point ); }
+inline zVec3DData *zVec3DTree::vicinity(const zVec3D *point, double radius, zVec3DData *vicinitydata) const {
+  zVec3DDataDestroy( vicinitydata );
+  return zVec3DTreeVicinity( this, point, radius, vicinitydata );
+}
+inline zVec3DData *zVec3DTree::vicinity(const zVec3D &point, double radius, zVec3DData *vicinitydata) const { return vicinity( &point, radius, vicinitydata ); }
+inline zVec3DTree *zVec3DTree::fromArray(const zVec3DArray *array){ zVec3DTreeDestroy( this ); return zVec3DArrayToTree( array, this ); }
+inline zVec3DTree *zVec3DTree::fromArray(const zVec3DArray &array){ return fromArray( &array ); }
+inline zVec3DTree *zVec3DTree::fromList(const zVec3DList *list){ zVec3DTreeDestroy( this ); return zVec3DListToTree( list, this ); }
+inline zVec3DTree *zVec3DTree::fromList(const zVec3DList &list){ return fromList( &list ); }
+inline zVec3DTree *zVec3DTree::fromData(zVec3DData *pointdata){ zVec3DTreeDestroy( this ); return zVec3DDataToTree( pointdata, this ); }
+inline zVec3DArray *zVec3DTree::toArray(zVec3DArray *array) const { zVec3DArrayFree( array ); return zVec3DTreeToArray( this, array ); }
+inline zVec3DList *zVec3DTree::toList(zVec3DList *list) const { zVec3DListDestroy( list ); return zVec3DTreeToList( this, list ); }
+inline zVec3DData *zVec3DTree::toData(zVec3DData *pointdata) const { return zVec3DTreeToData( this, pointdata ); }
+inline void zVec3DTree::fprint(FILE *fp) const { zVec3DTreeFPrint( fp, this ); }
+inline void zVec3DTree::valueFPrint(FILE *fp) const { zVec3DTreeValueFPrint( fp, this ); }
+#endif /* __cplusplus */
 
 #endif /* __ZEO_VEC3D_TREE_H__ */

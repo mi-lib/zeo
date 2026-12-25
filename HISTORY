@@ -1,3 +1,5 @@
+2026.12.25. Added cpp_vec3d_tree_test. [test]
+2026.12.25. Redefined zVec3DTree without ZEDA_DEF_TREE_CLASS for C++, and added methods. [zeo_vec3d_tree]
 2026.12.25. Added cpp_cc3d_test. [test]
 2026.12.25. Added C++ methods of zCC3D. [zeo_cc3d]
 2026.12.25. Debugged zMultiShape3DClone to make cloned shapes refer to cloned textures. Added _zMultiShape3DFindClonedTexture. [zeo_multishape3d]
