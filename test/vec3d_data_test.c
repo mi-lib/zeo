@@ -441,6 +441,31 @@ void assert_icp_offset(void)
   zAssert( zVec3DDataICP (points apart from the origin), result );
 }
 
+void assert_normal_vec(void)
+{
+  zVec3DData data, normal_tree, normal_octree;
+  zVec3D v, *n;
+  int i, j;
+  bool result;
+
+  zVec3DDataInitArray( &data, 100 );
+  for( i=0; i<10; i++ )
+    for( j=0; j<10; j++ )
+      zVec3DDataAdd( &data, zVec3DCreate( &v, i, j, 0 ) );
+  result = zVec3DDataNormalVec_Tree( &data, 2.5, &normal_tree ) && zVec3DDataNormalVec_Octree( &data, 2.5, &normal_octree ) &&
+    zVec3DDataSize(&normal_tree) == zVec3DDataSize(&data) && zVec3DDataSize(&normal_octree) == zVec3DDataSize(&data);
+  zVec3DDataRewind( &normal_tree );
+  while( ( n = zVec3DDataFetch( &normal_tree ) ) )
+    if( !zIsTiny( fabs(n->c.z) - 1 ) ) result = false;
+  zVec3DDataRewind( &normal_octree );
+  while( ( n = zVec3DDataFetch( &normal_octree ) ) )
+    if( !zIsTiny( fabs(n->c.z) - 1 ) ) result = false;
+  zVec3DDataDestroy( &normal_octree );
+  zVec3DDataDestroy( &normal_tree );
+  zVec3DDataDestroy( &data );
+  zAssert( zVec3DDataNormalVec_Tree + zVec3DDataNormalVec_Octree, result );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
@@ -459,5 +484,6 @@ int main(int argc, char *argv[])
   assert_frame_ident_barycenter();
   assert_frame_ident_collinear();
   assert_icp_offset();
+  assert_normal_vec();
   return 0;
 }

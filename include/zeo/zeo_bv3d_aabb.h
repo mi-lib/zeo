@@ -39,8 +39,15 @@ __BEGIN_DECLS
  * elements of \a vp could point same points.
  */
 __ZEO_EXPORT zAABox3D *zVec3DDataAABB(zVec3DData *data, zAABox3D *bb, zVec3D **vp);
-__ZEO_EXPORT zAABox3D *zVec3DDataAABBXform(zVec3DData *data, zAABox3D *bb, zFrame3D *frame);
+__ZEO_EXPORT zAABox3D *zVec3DDataAABBXform(zVec3DData *data, zAABox3D *bb, const zFrame3D *frame);
 
 __END_DECLS
+
+#ifdef __cplusplus
+inline zAABox3D *zVec3DData::aabb(zAABox3D *bb, zVec3D **vp){ return zVec3DDataAABB( this, bb, vp ); }
+inline zAABox3D zVec3DData::aabb(){ zAABox3D bb; zVec3DDataAABB( this, &bb, NULL ); return bb; }
+inline zAABox3D *zVec3DData::aabbXform(zAABox3D *bb, const zFrame3D *frame){ return zVec3DDataAABBXform( this, bb, frame ); }
+inline zAABox3D *zVec3DData::aabbXform(zAABox3D *bb, const zFrame3D &frame){ return zVec3DDataAABBXform( this, bb, &frame ); }
+#endif /* __cplusplus */
 
 #endif /* __ZEO_BV3D_AABB_H__ */

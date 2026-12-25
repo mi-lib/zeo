@@ -40,4 +40,11 @@ __ZEO_EXPORT bool zVec3DDataWritePCDFile(zVec3DData *data, const char filename[]
 
 __END_DECLS
 
+#ifdef __cplusplus
+inline bool zVec3DData::freadPCD(FILE *fp){ this->destroy(); return zVec3DDataFReadPCD( fp, this ); }
+inline bool zVec3DData::readPCD(const char filename[]){ this->destroy(); return zVec3DDataReadPCDFile( this, filename ); }
+inline bool zVec3DData::fwritePCD(FILE *fp, const char *format){ return zVec3DDataFWritePCD( fp, this, format ); }
+inline bool zVec3DData::writePCD(const char filename[], const char *format){ return zVec3DDataWritePCDFile( this, filename, format ); }
+#endif /* __cplusplus */
+
 #endif /* __ZEO_VEC3D_PCD_H__ */

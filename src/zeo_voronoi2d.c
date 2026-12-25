@@ -345,7 +345,7 @@ static void _zVoronoi2DListLoopClose(zVoronoi2DList *vl)
       for( lc2=zListCellNext(lc1); lc2!=zListRoot(&vc->data.loop); lc2=zListCellNext(lc2) )
         if( lc2->data.t[0] == lc1->data.t[1] ){
           zListPurge( &vc->data.loop, lc2 );
-          zListCellInsertNext( lc1, lc2 );
+          zListInsertNext( &vc->data.loop, lc1, lc2 );
         }
 }
 

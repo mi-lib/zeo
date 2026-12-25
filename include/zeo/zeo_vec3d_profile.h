@@ -68,4 +68,10 @@ __ZEO_EXPORT zFrame3D *zVec3DDataICP(zVec3DData *src, zVec3DData *dest, zFrame3D
 
 __END_DECLS
 
+#ifdef __cplusplus
+inline zVec3DData *zVec3DData::normalVec(double radius, zVec3DData *normaldata){ normaldata->destroy(); return zVec3DDataNormalVec( this, radius, normaldata ); }
+inline zFrame3D *zVec3DData::identFrame(zVec3DData *dest, zFrame3D *frame){ return zVec3DDataIdentFrame( this, dest, frame ); }
+inline zFrame3D *zVec3DData::icp(zVec3DData *dest, zFrame3D *frame, double sample_rate, double tol){ return zVec3DDataICP( this, dest, frame, sample_rate, tol ); }
+#endif /* __cplusplus */
+
 #endif /* __ZEO_VEC3D_PROFILE_H__ */

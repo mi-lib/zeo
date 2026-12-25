@@ -137,4 +137,11 @@ inline zVec3DData *zVec3DOctree::vicinity(const zVec3D &point, double radius, zV
 inline int zVec3DOctree::toAABox3DList(zAABox3DList *list){ return zVec3DOctreeToAABox3DList( this, list ); }
 #endif /* __cplusplus */
 
+#ifdef __cplusplus
+inline zVec3DOctree *zVec3DData::toOctree(zVec3DOctree *octree, double xmin, double ymin, double zmin, double xmax, double ymax, double zmax, double resolution){
+  zVec3DOctreeDestroy( octree );
+  return zVec3DDataToOctree( this, octree, xmin, ymin, zmin, xmax, ymax, zmax, resolution );
+}
+#endif /* __cplusplus */
+
 #endif /* __ZEO_VEC3D_OCTREE_H__ */

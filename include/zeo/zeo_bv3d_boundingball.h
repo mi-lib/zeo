@@ -40,4 +40,8 @@ __ZEO_EXPORT int zVec3DDataBoundingBall(zVec3DData *pointdata, zSphere3D *bb, zV
 
 __END_DECLS
 
+#ifdef __cplusplus
+inline int zVec3DData::boundingBall(zSphere3D *bb, zVec3D **vp){ return zVec3DDataBoundingBall( this, bb, vp ); }
+#endif /* __cplusplus */
+
 #endif /* __ZEO_BV3D_BOUNDINGBALL_H__ */

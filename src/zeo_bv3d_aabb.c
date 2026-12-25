@@ -53,7 +53,7 @@ zAABox3D *zVec3DDataAABB(zVec3DData *data, zAABox3D *bb, zVec3D **vp)
 }
 
 /* bounding box of 3D points in a specified frame. */
-zAABox3D *zVec3DDataAABBXform(zVec3DData *data, zAABox3D *bb, zFrame3D *frame)
+zAABox3D *zVec3DDataAABBXform(zVec3DData *data, zAABox3D *bb, const zFrame3D *frame)
 {
   zVec3D *v, px;
 

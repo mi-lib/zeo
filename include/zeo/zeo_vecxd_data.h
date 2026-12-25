@@ -40,60 +40,68 @@
   zVec##XD##AddrListCell *ap
 
 #ifdef __cplusplus
-#define ZEO_VECXD_DATA_DEF_STRUCT(XD) \
-  ZEO_VECXD_DATA_METHOD_DEF_STRUCT( XD ); \
-  ZDEF_DECLED_STRUCT( __ZEO_CLASS_EXPORT, zVec##XD##Data ){ \
-    union __vec##XD##data { \
-      ZEO_VECXD_DATA_DEF_UNION_MEMBER( XD ); \
-      __vec##XD##data(){ this->array = NULL; } \
-    } data; \
-    union __vec##XD##data_pointer{ \
-      ZEO_VECXD_DATA_DEF_POINTER_MEMBER( XD ); \
-      __vec##XD##data_pointer(){ this->i = 0; } \
-    } pointer; \
-    const zVec##XD##DataMethod *method; \
-    zVec##XD##Data(); \
-    zVec##XD##Data(int capacity); \
-    zVec##XD##Data(zVec##XD *vec, int capacity); \
-    zVec##XD##Data(const zVec##XD##Array *array); \
-    zVec##XD##Data(const zVec##XD##List *list); \
-    zVec##XD##Data(const zVec##XD##AddrList *addrlist); \
-    ~zVec##XD##Data(); \
-    void destroy(){ this->method->destroy( this ); } \
-    int size(){ return this->method->size( this ); } \
-    int capacity(){ return this->method->capacity( this ); } \
-    bool isEmpty(){ return this->method->is_empty( this ); } \
-    bool add(const zVec##XD *v){ return this->method->add( this, v ); } \
-    void rewind(){ this->method->rewind( this ); } \
-    zVec##XD *peek(){ return this->method->peek( this ); } \
-    zVec##XD *fetch(){ return this->method->fetch( this ); } \
-    zVec##XD##Data *initArray(int capacity); \
-    zVec##XD##Data *initList(); \
-    zVec##XD##Data *initAddrList(); \
-    zVec##XD##Data *assignArrayDirect(zVec##XD *vec, int capacity); \
-    zVec##XD##Data *assignArray(const zVec##XD##Array *array); \
-    zVec##XD##Data *assignList(const zVec##XD##List *list); \
-    zVec##XD##Data *assignAddrList(const zVec##XD##AddrList *addrlist); \
-    bool toAddrList(zVec##XD##AddrList *addrlist); \
-    zVec##XD *find(const zVec##XD *point); \
-    bool xform(const zFrame##XD *frame, double scale, zVec##XD##Data *dest); \
-    double nearestNeighbor(const zVec##XD *point, zVec##XD **nn); \
-    zVec##XD##Data *vicinity(const zVec##XD *point, double radius, zVec##XD##Data *vicinity); \
-    const zVec##XD *supportMap(const zVec##XD *direction); \
-    void fprint(FILE *fp); \
-  }
+#define ZEO_VECXD_DATA_DEF_PROPERTY(XD) \
+  union __vec##XD##data { \
+    ZEO_VECXD_DATA_DEF_UNION_MEMBER( XD ); \
+    __vec##XD##data(){ this->array = NULL; } \
+  } data; \
+  union __vec##XD##data_pointer{ \
+    ZEO_VECXD_DATA_DEF_POINTER_MEMBER( XD ); \
+    __vec##XD##data_pointer(){ this->i = 0; } \
+  } pointer; \
+  const zVec##XD##DataMethod *method;
+/* C++ methods common to 2D/3D */
+#define ZEO_VECXD_DATA_DEF_CLASS_METHOD(XD) \
+  zVec##XD##Data(); \
+  zVec##XD##Data(int capacity); \
+  zVec##XD##Data(zVec##XD *vec, int capacity); \
+  zVec##XD##Data(const zVec##XD##Array *array); \
+  zVec##XD##Data(const zVec##XD##List *list); \
+  zVec##XD##Data(const zVec##XD##AddrList *addrlist); \
+  zVec##XD##Data(const zVec##XD##Data &) = delete; \
+  zVec##XD##Data(zVec##XD##Data &&src) noexcept; \
+  zVec##XD##Data &operator=(const zVec##XD##Data &) = delete; \
+  ~zVec##XD##Data(); \
+  void destroy(){ this->method->destroy( this ); } \
+  int size(){ return this->method->size( this ); } \
+  int capacity(){ return this->method->capacity( this ); } \
+  bool isEmpty(){ return this->method->is_empty( this ); } \
+  bool add(const zVec##XD *v){ return this->method->add( this, v ); } \
+  bool add(const zVec##XD &v){ return add( &v ); } \
+  void rewind(){ this->method->rewind( this ); } \
+  zVec##XD *peek(){ return this->method->peek( this ); } \
+  zVec##XD *fetch(){ return this->method->fetch( this ); } \
+  zVec##XD##Data *initArray(int capacity); \
+  zVec##XD##Data *initList(); \
+  zVec##XD##Data *initAddrList(); \
+  zVec##XD##Data *assignArrayDirect(zVec##XD *vec, int capacity); \
+  zVec##XD##Data *assignArray(const zVec##XD##Array *array); \
+  zVec##XD##Data *assignList(const zVec##XD##List *list); \
+  zVec##XD##Data *assignAddrList(const zVec##XD##AddrList *addrlist); \
+  bool toAddrList(zVec##XD##AddrList *addrlist); \
+  zVec##XD *find(const zVec##XD *point); \
+  zVec##XD *find(const zVec##XD &point){ return find( &point ); } \
+  bool xform(const zFrame##XD *frame, double scale, zVec##XD##Data *dest); \
+  bool xform(const zFrame##XD &frame, double scale, zVec##XD##Data *dest){ return xform( &frame, scale, dest ); } \
+  double nearestNeighbor(const zVec##XD *point, zVec##XD **nn); \
+  double nearestNeighbor(const zVec##XD &point, zVec##XD **nn){ return nearestNeighbor( &point, nn ); } \
+  const zVec##XD *nearestNeighbor(const zVec##XD *point){ zVec##XD *nn; nearestNeighbor( point, &nn ); return nn; } \
+  const zVec##XD *nearestNeighbor(const zVec##XD &point){ return nearestNeighbor( &point ); } \
+  zVec##XD##Data *vicinity(const zVec##XD *point, double radius, zVec##XD##Data *vicinity); \
+  zVec##XD##Data *vicinity(const zVec##XD &point, double radius, zVec##XD##Data *vicinitydata){ return vicinity( &point, radius, vicinitydata ); } \
+  const zVec##XD *supportMap(const zVec##XD *direction); \
+  const zVec##XD *supportMap(const zVec##XD &direction){ return supportMap( &direction ); } \
+  void fprint(FILE *fp = stdout); \
+  void valueFPrint(FILE *fp = stdout);
 #else
-#define ZEO_VECXD_DATA_DEF_STRUCT(XD) \
-  ZEO_VECXD_DATA_METHOD_DEF_STRUCT( XD ); \
-  ZDEF_DECLED_STRUCT( __ZEO_CLASS_EXPORT, zVec##XD##Data ){ \
-    union{ \
-      ZEO_VECXD_DATA_DEF_UNION_MEMBER( XD ); \
-    } data; \
-    union{ \
-      ZEO_VECXD_DATA_DEF_POINTER_MEMBER( XD ); \
-    } pointer; \
-    const zVec##XD##DataMethod *method; \
-  }
+#define ZEO_VECXD_DATA_DEF_PROPERTY(XD) \
+  union{ \
+    ZEO_VECXD_DATA_DEF_UNION_MEMBER( XD ); \
+  } data; \
+  union{ \
+    ZEO_VECXD_DATA_DEF_POINTER_MEMBER( XD ); \
+  } pointer; \
+  const zVec##XD##DataMethod *method;
 #endif /* __cplusplus */
 
 #define zVecXDDataDestroy(data)  (data)->method->destroy( data )
@@ -592,26 +600,31 @@
   _ZEO_VECXD_DATA_DEF_STATIC_METHOD(XD) \
   __END_DECLS \
   zVec##XD##Data::zVec##XD##Data(){ this->method = &zeo_vec##XD##_data_method_dummy; } \
-  zVec##XD##Data::zVec##XD##Data(int capacity){ initArray( capacity ); } \
-  zVec##XD##Data::zVec##XD##Data(zVec##XD *vec, int capacity){ assignArrayDirect( vec, capacity ); } \
-  zVec##XD##Data::zVec##XD##Data(const zVec##XD##Array *array){ assignArray( array ); } \
-  zVec##XD##Data::zVec##XD##Data(const zVec##XD##List *list){ assignList( list ); } \
-  zVec##XD##Data::zVec##XD##Data(const zVec##XD##AddrList *addrlist){ assignAddrList( addrlist ); } \
+  zVec##XD##Data::zVec##XD##Data(int capacity){ zVec##XD##DataInitArray( this, capacity ); } \
+  zVec##XD##Data::zVec##XD##Data(zVec##XD *vec, int capacity){ zVec##XD##DataAssignArrayDirect( this, vec, capacity ); } \
+  zVec##XD##Data::zVec##XD##Data(const zVec##XD##Array *array){ zVec##XD##DataAssignArray( this, array ); } \
+  zVec##XD##Data::zVec##XD##Data(const zVec##XD##List *list){ zVec##XD##DataAssignList( this, list ); } \
+  zVec##XD##Data::zVec##XD##Data(const zVec##XD##AddrList *addrlist){ zVec##XD##DataAssignAddrList( this, addrlist ); } \
+  zVec##XD##Data::zVec##XD##Data(zVec##XD##Data &&src) noexcept : data(src.data), pointer(src.pointer), method(src.method) { \
+    src.data.array = NULL; \
+    src.method = &zeo_vec##XD##_data_method_dummy; \
+  } \
   zVec##XD##Data::~zVec##XD##Data(){ this->destroy(); } \
-  zVec##XD##Data *zVec##XD##Data::initArray(int capacity){ return zVec##XD##DataInitArray( this, capacity ); } \
-  zVec##XD##Data *zVec##XD##Data::initList(){ return zVec##XD##DataInitList( this ); } \
-  zVec##XD##Data *zVec##XD##Data::initAddrList(){ return zVec##XD##DataInitAddrList( this ); } \
-  zVec##XD##Data *zVec##XD##Data::assignArrayDirect(zVec##XD *vec, int capacity){ return zVec##XD##DataAssignArrayDirect( this, vec, capacity ); } \
-  zVec##XD##Data *zVec##XD##Data::assignArray(const zVec##XD##Array *array){ return zVec##XD##DataAssignArray( this, array ); } \
-  zVec##XD##Data *zVec##XD##Data::assignList(const zVec##XD##List *list){ return zVec##XD##DataAssignList( this, list ); } \
-  zVec##XD##Data *zVec##XD##Data::assignAddrList(const zVec##XD##AddrList *list){ return zVec##XD##DataAssignAddrList( this, list ); } \
-  bool zVec##XD##Data::toAddrList(zVec##XD##AddrList *addrlist){ return zVec##XD##DataToAddrList( this, addrlist ); } \
+  zVec##XD##Data *zVec##XD##Data::initArray(int capacity){ this->destroy(); return zVec##XD##DataInitArray( this, capacity ); } \
+  zVec##XD##Data *zVec##XD##Data::initList(){ this->destroy(); return zVec##XD##DataInitList( this ); } \
+  zVec##XD##Data *zVec##XD##Data::initAddrList(){ this->destroy(); return zVec##XD##DataInitAddrList( this ); } \
+  zVec##XD##Data *zVec##XD##Data::assignArrayDirect(zVec##XD *vec, int capacity){ this->destroy(); return zVec##XD##DataAssignArrayDirect( this, vec, capacity ); } \
+  zVec##XD##Data *zVec##XD##Data::assignArray(const zVec##XD##Array *array){ this->destroy(); return zVec##XD##DataAssignArray( this, array ); } \
+  zVec##XD##Data *zVec##XD##Data::assignList(const zVec##XD##List *list){ this->destroy(); return zVec##XD##DataAssignList( this, list ); } \
+  zVec##XD##Data *zVec##XD##Data::assignAddrList(const zVec##XD##AddrList *list){ this->destroy(); return zVec##XD##DataAssignAddrList( this, list ); } \
+  bool zVec##XD##Data::toAddrList(zVec##XD##AddrList *addrlist){ zVec##XD##AddrListDestroy( addrlist ); return zVec##XD##DataToAddrList( this, addrlist ); } \
   zVec##XD *zVec##XD##Data::find(const zVec##XD *point){ return zVec##XD##DataFind( this, point ); } \
-  bool zVec##XD##Data::xform(const zFrame##XD *frame, double scale, zVec##XD##Data *dest){ return zVec##XD##DataXform( this, frame, scale, dest ); } \
+  bool zVec##XD##Data::xform(const zFrame##XD *frame, double scale, zVec##XD##Data *dest){ dest->destroy(); return zVec##XD##DataXform( this, frame, scale, dest ); } \
   double zVec##XD##Data::nearestNeighbor(const zVec##XD *point, zVec##XD **nn){ return zVec##XD##DataNN( this, point, nn ); } \
-  zVec##XD##Data *zVec##XD##Data::vicinity(const zVec##XD *point, double radius, zVec##XD##Data *vicinity){ return zVec##XD##DataVicinity( this, point, radius, vicinity ); } \
+  zVec##XD##Data *zVec##XD##Data::vicinity(const zVec##XD *point, double radius, zVec##XD##Data *vicinity){ vicinity->destroy(); return zVec##XD##DataVicinity( this, point, radius, vicinity ); } \
   const zVec##XD *zVec##XD##Data::supportMap(const zVec##XD *direction){ return zVec##XD##DataSupportMap( this, direction ); } \
-  void zVec##XD##Data::fprint(FILE *fp){ zVec##XD##DataFPrint( fp, this ); }
+  void zVec##XD##Data::fprint(FILE *fp){ zVec##XD##DataFPrint( fp, this ); } \
+  void zVec##XD##Data::valueFPrint(FILE *fp){ zVec##XD##DataValueFPrint( fp, this ); }
 #else
 #define ZEO_VECXD_DATA_DEF_STATIC_METHOD(XD) _ZEO_VECXD_DATA_DEF_STATIC_METHOD(XD)
 #endif /* __cplusplus */

@@ -36,7 +36,6 @@ zVec3DData *zVec3DDataNormalVec_Tree(zVec3DData *pointdata, double radius, zVec3
   zVec3DDataInitList( normaldata );
   zVec3DDataRewind( pointdata );
   while( ( v = zVec3DDataFetch( pointdata ) ) ){
-    zVec3DDataInitAddrList( &vicinity );
     if( !zVec3DTreeVicinity( &tree, v, radius, &vicinity ) ||
         !zVec3DDataAdd( normaldata, _zVec3DDataNormalVecFromVicinity( &vicinity, v, &center, &normal ) ) ){
       zVec3DDataDestroy( &vicinity );
@@ -65,7 +64,6 @@ zVec3DData *zVec3DDataNormalVec_Octree(zVec3DData *pointdata, double radius, zVe
   zVec3DDataInitList( normaldata );
   zVec3DDataRewind( pointdata );
   while( ( v = zVec3DDataFetch( pointdata ) ) ){
-    zVec3DDataInitAddrList( &vicinity );
     if( !zVec3DOctreeVicinity( &octree, v, radius, &vicinity ) ||
         !zVec3DDataAdd( normaldata, _zVec3DDataNormalVecFromVicinity( &vicinity, v, &center, &normal ) ) ){
       zVec3DDataDestroy( &vicinity );

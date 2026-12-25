@@ -88,4 +88,19 @@ __ZEO_EXPORT zPlane3D *zVec3DDataMeanPlane(zVec3DData *data, zVec3D *center, zPl
 
 __END_DECLS
 
+#ifdef __cplusplus
+inline zVec3D *zVec3DData::barycenter(zVec3D *center){ return zVec3DDataBarycenter( this, center ); }
+inline zVec3D zVec3DData::barycenter(){ zVec3D center; zVec3DDataBarycenter( this, &center ); return center; }
+inline bool zVec3DData::cov(const zVec3D *center, zMat3D *cov){ return zVec3DDataCov( this, center, cov ); }
+inline bool zVec3DData::cov(const zVec3D &center, zMat3D *cov){ return zVec3DDataCov( this, &center, cov ); }
+inline bool zVec3DData::baryCov(zVec3D *center, zMat3D *cov){ return zVec3DDataBaryCov( this, center, cov ); }
+inline bool zVec3DData::pca(const zVec3D *center, double eval[3], zVec3D evec[3]){ return zVec3DDataPCA( this, center, eval, evec ); }
+inline bool zVec3DData::pca(const zVec3D &center, double eval[3], zVec3D evec[3]){ return zVec3DDataPCA( this, &center, eval, evec ); }
+inline bool zVec3DData::baryPCA(zVec3D *center, double eval[3], zVec3D evec[3]){ return zVec3DDataBaryPCA( this, center, eval, evec ); }
+inline zFrame3D *zVec3DData::pcaFrame(zFrame3D *frame){ return zVec3DDataPCAFrame( this, frame ); }
+inline zVec3D *zVec3DData::meanNormal(const zVec3D *center, zVec3D *normal){ return zVec3DDataMeanNormal( this, center, normal ); }
+inline zVec3D *zVec3DData::meanNormal(const zVec3D &center, zVec3D *normal){ return zVec3DDataMeanNormal( this, &center, normal ); }
+inline zPlane3D *zVec3DData::meanPlane(zVec3D *center, zPlane3D *plane){ return zVec3DDataMeanPlane( this, center, plane ); }
+#endif /* __cplusplus */
+
 #endif /* __ZEO_VEC3D_PCA_H__ */

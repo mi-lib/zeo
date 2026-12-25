@@ -194,4 +194,8 @@ inline void zVec3DTree::fprint(FILE *fp) const { zVec3DTreeFPrint( fp, this ); }
 inline void zVec3DTree::valueFPrint(FILE *fp) const { zVec3DTreeValueFPrint( fp, this ); }
 #endif /* __cplusplus */
 
+#ifdef __cplusplus
+inline zVec3DTree *zVec3DData::toTree(zVec3DTree *tree){ return tree->fromData( this ); }
+#endif /* __cplusplus */
+
 #endif /* __ZEO_VEC3D_TREE_H__ */

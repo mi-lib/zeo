@@ -83,4 +83,9 @@ __ZEO_EXPORT void zVoronoi2DListFPrint(FILE *fp, zVoronoi2DList *vl);
 
 __END_DECLS
 
+#ifdef __cplusplus
+inline bool zVec2DData::delaunayTriangulate(zDelaunayTri2DList *tl){ zDelaunayTri2DListDestroy( tl ); return zVec2DDataDelaunayTriangulate( this, tl ); }
+inline bool zVec2DData::voronoiDiagram(zVoronoi2DList *vl){ zVoronoi2DListDestroy( vl ); return zVec2DDataVoronoiDiagram( this, vl ); }
+#endif /* __cplusplus */
+
 #endif /* __ZEO_VORONOI2D_H__ */

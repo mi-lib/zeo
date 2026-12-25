@@ -22,4 +22,8 @@ __ZEO_EXPORT zBox3D *zVec3DDataOBB(zVec3DData *data, zBox3D *obb);
 
 __END_DECLS
 
+#ifdef __cplusplus
+inline zBox3D *zVec3DData::obb(zBox3D *obb){ return zVec3DDataOBB( this, obb ); }
+#endif /* __cplusplus */
+
 #endif /* __ZEO_BV3D_OBB_H__ */
