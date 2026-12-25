@@ -33,6 +33,16 @@ void zMultiShape3DDestroy(zMultiShape3D *ms)
   zArrayFree( zMultiShape3DTextureArray(ms) );
 }
 
+/* find the clone of a texture referred to by a shape. A texture out of the original multiple shapes is shared. */
+static zTexture *_zMultiShape3DFindClonedTexture(const zMultiShape3D *org, const zMultiShape3D *cln, zTexture *texture)
+{
+  int i;
+
+  for( i=0; i<zMultiShape3DTextureNum(org); i++ )
+    if( texture == zMultiShape3DTexture(org,i) ) return zMultiShape3DTexture(cln,i);
+  return texture;
+}
+
 /* clone multiple shapes. */
 zMultiShape3D *zMultiShape3DClone(const zMultiShape3D *org)
 {
@@ -58,10 +68,13 @@ zMultiShape3D *zMultiShape3DClone(const zMultiShape3D *org)
   /* shape array */
   zMultiShape3DAllocShapeArray( cln, zMultiShape3DShapeNum(org) );
   if( zMultiShape3DShapeNum(cln) != zMultiShape3DShapeNum(org) ) return NULL;
-  for( i=0; i<zMultiShape3DShapeNum(cln); i++ )
+  for( i=0; i<zMultiShape3DShapeNum(cln); i++ ){
     if( !zShape3DClone( zMultiShape3DShape(org,i), zMultiShape3DShape(cln,i),
           zMultiShape3DOptic( cln, zShape3DOptic(zMultiShape3DShape(org,i)) - zMultiShape3DOpticBuf(org) ) ) )
       return NULL;
+    zShape3DSetTexture( zMultiShape3DShape(cln,i),
+      _zMultiShape3DFindClonedTexture( org, cln, zShape3DTexture(zMultiShape3DShape(org,i)) ) );
+  }
   return cln;
 }
 

@@ -15,7 +15,18 @@ enum{
   ZTEXTURE_BUMP,
 };
 
-/*! \struct a texture class */
+/*! \struct zTexture
+ * \brief texture class
+ *
+ * In C++, zTexture(nc,nt) allocates \a nc coordinates and \a nt triangular faces (see zTextureAlloc()),
+ * and the destructor destroys the texture. It throws std::invalid_argument if \a nc or \a nt is not
+ * positive, and std::bad_alloc if it fails to allocate memory. A texture cannot be copied, while it can
+ * be moved and cloned. The methods return the same with the corresponding functions, where alloc() frees
+ * the previous coordinates and faces in advance, clone() and fromZTK() destroy the previous texture in
+ * advance, and init() does not free anything.
+ * \note
+ * An array of textures does not destroy the textures in it. See zMultiShape3DDestroy().
+ */
 ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zTexture ){
   Z_NAMED_CLASS;
   uint id;           /*!< \brief identifier (for visualization) */
@@ -27,6 +38,31 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zTexture ){
   int width;         /*!< \brief width of the texture image */
   int height;        /*!< \brief height of the texture image */
   double depth;      /*!< \brief depth of bumps (for bump mapping only) */
+#ifdef __cplusplus
+  zTexture();
+  zTexture(int nc, int nt);
+  zTexture(const zTexture &) = delete;
+  zTexture(zTexture &&src) noexcept;
+  zTexture &operator=(const zTexture &) = delete;
+  ~zTexture();
+  zTexture *init();
+  zTexture *alloc(int nc, int nt);
+  void destroy();
+  zTexture *clone(const zTexture *org);
+  zTexture *clone(const zTexture &org);
+  int coordNum() const;
+  int faceNum() const;
+  zVec2D *setCoord(int i, double u, double v);
+  zTri2D *setFace(int i, const zVec2D *v1, const zVec2D *v2, const zVec2D *v3);
+  bool readFile(const char *filename);
+  bool bumpReadFile(const char *filename);
+  zTexture *fromZTK(ZTK *ztk);
+  void fprintZTK(FILE *fp = stdout) const;
+  static void setReadFunc(bool (* func)(zTexture *, const char *));
+  static bool readFuncIsAssigned();
+  static void setBumpReadFunc(bool (* func)(zTexture *, const char *));
+  static bool bumpReadFuncIsAssigned();
+#endif /* __cplusplus */
 };
 
 __BEGIN_DECLS
@@ -75,7 +111,13 @@ __ZEO_EXPORT zTri2D *zTextureSetFace(zTexture *texture, int i, const zVec2D *v1,
 /*! \brief destroy a texture */
 __ZEO_EXPORT void zTextureDestroy(zTexture *texture);
 
-/*! \brief clone a texture */
+/*! \brief clone a texture.
+ *
+ * zTextureClone() clones a texture \a org to another \a cln. The faces of \a cln refer to the
+ * coordinates of \a cln. The identifiers for visualization are shared by \a org and \a cln.
+ * \return
+ * zTextureClone() returns a pointer \a cln, or the null pointer if it fails to allocate memory.
+ */
 __ZEO_EXPORT zTexture *zTextureClone(const zTexture *org, zTexture *cln);
 
 /* bump mapping */
@@ -114,5 +156,56 @@ __ZEO_EXPORT void zTextureFPrintZTK(FILE *fp, const zTexture *texture);
 ZEDA_DEF_ARRAY_CLASS( zTextureArray, zTexture );
 
 __END_DECLS
+
+#ifdef __cplusplus
+/* C++ methods */
+inline zTexture::zTexture(){ zTextureInit( this ); }
+inline zTexture::zTexture(int nc, int nt) : zTexture(){
+  if( nc < 1 || nt < 1 ) throw std::invalid_argument( "zTexture: invalid number of coordinates or faces" );
+  if( !zTextureAlloc( this, nc, nt ) ) throw std::bad_alloc();
+}
+inline zTexture::zTexture(zTexture &&src) noexcept : zTexture(){
+  zNameSetPtr( this, zNamePtr(&src) );
+  id = src.id;
+  id_bump = src.id_bump;
+  type = src.type;
+  filename = src.filename;
+  zArrayMove( &src.coord, &coord );
+  zArrayMove( &src.face, &face );
+  width = src.width;
+  height = src.height;
+  depth = src.depth;
+  zTextureInit( &src );
+}
+inline zTexture::~zTexture(){ zTextureDestroy( this ); }
+inline zTexture *zTexture::init(){ zTextureInit( this ); return this; }
+inline zTexture *zTexture::alloc(int nc, int nt){
+  zArrayFree( &coord );
+  zArrayFree( &face );
+  return zTextureAlloc( this, nc, nt );
+}
+inline void zTexture::destroy(){ zTextureDestroy( this ); }
+inline zTexture *zTexture::clone(const zTexture *org){
+  if( org == this ) return this;
+  zTextureDestroy( this );
+  return zTextureClone( org, this );
+}
+inline zTexture *zTexture::clone(const zTexture &org){ return clone( &org ); }
+inline int zTexture::coordNum() const { return zTextureCoordNum( this ); }
+inline int zTexture::faceNum() const { return zTextureFaceNum( this ); }
+inline zVec2D *zTexture::setCoord(int i, double u, double v){ return zTextureSetCoord( this, i, u, v ); }
+inline zTri2D *zTexture::setFace(int i, const zVec2D *v1, const zVec2D *v2, const zVec2D *v3){ return zTextureSetFace( this, i, v1, v2, v3 ); }
+inline bool zTexture::readFile(const char *filename){ return zTextureReadFile( this, filename ); }
+inline bool zTexture::bumpReadFile(const char *filename){ return zTextureBumpReadFile( this, filename ); }
+inline zTexture *zTexture::fromZTK(ZTK *ztk){
+  zTextureDestroy( this );
+  return zTextureFromZTK( this, ztk );
+}
+inline void zTexture::fprintZTK(FILE *fp) const { zTextureFPrintZTK( fp, this ); }
+inline void zTexture::setReadFunc(bool (* func)(zTexture *, const char *)){ zTextureSetReadFunc( func ); }
+inline bool zTexture::readFuncIsAssigned(){ return zTextureReadFuncIsAssigned(); }
+inline void zTexture::setBumpReadFunc(bool (* func)(zTexture *, const char *)){ zTextureSetBumpReadFunc( func ); }
+inline bool zTexture::bumpReadFuncIsAssigned(){ return zTextureBumpReadFuncIsAssigned(); }
+#endif /* __cplusplus */
 
 #endif /* __ZEO_RENDER_TEXTURE_H__ */

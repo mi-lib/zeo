@@ -45,17 +45,43 @@ void zTextureDestroy(zTexture *texture)
   zTextureInit( texture );
 }
 
+/* clone coordinates and faces of a texture, where faces are made to refer to the cloned coordinates. */
+static bool _zTextureCloneCoordFace(const zTexture *org, zTexture *cln)
+{
+  zVec2D *vert;
+  int i, j, k;
+
+  zArrayAlloc( &cln->coord, zVec2D, zTextureCoordNum(org) );
+  zArrayAlloc( &cln->face, zTri2D, zTextureFaceNum(org) );
+  if( zTextureCoordNum(cln) != zTextureCoordNum(org) || zTextureFaceNum(cln) != zTextureFaceNum(org) ) return false;
+  for( i=0; i<zTextureCoordNum(org); i++ )
+    zVec2DCopy( zTextureCoord(org,i), zTextureCoord(cln,i) );
+  for( i=0; i<zTextureFaceNum(org); i++ )
+    for( j=0; j<3; j++ ){
+      vert = zTextureFaceCoord(org,i,j);
+      if( vert && zTextureCoordNum(org) > 0 &&
+          vert >= zTextureCoordBuf(org) && vert <= zArrayHead(&org->coord) ){
+        k = vert - zTextureCoordBuf(org);
+        vert = zTextureCoord(cln,k);
+      }
+      zTri2DSetVert( zTextureFace(cln,i), j, vert );
+    }
+  return true;
+}
+
 /* clone a texture */
 zTexture *zTextureClone(const zTexture *org, zTexture *cln)
 {
   zTextureInit( cln );
   if( zNamePtr(org) && !zNameSet( cln, zNamePtr(org) ) ) goto FAILURE;
   cln->id = org->id;
+  cln->id_bump = org->id_bump;
   cln->type = org->type;
-  cln->filename = zStrClone( org->filename );
-  zArrayAlloc( &cln->coord, zVec2D, zTextureCoordNum(org) );
-  zArrayAlloc( &cln->face, zTri2D, zTextureFaceNum(org) );
-  if( !cln->filename || !cln->coord.buf || !cln->face.buf ) goto FAILURE;
+  if( org->filename && !( cln->filename = zStrClone( org->filename ) ) ) goto FAILURE;
+  if( !_zTextureCloneCoordFace( org, cln ) ) goto FAILURE;
+  cln->width = org->width;
+  cln->height = org->height;
+  cln->depth = org->depth;
   return cln;
 
  FAILURE:
@@ -112,15 +138,18 @@ static void *_zTextureFaceFromZTK(void *obj, int i, void *arg, ZTK *ztk)
 {
   int i0, i1, i2;
 
-  if( ( i0 = ZTKInt(ztk) ) >= zTextureCoordNum((zTexture*)obj) ){
+  i0 = ZTKInt( ztk );
+  if( !zArrayPosIsValid( &((zTexture*)obj)->coord, i0 ) ){
     ZRUNERROR( ZEO_ERR_TEXTURE_INVALID_COORD_ID, i0 );
     return NULL;
   }
-  if( ( i1 = ZTKInt(ztk) ) >= zTextureCoordNum((zTexture*)obj) ){
+  i1 = ZTKInt( ztk );
+  if( !zArrayPosIsValid( &((zTexture*)obj)->coord, i1 ) ){
     ZRUNERROR( ZEO_ERR_TEXTURE_INVALID_COORD_ID, i1 );
     return NULL;
   }
-  if( ( i2 = ZTKInt(ztk) ) >= zTextureCoordNum((zTexture*)obj) ){
+  i2 = ZTKInt( ztk );
+  if( !zArrayPosIsValid( &((zTexture*)obj)->coord, i2 ) ){
     ZRUNERROR( ZEO_ERR_TEXTURE_INVALID_COORD_ID, i2 );
     return NULL;
   }
@@ -137,6 +166,7 @@ static bool _zTextureNameFPrintZTK(FILE *fp, int i, const void *obj){
 }
 
 static bool _zTextureFileFPrintZTK(FILE *fp, int i, const void *obj){
+  if( !((zTexture*)obj)->filename ) return false;
   fprintf( fp, "%s\n", ((zTexture*)obj)->filename );
   return true;
 }
@@ -182,6 +212,7 @@ zTexture *zTextureFromZTK(zTexture *texture, ZTK *ztk)
       zTextureFaceNum(texture) != num_face ) return NULL;
   /* vertices & faces */
   if( !_ZTKEvalKey( texture, NULL, ztk, __ztk_prp_texture ) ) return NULL;
+  if( !texture->filename ) return texture;
   switch( texture->type ){
   case ZTEXTURE_COLOR:
     if( !zTextureReadFile( texture, texture->filename ) )
