@@ -60,20 +60,8 @@ ZEO_ELEM_EDGEXD_CREATE( 2D )
 /* path vector of a 2D edge. */
 ZEO_ELEM_EDGEXD_CALC_VEC( 2D )
 
-/* TO BE REMOVED. */
-/* a set of unit edge direction vector and displacement vector. */
-_ZEO_ELEM_EDGEXD_PROJ_SET( 2D )
-
-/* TO BE REMOVED. */
-/* project a point to a 2D edge. */
-ZEO_ELEM_EDGEXD_PROJ_POINT( 2D )
-
 /* distance between a point and a 2D edge. */
 ZEO_ELEM_EDGEXD_DIST_FROM_POINT( 2D )
-
-/* TO BE REMOVED. */
-/* check if a point is on the identical line with a 2D edge. */
-ZEO_ELEM_EDGEXD_POINT_IS_ON_LINE( 2D )
 
 /* check if a point is on a 2D edge. */
 ZEO_ELEM_EDGEXD_POINT_IS_ON( 2D )
@@ -180,27 +168,45 @@ static bool _zTri2DClosestFromOrigin_TestEdge(const zVec2D *vert0, const zVec2D 
   return false;
 }
 
-/* the closest point from the origin to a 2D triangle. */
+/* twice the signed area of a triangle composed of the origin and two 2D points, which is computed from
+ * the difference vector of the points to avoid the cancellation. */
+static double _zTri2DClosestFromOrigin_Area(const zVec2D *vert0, const zVec2D *vert1)
+{
+  zVec2D e;
+
+  _zVec2DSub( vert1, vert0, &e );
+  return _zVec2DOuterProd( vert0, &e );
+}
+
+/* the closest point from the origin to a 2D triangle.
+ * all edges are tested if the area of the triangle is within the rounding error, since the signs of the
+ * coefficients are not reliable. */
 double zTri2DClosestFromOrigin(const zVec2D *vert0, const zVec2D *vert1, const zVec2D *vert2, double *s0, double *s1, double *s2, zVec2D *closestpoint)
 {
-  double inv_det, dist_min = HUGE_VAL;
+  zVec2D e1, e2;
+  double det, dist_min = HUGE_VAL;
   double s[3][3];
   int edge_case = -1;
+  bool is_degenerate;
 
-  *s0 = _zVec2DOuterProd( vert1, vert2 );
-  *s1 = _zVec2DOuterProd( vert2, vert0 );
-  *s2 = _zVec2DOuterProd( vert0, vert1 );
-  inv_det = 1.0 / ( *s0 + *s1 + *s2 );
-  *s0 *= inv_det;
-  *s1 *= inv_det;
-  *s2 *= inv_det;
-  if( *s0 < 0 && _zTri2DClosestFromOrigin_TestEdge( vert1, vert2, &s[0][1], &s[0][2], &s[0][0], closestpoint, &dist_min ) )
+  _zVec2DSub( vert1, vert0, &e1 );
+  _zVec2DSub( vert2, vert0, &e2 );
+  det = _zVec2DOuterProd( &e1, &e2 );
+  is_degenerate = !( fabs( det ) > ZEO_ELEM_DEGENERATE_RTOL * zVec2DNorm(&e1) * zVec2DNorm(&e2) );
+  *s0 = _zTri2DClosestFromOrigin_Area( vert1, vert2 );
+  *s1 = _zTri2DClosestFromOrigin_Area( vert2, vert0 );
+  *s2 = _zTri2DClosestFromOrigin_Area( vert0, vert1 );
+  if( ( is_degenerate || *s0 * det < 0 ) && _zTri2DClosestFromOrigin_TestEdge( vert1, vert2, &s[0][1], &s[0][2], &s[0][0], closestpoint, &dist_min ) )
     edge_case = 0;
-  if( *s1 < 0 && _zTri2DClosestFromOrigin_TestEdge( vert2, vert0, &s[1][2], &s[1][0], &s[1][1], closestpoint, &dist_min ) )
+  if( ( is_degenerate || *s1 * det < 0 ) && _zTri2DClosestFromOrigin_TestEdge( vert2, vert0, &s[1][2], &s[1][0], &s[1][1], closestpoint, &dist_min ) )
     edge_case = 1;
-  if( *s2 < 0 && _zTri2DClosestFromOrigin_TestEdge( vert0, vert1, &s[2][0], &s[2][1], &s[2][2], closestpoint, &dist_min ) )
+  if( ( is_degenerate || *s2 * det < 0 ) && _zTri2DClosestFromOrigin_TestEdge( vert0, vert1, &s[2][0], &s[2][1], &s[2][2], closestpoint, &dist_min ) )
     edge_case = 2;
   if( edge_case == -1 ){
+    det = *s0 + *s1 + *s2;
+    *s0 /= det;
+    *s1 /= det;
+    *s2 /= det;
     zVec2DZero( closestpoint );
     return 0;
   }

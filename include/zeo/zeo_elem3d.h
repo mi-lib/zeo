@@ -12,8 +12,22 @@
 
 /*! \struct zLine3D
  * \brief 3D line class.
+ *
+ * In C++, the methods do the same with the corresponding functions. Note that a line refers to
+ * the given passing point by a pointer. Keep the point while it is used.
  */
-ZEO_ELEM_LINEXD_DEF_STRUCT( 3D );
+ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zLine3D ){
+  ZEO_ELEM_LINEXD_DEF_PROPERTY( 3D )
+#ifdef __cplusplus
+  ZEO_ELEM_LINEXD_DEF_CLASS_METHOD( 3D )
+  void commonPerpEnd(const zLine3D *line, zVec3D *p1, zVec3D *p2) const;
+  void commonPerpEnd(const zLine3D &line, zVec3D *p1, zVec3D *p2) const;
+  zLine3D *commonPerp(const zLine3D *line, zVec3D *org, zLine3D *commonperp) const;
+  zLine3D *commonPerp(const zLine3D &line, zVec3D *org, zLine3D *commonperp) const;
+  double distanceFromLine(const zLine3D *line) const;
+  double distanceFromLine(const zLine3D &line) const;
+#endif /* __cplusplus */
+};
 
 __BEGIN_DECLS
 
@@ -48,10 +62,28 @@ __ZEO_EXPORT double zDistLine3DLine3D(const zLine3D *line1, const zLine3D *line2
 
 __END_DECLS
 
+#ifdef __cplusplus
+ZEO_ELEM_LINEXD_DEF_METHOD( 3D )
+inline void zLine3D::commonPerpEnd(const zLine3D *line, zVec3D *p1, zVec3D *p2) const { zLine3DCommonPerpEnd( this, line, p1, p2 ); }
+inline void zLine3D::commonPerpEnd(const zLine3D &line, zVec3D *p1, zVec3D *p2) const { zLine3DCommonPerpEnd( this, &line, p1, p2 ); }
+inline zLine3D *zLine3D::commonPerp(const zLine3D *line, zVec3D *org, zLine3D *commonperp) const { return zLine3DCommonPerp( this, line, org, commonperp ); }
+inline zLine3D *zLine3D::commonPerp(const zLine3D &line, zVec3D *org, zLine3D *commonperp) const { return zLine3DCommonPerp( this, &line, org, commonperp ); }
+inline double zLine3D::distanceFromLine(const zLine3D *line) const { return zDistLine3DLine3D( this, line ); }
+inline double zLine3D::distanceFromLine(const zLine3D &line) const { return zDistLine3DLine3D( this, &line ); }
+#endif /* __cplusplus */
+
 /*! \struct zEdge3D
  * \brief 3D edge class.
+ *
+ * In C++, the methods do the same with the corresponding functions. Note that an edge refers to
+ * the given vertices by pointers. Keep the vertices while it is used.
  */
-ZEO_ELEM_EDGEXD_DEF_STRUCT( 3D );
+ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zEdge3D ){
+  ZEO_ELEM_EDGEXD_DEF_PROPERTY( 3D )
+#ifdef __cplusplus
+  ZEO_ELEM_EDGEXD_DEF_CLASS_METHOD( 3D )
+#endif /* __cplusplus */
+};
 
 __BEGIN_DECLS
 
@@ -90,23 +122,15 @@ __ZEO_EXPORT ZEO_ELEM_EDGEXD_CALC_VEC_PROTOTYPE( 3D );
 
 /*! \brief distance between a point and a 3D edge.
  *
- * zEdge3DProjPoint() finds the projection of a given 3D point \a p onto
- * a 3D edge \a e. The result is put into \a cp.
- *
- * zEdge3DDistFromPoint() calculates a distance between an edge \a e and a
- * point \a p. \a e is regarded as an infinite-length edge, namely, it
- * returns the length of the perpendicular from \a p to \a e.
+ * zEdge3DDistFromPoint() calculates the distance from a point \a point to an edge \a edge, namely,
+ * the distance from \a point to the closest point on \a edge. When the perpendicular from \a point
+ * to \a edge is not on \a edge, it is the distance to the contiguous endpoint of \a edge.
  * \return
- * zEdge3DDistFromPoint() returns the distance calculated, nameyl, the length
- * of the perpendicular from \a p to \a e.
+ * zEdge3DDistFromPoint() returns the distance between \a point and \a edge.
+ * \sa
+ * zEdge3DClosest
  */
-/* TO BE REMOVED. */
-__ZEO_EXPORT ZEO_ELEM_EDGEXD_PROJ_POINT_PROTOTYPE( 3D );
 __ZEO_EXPORT ZEO_ELEM_EDGEXD_DIST_FROM_POINT_PROTOTYPE( 3D );
-
-/* TO BE REMOVED. */
-/*! \brief check if a point is on the identical line with a 3D edge. */
-__ZEO_EXPORT ZEO_ELEM_EDGEXD_POINT_IS_ON_LINE_PROTOTYPE( 3D );
 
 /*! \brief check if a point is on a 3D edge. */
 __ZEO_EXPORT ZEO_ELEM_EDGEXD_POINT_IS_ON_PROTOTYPE( 3D );
@@ -167,12 +191,32 @@ __ZEO_EXPORT ZEO_ELEM_EDGEXD_FPRINT_PROTOTYPE( 3D );
 
 __END_DECLS
 
+#ifdef __cplusplus
+ZEO_ELEM_EDGEXD_DEF_METHOD( 3D )
+#endif /* __cplusplus */
+
 /*! \struct zPlane3D
  * \brief 3D plane class.
+ *
+ * In C++, the methods do the same with the corresponding functions. Note that a plane refers to
+ * the given passing point by a pointer. Keep the point while it is used.
  */
 ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zPlane3D ){
   zVec3D *origin; /*!< original point */
   zVec3D norm;    /*!< normal vector */
+#ifdef __cplusplus
+  zPlane3D();
+  zPlane3D *init();
+  zPlane3D *create(const zVec3D *point, const zVec3D *normal);
+  zPlane3D *create(const zVec3D *point, const zVec3D &normal);
+  double distanceFromPoint(const zVec3D *point) const;
+  double distanceFromPoint(const zVec3D &point) const;
+  bool pointIsOn(const zVec3D *point, double margin = zTOL) const;
+  bool pointIsOn(const zVec3D &point, double margin = zTOL) const;
+  double projPoint(const zVec3D *point, zVec3D *projection) const;
+  double projPoint(const zVec3D &point, zVec3D *projection) const;
+  void fprint(FILE *fp = stdout) const;
+#endif /* __cplusplus */
 };
 
 __BEGIN_DECLS
@@ -242,12 +286,55 @@ __ZEO_EXPORT void zPlane3DFPrint(FILE *fp, const zPlane3D *plane);
 
 __END_DECLS
 
+#ifdef __cplusplus
+inline zPlane3D::zPlane3D() : origin{ZVEC3DZERO}, norm{0,0,1} {}
+inline zPlane3D *zPlane3D::init(){ return zPlane3DInit( this ); }
+inline zPlane3D *zPlane3D::create(const zVec3D *point, const zVec3D *normal){ return zPlane3DCreate( this, point, normal ); }
+inline zPlane3D *zPlane3D::create(const zVec3D *point, const zVec3D &normal){ return zPlane3DCreate( this, point, &normal ); }
+inline double zPlane3D::distanceFromPoint(const zVec3D *point) const { return zPlane3DDistFromPoint( this, point ); }
+inline double zPlane3D::distanceFromPoint(const zVec3D &point) const { return zPlane3DDistFromPoint( this, &point ); }
+inline bool zPlane3D::pointIsOn(const zVec3D *point, double margin) const { return zPlane3DPointIsOn( this, point, margin ); }
+inline bool zPlane3D::pointIsOn(const zVec3D &point, double margin) const { return zPlane3DPointIsOn( this, &point, margin ); }
+inline double zPlane3D::projPoint(const zVec3D *point, zVec3D *projection) const { return zPlane3DProjPoint( this, point, projection ); }
+inline double zPlane3D::projPoint(const zVec3D &point, zVec3D *projection) const { return zPlane3DProjPoint( this, &point, projection ); }
+inline void zPlane3D::fprint(FILE *fp) const { zPlane3DFPrint( fp, this ); }
+#endif /* __cplusplus */
+
 /*! \struct zTri3D
  * \brief 3D triangle class.
+ *
+ * In C++, the methods do the same with the corresponding functions. Note that a triangle refers to
+ * the given vertices by pointers. Keep the vertices while it is used.
  */
 ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zTri3D ){
   zVec3D *v[3]; /*!< vertices */
   zVec3D norm;  /*!< normal vector */
+#ifdef __cplusplus
+  ZEO_ELEM_TRIXD_DEF_CLASS_METHOD( 3D )
+  zTri3D();
+  zTri3D *createFlip(const zVec3D *vert1, const zVec3D *vert2, const zVec3D *vert3);
+  zTri3D *flip(const zTri3D *src);
+  zTri3D *flip(const zTri3D &src);
+  zTri3D *flip();
+  zVec3D *calcNorm();
+  bool isDegenerate(double tol = zTOL) const;
+  zPlane3D *toPlane3D(zPlane3D *plane) const;
+  zPlane3D toPlane3D() const;
+  double distanceFromPointToPlane(const zVec3D *point) const;
+  double distanceFromPointToPlane(const zVec3D &point) const;
+  bool pointIsOnPlane(const zVec3D *point, double margin = zTOL) const;
+  bool pointIsOnPlane(const zVec3D &point, double margin = zTOL) const;
+  double projPoint(const zVec3D *point, zVec3D *projection) const;
+  double projPoint(const zVec3D &point, zVec3D *projection) const;
+  double signedClosest(const zVec3D *point, zVec3D *closestpoint) const;
+  double signedClosest(const zVec3D &point, zVec3D *closestpoint) const;
+  double coneVolume(const zVec3D *vert) const;
+  double coneVolume(const zVec3D &vert) const;
+  zMat3D *coneInertia(double density, zMat3D *inertia) const;
+  zVec3D *coneBarycenter(const zVec3D *vert, zVec3D *center) const;
+  zVec3D *coneBarycenter(const zVec3D &vert, zVec3D *center) const;
+  zVec3D *coneCircumcenter(zVec3D *center) const;
+#endif /* __cplusplus */
 };
 
 __BEGIN_DECLS
@@ -384,9 +471,6 @@ __ZEO_EXPORT double zTri3DDistFromPointToPlane(const zTri3D *tri, const zVec3D *
 __ZEO_EXPORT bool zTri3DPointIsOnPlane(const zTri3D *tri, const zVec3D *point, double margin);
 __ZEO_EXPORT double zTri3DProjPoint(const zTri3D *tri, const zVec3D *point, zVec3D *projection);
 
-/* TO BE REMOVED. */
-__ZEO_EXPORT double zTri3DLinScale(const zTri3D *tri, const zVec3D *p, double *l0, double *l1, double *l2, zVec3D *cp);
-
 /*! \brief closest point from a 3D point to a 3D triangle.
  *
  * zTri3DClosestFromOrigin() finds the closest point from the origin to a 3D triangle composed of three
@@ -486,6 +570,33 @@ __ZEO_EXPORT void zTri3DFPrint(FILE *fp, const zTri3D *tri);
 #define zTri3DPrint(tri) zTri3DFPrint( stdout, (tri) )
 
 __END_DECLS
+
+#ifdef __cplusplus
+ZEO_ELEM_TRIXD_DEF_METHOD( 3D )
+inline zTri3D::zTri3D() : v{NULL,NULL,NULL} {}
+inline zTri3D *zTri3D::createFlip(const zVec3D *vert1, const zVec3D *vert2, const zVec3D *vert3){ return zTri3DCreateFlip( this, vert1, vert2, vert3 ); }
+inline zTri3D *zTri3D::flip(const zTri3D *src){ return zTri3DFlip( src, this ); }
+inline zTri3D *zTri3D::flip(const zTri3D &src){ return zTri3DFlip( &src, this ); }
+inline zTri3D *zTri3D::flip(){ return zTri3DFlipDRC( this ); }
+inline zVec3D *zTri3D::calcNorm(){ return zTri3DCalcNorm( this ); }
+inline bool zTri3D::isDegenerate(double tol) const { return zTri3DIsDegenerate( this, tol ); }
+inline zPlane3D *zTri3D::toPlane3D(zPlane3D *plane) const { return zTri3DToPlane3D( this, plane ); }
+inline zPlane3D zTri3D::toPlane3D() const { zPlane3D plane; zTri3DToPlane3D( this, &plane ); return plane; }
+inline double zTri3D::distanceFromPointToPlane(const zVec3D *point) const { return zTri3DDistFromPointToPlane( this, point ); }
+inline double zTri3D::distanceFromPointToPlane(const zVec3D &point) const { return zTri3DDistFromPointToPlane( this, &point ); }
+inline bool zTri3D::pointIsOnPlane(const zVec3D *point, double margin) const { return zTri3DPointIsOnPlane( this, point, margin ); }
+inline bool zTri3D::pointIsOnPlane(const zVec3D &point, double margin) const { return zTri3DPointIsOnPlane( this, &point, margin ); }
+inline double zTri3D::projPoint(const zVec3D *point, zVec3D *projection) const { return zTri3DProjPoint( this, point, projection ); }
+inline double zTri3D::projPoint(const zVec3D &point, zVec3D *projection) const { return zTri3DProjPoint( this, &point, projection ); }
+inline double zTri3D::signedClosest(const zVec3D *point, zVec3D *closestpoint) const { return zTri3DSignedClosest( this, point, closestpoint ); }
+inline double zTri3D::signedClosest(const zVec3D &point, zVec3D *closestpoint) const { return zTri3DSignedClosest( this, &point, closestpoint ); }
+inline double zTri3D::coneVolume(const zVec3D *vert) const { return zTri3DConeVolume( this, vert ); }
+inline double zTri3D::coneVolume(const zVec3D &vert) const { return zTri3DConeVolume( this, &vert ); }
+inline zMat3D *zTri3D::coneInertia(double density, zMat3D *inertia) const { return zTri3DConeInertia( this, density, inertia ); }
+inline zVec3D *zTri3D::coneBarycenter(const zVec3D *vert, zVec3D *center) const { return zTri3DConeBarycenter( this, vert, center ); }
+inline zVec3D *zTri3D::coneBarycenter(const zVec3D &vert, zVec3D *center) const { return zTri3DConeBarycenter( this, &vert, center ); }
+inline zVec3D *zTri3D::coneCircumcenter(zVec3D *center) const { return zTri3DConeCircumcenter( this, center ); }
+#endif /* __cplusplus */
 
 /*! \struct zTri3DArray
  * \brief array class of 3D triangles.

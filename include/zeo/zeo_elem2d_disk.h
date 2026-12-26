@@ -15,6 +15,24 @@
 ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zDisk2D ){
   zVec2D center;
   double radius;
+#ifdef __cplusplus
+  zDisk2D();
+  zDisk2D *create(const zVec2D *_center, double _radius);
+  zDisk2D *create(const zVec2D &_center, double _radius);
+  zDisk2D *create(double _radius);
+  zDisk2D *from2(const zVec2D *point1, const zVec2D *point2);
+  zDisk2D *from2(const zVec2D &point1, const zVec2D &point2);
+  zDisk2D *from3(const zVec2D *point1, const zVec2D *point2, const zVec2D *point3);
+  zDisk2D *from3(const zVec2D &point1, const zVec2D &point2, const zVec2D &point3);
+  double closest(const zVec2D *point, zVec2D *closestpoint) const;
+  double closest(const zVec2D &point, zVec2D *closestpoint) const;
+  double distanceFromPoint(const zVec2D *point) const;
+  double distanceFromPoint(const zVec2D &point) const;
+  double signedDistanceFromPoint(const zVec2D *point) const;
+  double signedDistanceFromPoint(const zVec2D &point) const;
+  bool pointIsInside(const zVec2D *point, double margin = zTOL) const;
+  bool pointIsInside(const zVec2D &point, double margin = zTOL) const;
+#endif /* __cplusplus */
 };
 
 __BEGIN_DECLS
@@ -59,12 +77,45 @@ __ZEO_EXPORT zDisk2D *zDisk2DFrom3(zDisk2D *disk, const zVec2D *v1, const zVec2D
 
 __END_DECLS
 
+#ifdef __cplusplus
+inline zDisk2D::zDisk2D() : radius{0} {}
+inline zDisk2D *zDisk2D::create(const zVec2D *_center, double _radius){ return zDisk2DCreate( this, _center, _radius ); }
+inline zDisk2D *zDisk2D::create(const zVec2D &_center, double _radius){ return zDisk2DCreate( this, &_center, _radius ); }
+inline zDisk2D *zDisk2D::create(double _radius){ return zDisk2DCreate( this, ZVEC2DZERO, _radius ); }
+inline zDisk2D *zDisk2D::from2(const zVec2D *point1, const zVec2D *point2){ return zDisk2DFrom2( this, point1, point2 ); }
+inline zDisk2D *zDisk2D::from2(const zVec2D &point1, const zVec2D &point2){ return zDisk2DFrom2( this, &point1, &point2 ); }
+inline zDisk2D *zDisk2D::from3(const zVec2D *point1, const zVec2D *point2, const zVec2D *point3){ return zDisk2DFrom3( this, point1, point2, point3 ); }
+inline zDisk2D *zDisk2D::from3(const zVec2D &point1, const zVec2D &point2, const zVec2D &point3){ return zDisk2DFrom3( this, &point1, &point2, &point3 ); }
+inline double zDisk2D::closest(const zVec2D *point, zVec2D *closestpoint) const { return zDisk2DClosest( this, point, closestpoint ); }
+inline double zDisk2D::closest(const zVec2D &point, zVec2D *closestpoint) const { return zDisk2DClosest( this, &point, closestpoint ); }
+inline double zDisk2D::distanceFromPoint(const zVec2D *point) const { return zDisk2DDistFromPoint( this, point ); }
+inline double zDisk2D::distanceFromPoint(const zVec2D &point) const { return zDisk2DDistFromPoint( this, &point ); }
+inline double zDisk2D::signedDistanceFromPoint(const zVec2D *point) const { return zDisk2DSignedDistFromPoint( this, point ); }
+inline double zDisk2D::signedDistanceFromPoint(const zVec2D &point) const { return zDisk2DSignedDistFromPoint( this, &point ); }
+inline bool zDisk2D::pointIsInside(const zVec2D *point, double margin) const { return zDisk2DPointIsInside( this, point, margin ); }
+inline bool zDisk2D::pointIsInside(const zVec2D &point, double margin) const { return zDisk2DPointIsInside( this, &point, margin ); }
+#endif /* __cplusplus */
+
 /*! \struct zEllips2D
  * \brief 2D ellipse class.
  */
 ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zEllips2D ){
   zVec2D center;
   double radius[2];
+#ifdef __cplusplus
+  zEllips2D();
+  zEllips2D *create(const zVec2D *_center, double radius1, double radius2);
+  zEllips2D *create(const zVec2D &_center, double radius1, double radius2);
+  zEllips2D *create(double radius1, double radius2);
+  zVec2D *closest(const zVec2D *point, zVec2D *closestpoint) const;
+  zVec2D *closest(const zVec2D &point, zVec2D *closestpoint) const;
+  double distanceFromPoint(const zVec2D *point) const;
+  double distanceFromPoint(const zVec2D &point) const;
+  double signedDistanceFromPoint(const zVec2D *point) const;
+  double signedDistanceFromPoint(const zVec2D &point) const;
+  bool pointIsInside(const zVec2D *point, double margin = zTOL) const;
+  bool pointIsInside(const zVec2D &point, double margin = zTOL) const;
+#endif /* __cplusplus */
 };
 
 __BEGIN_DECLS
@@ -93,5 +144,20 @@ __ZEO_EXPORT double zEllips2DDistFromPoint(const zEllips2D *ellips, const zVec2D
 __ZEO_EXPORT bool zEllips2DPointIsInside(const zEllips2D *ellips, const zVec2D *p, double margin);
 
 __END_DECLS
+
+#ifdef __cplusplus
+inline zEllips2D::zEllips2D() : radius{0,0} {}
+inline zEllips2D *zEllips2D::create(const zVec2D *_center, double radius1, double radius2){ return zEllips2DCreate( this, _center, radius1, radius2 ); }
+inline zEllips2D *zEllips2D::create(const zVec2D &_center, double radius1, double radius2){ return zEllips2DCreate( this, &_center, radius1, radius2 ); }
+inline zEllips2D *zEllips2D::create(double radius1, double radius2){ return zEllips2DCreate( this, ZVEC2DZERO, radius1, radius2 ); }
+inline zVec2D *zEllips2D::closest(const zVec2D *point, zVec2D *closestpoint) const { return zEllips2DClosest( this, point, closestpoint ); }
+inline zVec2D *zEllips2D::closest(const zVec2D &point, zVec2D *closestpoint) const { return zEllips2DClosest( this, &point, closestpoint ); }
+inline double zEllips2D::distanceFromPoint(const zVec2D *point) const { return zEllips2DDistFromPoint( this, point ); }
+inline double zEllips2D::distanceFromPoint(const zVec2D &point) const { return zEllips2DDistFromPoint( this, &point ); }
+inline double zEllips2D::signedDistanceFromPoint(const zVec2D *point) const { return zEllips2DSignedDistFromPoint( this, point ); }
+inline double zEllips2D::signedDistanceFromPoint(const zVec2D &point) const { return zEllips2DSignedDistFromPoint( this, &point ); }
+inline bool zEllips2D::pointIsInside(const zVec2D *point, double margin) const { return zEllips2DPointIsInside( this, point, margin ); }
+inline bool zEllips2D::pointIsInside(const zVec2D &point, double margin) const { return zEllips2DPointIsInside( this, &point, margin ); }
+#endif /* __cplusplus */
 
 #endif /* __ZEO_ELEM2D_DISK_H__ */

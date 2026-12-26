@@ -45,7 +45,7 @@ void assert_line2D_intersection(void)
 void assert_edge2D(void)
 {
   zEdge2D edge;
-  zVec2D p1, p2, v, p, pp;
+  zVec2D p1, p2, v, p;
   double r;
 
   zVec2DCreate( &p1, zRandF(-10,10), zRandF(-10,10) );
@@ -54,12 +54,6 @@ void assert_edge2D(void)
   zEdge2DCreate( &edge, &p1, &p2 );
   zAssert( zEdge2DCreate, zVec2DEqual( zEdge2DVec(&edge), &v ) );
   zAssert( zEdge2DLen, zEqual( zEdge2DLen(&edge), r, zTOL ) );
-
-  zVec2DCreate( &p, zRandF(-10,10), zRandF(-10,10) );
-  zEdge2DProjPoint( &edge, &p, &pp );
-  zVec2DSub( &pp, zEdge2DVert(&edge,1), &v );
-  zAssert( zEdge2DProjPoint, zIsTiny( zVec2DOuterProd( &v, zEdge2DVec(&edge) ) ) );
-  zAssert( zEdge2DPointIsOnLine, zEdge2DPointIsOnLine( &edge, &pp, zTOL ) );
 
   zVec2DCat( zEdge2DVert(&edge,0), 0.5, zEdge2DVec(&edge), &p );
   zAssert( zEdge2DPointIsOn (true case), zEdge2DPointIsOn( &edge, &p, zTOL ) );
@@ -592,6 +586,62 @@ void assert_disk2D_dist(void)
   zAssert( zDisk2DClosest + zDisk2DSignedDistFromPoint + zDisk2DDistFromPoint, result );
 }
 
+/* check if a closest point to the origin is consistent with its distance and coefficients, and if it is
+ * the closest among points on the edges of the simplex. */
+bool check_closest_from_origin2D(const zVec2D vert[], int n, const double s[], const zVec2D *closestpoint, double dist, double tol)
+{
+  zVec2D p;
+  double sum = 0;
+  int i, j, k;
+
+  zVec2DZero( &p );
+  for( i=0; i<n; i++ ){
+    if( !( s[i] >= 0 && s[i] <= 1 ) ) return false; /* NaN is also rejected. */
+    sum += s[i];
+    zVec2DCatDRC( &p, s[i], &vert[i] );
+  }
+  if( !zIsTiny( sum - 1 ) || !( zVec2DDist( &p, closestpoint ) < tol ) || !( fabs( zVec2DNorm( closestpoint ) - dist ) < tol ) ) return false;
+  for( i=0; i<n; i++ )
+    for( j=i; j<n; j++ )
+      for( k=0; k<=10; k++ ){
+        zVec2DInterDiv( &vert[i], &vert[j], 0.1*k, &p );
+        if( zVec2DNorm( &p ) < dist - tol ) return false;
+      }
+  return true;
+}
+
+/* coincident, nearly coincident, collinear and partially coincident vertices */
+void assert_closest_from_origin_degenerate2D(void)
+{
+  zVec2D vert[3], org, dir, cp;
+  double s[3], d, scale, tol;
+  int i, j, k;
+  bool result_edge = true, result_tri = true;
+
+  for( i=0; i<1000; i++ ){
+    scale = i % 2 == 0 ? 1 : 1.0e4;
+    tol = 1.0e-12 * scale;
+    zVec2DCreate( &org, scale*zRandF(-1,1), scale*zRandF(-1,1) );
+    zVec2DCreate( &dir, zRandF(-1,1), zRandF(-1,1) );
+    for( k=0; k<4; k++ ){
+      for( j=0; j<3; j++ )
+        switch( k ){
+        case 0: zVec2DCopy( &org, &vert[j] ); break;
+        case 1: zVec2DCreate( &vert[j], zRandF(-1e-7,1e-7), zRandF(-1e-7,1e-7) ); zVec2DAddDRC( &vert[j], &org ); break;
+        case 2: zVec2DCat( &org, zRandF(-1,1), &dir, &vert[j] ); break;
+        default: zVec2DCreate( &vert[j], zRandF(-1,1), zRandF(-1,1) ); zVec2DAddDRC( &vert[j], &org );
+        }
+      if( k == 3 ) zVec2DCopy( &vert[0], &vert[1] );
+      d = zEdge2DClosestFromOrigin( &vert[0], &vert[1], &s[0], &s[1], &cp );
+      if( !check_closest_from_origin2D( vert, 2, s, &cp, d, tol ) ) result_edge = false;
+      d = zTri2DClosestFromOrigin( &vert[0], &vert[1], &vert[2], &s[0], &s[1], &s[2], &cp );
+      if( !check_closest_from_origin2D( vert, 3, s, &cp, d, tol ) ) result_tri = false;
+    }
+  }
+  zAssert( zEdge2DClosestFromOrigin (degenerate case), result_edge );
+  zAssert( zTri2DClosestFromOrigin (degenerate case), result_tri );
+}
+
 int main(void)
 {
   zRandInit();
@@ -605,6 +655,7 @@ int main(void)
   assert_tri2D_contig();
   assert_tri2D_closest_trivial();
   assert_tri2D_closest();
+  assert_closest_from_origin_degenerate2D();
   assert_tri2D_point_is_inside();
   assert_aabox2D_create();
   assert_aabox2D_equal();

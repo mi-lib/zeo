@@ -34,7 +34,6 @@
 #define ZEO_ERR_INVALID_INDEX                 "invalid index specified"
 
 #define ZEO_ERR_ELEM_DEG_PLANE                "too small normal vector to define a plane"
-#define ZEO_ERR_ELEM_DEG_EDGE                 "edge degenerated"
 #define ZEO_ERR_ELEM_DEG_TRI                  "triangle degenerated"
 #define ZEO_ERR_ELEM_DEG_BOX                  "box degenerated"
 

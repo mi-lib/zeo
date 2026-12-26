@@ -161,7 +161,7 @@ void create_tri3D_rand_minmax(zVec3D v[], zTri3D *t, double min, double max)
 void assert_edge3D(void)
 {
   zEdge3D edge;
-  zVec3D p1, p2, v, p, pp;
+  zVec3D p1, p2, v, p;
   double r;
 
   zVec3DCreate( &p1, zRandF(-10,10), zRandF(-10,10), zRandF(-10,10) );
@@ -170,12 +170,6 @@ void assert_edge3D(void)
   zEdge3DCreate( &edge, &p1, &p2 );
   zAssert( zEdge3DCreate, zVec3DEqual( zEdge3DVec(&edge), &v ) );
   zAssert( zEdge3DLen, zEqual( zEdge3DLen(&edge), r, zTOL ) );
-
-  zVec3DCreate( &p, zRandF(-10,10), zRandF(-10,10), zRandF(-10,10) );
-  zEdge3DProjPoint( &edge, &p, &pp );
-  zVec3DSub( &pp, zEdge3DVert(&edge,1), &v );
-  zAssert( zEdge3DProjPoint, zIsTiny( zVec3DOuterProdNorm( &v, zEdge3DVec(&edge) ) ) );
-  zAssert( zEdge3DPointIsOnLine, zEdge3DPointIsOnLine( &edge, &pp, zTOL ) );
 
   zVec3DCat( zEdge3DVert(&edge,0), 0.5, zEdge3DVec(&edge), &p );
   zAssert( zEdge3DPointIsOn (true case), zEdge3DPointIsOn( &edge, &p, zTOL ) );
@@ -1126,47 +1120,6 @@ void assert_aabox3D_face_to_plane3D6(void)
   zAssert( zAABox3DFaceToPlane3D6, result );
 }
 
-bool check_tri3D_linscale(const zTri3D *tri, const zVec3D *p, const zVec3D *cp_ans, double d_ans)
-{
-  double l0, l1, l2, d;
-  zVec3D cp, v;
-
-  d = zTri3DLinScale( tri, p, &l0, &l1, &l2, &cp );
-  zVec3DMul( zTri3DVert(tri,0), l0, &v );
-  zVec3DCatDRC( &v, l1, zTri3DVert(tri,1) );
-  zVec3DCatDRC( &v, l2, zTri3DVert(tri,2) );
-  return zEqual( d, d_ans, zTOL ) && zVec3DEqual( &cp, cp_ans ) && zVec3DEqual( &v, cp_ans ) &&
-         l0 >= 0 && l1 >= 0 && l2 >= 0 && zEqual( l0+l1+l2, 1, zTOL );
-}
-
-void assert_tri3D_linscale_degenerate(void)
-{
-  zTri3D tri;
-  zVec3D v[3], p, cp;
-  bool result = true;
-
-  /* collinear vertices */
-  zVec3DCreate( &v[0], 0, 0, 0 );
-  zVec3DCreate( &v[1], 1, 0, 0 );
-  zVec3DCreate( &v[2], 2, 0, 0 );
-  zTri3DCreate( &tri, &v[0], &v[1], &v[2] );
-  zVec3DCreate( &p, 1.5, 1, 0 );
-  zVec3DCreate( &cp, 1.5, 0, 0 );
-  if( !check_tri3D_linscale( &tri, &p, &cp, 1 ) ) result = false;
-  zVec3DCreate( &p, 3, 1, 0 );
-  if( !check_tri3D_linscale( &tri, &p, &v[2], sqrt(2) ) ) result = false;
-  /* two coincident vertices */
-  zTri3DCreate( &tri, &v[0], &v[2], &v[2] );
-  zVec3DCreate( &p, 0.5, 0, 1 );
-  zVec3DCreate( &cp, 0.5, 0, 0 );
-  if( !check_tri3D_linscale( &tri, &p, &cp, 1 ) ) result = false;
-  /* three coincident vertices */
-  zTri3DCreate( &tri, &v[1], &v[1], &v[1] );
-  zVec3DCreate( &p, 1, 2, 0 );
-  if( !check_tri3D_linscale( &tri, &p, &v[1], 2 ) ) result = false;
-  zAssert( zTri3DLinScale (degenerate case), result );
-}
-
 /* a random simple polygon on a random plane, which is star-shaped around its center and might have
  * collinear vertices. u and w are the orthonormal basis of the plane. */
 static void triangulate_polygon_rand(zVec3D v[], int n, zVec3D *u, zVec3D *w, zVec3D *nv)
@@ -1264,6 +1217,65 @@ void assert_triangulate(void)
   zAssert( zLoop3DTriangulate, result_loop );
 }
 
+/* check if a closest point to the origin is consistent with its distance and coefficients, and if it is
+ * the closest among points on the edges of the simplex. */
+bool check_closest_from_origin3D(const zVec3D vert[], int n, const double s[], const zVec3D *closestpoint, double dist, double tol)
+{
+  zVec3D p;
+  double sum = 0;
+  int i, j, k;
+
+  zVec3DZero( &p );
+  for( i=0; i<n; i++ ){
+    if( !( s[i] >= 0 && s[i] <= 1 ) ) return false; /* NaN is also rejected. */
+    sum += s[i];
+    zVec3DCatDRC( &p, s[i], &vert[i] );
+  }
+  if( !zIsTiny( sum - 1 ) || !( zVec3DDist( &p, closestpoint ) < tol ) || !( fabs( zVec3DNorm( closestpoint ) - dist ) < tol ) ) return false;
+  for( i=0; i<n; i++ )
+    for( j=i; j<n; j++ )
+      for( k=0; k<=10; k++ ){
+        zVec3DInterDiv( &vert[i], &vert[j], 0.1*k, &p );
+        if( zVec3DNorm( &p ) < dist - tol ) return false;
+      }
+  return true;
+}
+
+/* coincident, nearly coincident, collinear and partially coincident vertices */
+void assert_closest_from_origin_degenerate3D(void)
+{
+  zVec3D vert[4], org, dir, cp;
+  double s[4], d, scale, tol;
+  int i, j, k;
+  bool result_edge = true, result_tri = true, result_tetra = true;
+
+  for( i=0; i<1000; i++ ){
+    scale = i % 2 == 0 ? 1 : 1.0e4;
+    tol = 1.0e-12 * scale;
+    zVec3DCreate( &org, scale*zRandF(-1,1), scale*zRandF(-1,1), scale*zRandF(-1,1) );
+    zVec3DCreate( &dir, zRandF(-1,1), zRandF(-1,1), zRandF(-1,1) );
+    for( k=0; k<4; k++ ){
+      for( j=0; j<4; j++ )
+        switch( k ){
+        case 0: zVec3DCopy( &org, &vert[j] ); break;
+        case 1: zVec3DCreate( &vert[j], zRandF(-1e-7,1e-7), zRandF(-1e-7,1e-7), zRandF(-1e-7,1e-7) ); zVec3DAddDRC( &vert[j], &org ); break;
+        case 2: zVec3DCat( &org, zRandF(-1,1), &dir, &vert[j] ); break;
+        default: zVec3DCreate( &vert[j], zRandF(-1,1), zRandF(-1,1), zRandF(-1,1) ); zVec3DAddDRC( &vert[j], &org );
+        }
+      if( k == 3 ) zVec3DCopy( &vert[0], &vert[1] );
+      d = zEdge3DClosestFromOrigin( &vert[0], &vert[1], &s[0], &s[1], &cp );
+      if( !check_closest_from_origin3D( vert, 2, s, &cp, d, tol ) ) result_edge = false;
+      d = zTri3DClosestFromOrigin( &vert[0], &vert[1], &vert[2], &s[0], &s[1], &s[2], &cp );
+      if( !check_closest_from_origin3D( vert, 3, s, &cp, d, tol ) ) result_tri = false;
+      d = zTetra3DClosestFromOrigin( &vert[0], &vert[1], &vert[2], &vert[3], &s[0], &s[1], &s[2], &s[3], &cp );
+      if( !check_closest_from_origin3D( vert, 4, s, &cp, d, tol ) ) result_tetra = false;
+    }
+  }
+  zAssert( zEdge3DClosestFromOrigin (degenerate case), result_edge );
+  zAssert( zTri3DClosestFromOrigin (degenerate case), result_tri );
+  zAssert( zTetra3DClosestFromOrigin (degenerate case), result_tetra );
+}
+
 int main(void)
 {
   zRandInit();
@@ -1284,7 +1296,6 @@ int main(void)
   assert_tri3D_closest_trivial();
   assert_tri3D_closest();
   assert_tri3D_closest_thin();
-  assert_tri3D_linscale_degenerate();
   assert_tri3D_center();
   assert_tri3D_center_thin();
   assert_tri3D_center_special();
@@ -1292,6 +1303,7 @@ int main(void)
   assert_tetra3D_closest_trivial();
   assert_tetra3D_closest();
   assert_tetra3D_closest_from_origin();
+  assert_closest_from_origin_degenerate3D();
   assert_aabox3D_create();
   assert_aabox3D_equal();
   assert_aabox3D_expand();

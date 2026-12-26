@@ -88,17 +88,8 @@ ZEO_ELEM_EDGEXD_CREATE( 3D )
 /* path vector of a 3D edge. */
 ZEO_ELEM_EDGEXD_CALC_VEC( 3D )
 
-/* a set of unit edge direction vector and displacement vector. */
-_ZEO_ELEM_EDGEXD_PROJ_SET( 3D )
-
-/* project a point to a 3D edge. */
-ZEO_ELEM_EDGEXD_PROJ_POINT( 3D )
-
 /* distance between a point and a 3D edge. */
 ZEO_ELEM_EDGEXD_DIST_FROM_POINT( 3D )
-
-/* check if a point is on the identical line with a 3D edge. */
-ZEO_ELEM_EDGEXD_POINT_IS_ON_LINE( 3D )
 
 /* check if a point is on the edge (to be debugged). */
 ZEO_ELEM_EDGEXD_POINT_IS_ON( 3D )
@@ -114,11 +105,6 @@ ZEO_ELEM_EDGEXD_CONTIG_VERT( 3D )
 
 /* print information of a 3D edge to a file. */
 ZEO_ELEM_EDGEXD_FPRINT( 3D )
-
-/* TO BE REMOVED. */
-/* compute a pair of linear scale factors of a point on a 3D edge.
- * if the point is on the edge, p = l0*e->v0 + l1*e->v1. Otherwise, the result does not make sense. */
-_ZEO_ELEM_EDGEXD_LINSCALE( 3D )
 
 /* ********************************************************** */
 /* 3D plane class
@@ -459,82 +445,6 @@ double zTri3DSignedDistFromPoint(const zTri3D *tri, const zVec3D *point)
   return zTri3DSignedClosest( tri, point, &cp );
 }
 
-/* compute a trio of linear scale factors of a point on a 3D triangle.
- * when p is on t, p = l0*t->v0 + l1*t->v1 + l2*t->v2. If p is not on t, the result does not make sense. */
-
-static void _zTri3DLinScaleVal(const zVec2D *l, double d1, double d2, double *l0, double *l1, double *l2)
-{
-  *l0 = 1 - ( ( *l1 = l->c.x / d1 ) + ( *l2 = l->c.y / d2 ) );
-}
-
-static void _zTri3DLinScaleDeg2(const zTri3D *tri, const zVec3D *p, int i1, int i2, double *l0, double *l1, double *l2, zVec3D *cp)
-{
-  zEdge3D edge;
-  zVec3D pp;
-
-  *l0 = 0;
-  zEdge3DCreate( &edge, zTri3DVert(tri,i1), zTri3DVert(tri,i2) );
-  zEdge3DProjPoint( &edge, p, &pp );
-  _zEdge3DLinScale( &edge, &pp, l1, l2, cp );
-}
-
-static void _zTri3DLinScaleDeg1(const zTri3D *tri, int i, double *l0, double *l1, double *l2, zVec3D *cp)
-{
-  *l0 = *l1 = 0; *l2 = 1;
-  zVec3DCopy( zTri3DVert(tri,i), cp );
-}
-
-double zTri3DLinScale(const zTri3D *tri, const zVec3D *p, double *l0, double *l1, double *l2, zVec3D *cp)
-{
-  zVec3D e1, e2, dp;
-  zVec2D v, l;
-  zMat2D m;
-  double d0, d1, d2, mc;
-  int i0, i1, i2, flag;
-
-  d0 = zVec3DSqrDist( p, zTri3DVert(tri,0) );
-  d1 = zVec3DSqrDist( p, zTri3DVert(tri,1) );
-  d2 = zVec3DSqrDist( p, zTri3DVert(tri,2) );
-  i0 = ( d0 <= d1 ) ? ( ( d0 <= d2 ) ? 0 : 2 ) : ( ( d1 <= d2 ) ? 1 : 2 );
-  i1 = ( i0 + 1 ) % 3;
-  i2 = ( i0 + 2 ) % 3;
-
-  zVec3DSub( zTri3DVert(tri,i1), zTri3DVert(tri,i0), &e1 );
-  d1 = zVec3DNormalizeDRC( &e1, 0 );
-  zVec3DSub( zTri3DVert(tri,i2), zTri3DVert(tri,i0), &e2 );
-  d2 = zVec3DNormalizeDRC( &e2, 0 );
-  zVec3DSub( p, zTri3DVert(tri,i0), &dp );
-  zVec2DCreate( &v, zVec3DInnerProd(&e1,&dp), zVec3DInnerProd(&e2,&dp) );
-  mc = zVec3DInnerProd(&e1,&e2);
-  zMat2DCreate( &m, 1.0, mc, mc, 1.0 );
-  if( d1 == 0 || d2 == 0 || !zMulInvMat2DVec2D( &m, &v, &l ) ){
-    /* a degenerate triangle is regarded as its longest edge. */
-    d0 = zVec3DSqrDist( zTri3DVert(tri,0), zTri3DVert(tri,1) );
-    d1 = zVec3DSqrDist( zTri3DVert(tri,1), zTri3DVert(tri,2) );
-    d2 = zVec3DSqrDist( zTri3DVert(tri,2), zTri3DVert(tri,0) );
-    flag = ( d0 >= d1 && d0 >= d2 ) ? ( d0 == 0 ? 0x6 : 0x4 ) : ( d1 >= d2 ? 0x1 : 0x2 );
-  } else{
-    switch( i0 ){
-    case 0: _zTri3DLinScaleVal( &l, d1, d2, l0, l1, l2 ); break;
-    case 1: _zTri3DLinScaleVal( &l, d1, d2, l1, l2, l0 ); break;
-    case 2: _zTri3DLinScaleVal( &l, d1, d2, l2, l0, l1 ); break;
-    default: ;
-    }
-    flag = ( *l0 < 0 ? 1 : 0 ) | ( *l1 < 0 ? 2 : 0 ) | ( *l2 < 0 ? 4 : 0 );
-  }
-  switch( flag ){
-  case 0x0: zVec3DCopy( p, cp ); return 0;
-  case 0x1: _zTri3DLinScaleDeg2( tri, p, 1, 2, l0, l1, l2, cp ); break;
-  case 0x2: _zTri3DLinScaleDeg2( tri, p, 2, 0, l1, l2, l0, cp ); break;
-  case 0x3: _zTri3DLinScaleDeg1( tri, 2, l0, l1, l2, cp );       break;
-  case 0x4: _zTri3DLinScaleDeg2( tri, p, 0, 1, l2, l0, l1, cp ); break;
-  case 0x5: _zTri3DLinScaleDeg1( tri, 1, l2, l0, l1, cp );       break;
-  case 0x6: _zTri3DLinScaleDeg1( tri, 0, l1, l2, l0, cp );       break;
-  case 0x7: ZRUNERROR( ZEO_ERR_FATAL ); break;
-  }
-  return zVec3DDist( p, cp );
-}
-
 /* distance from a 3D point to a 3D triangle. */
 ZEO_ELEM_TRIXD_DIST_FROM_POINT( 3D )
 
@@ -669,30 +579,50 @@ static bool _zTetra3DClosestFromOrigin_TestTri(const zVec3D *vert0, const zVec3D
   return false;
 }
 
-/* closest point on a tetrahedron composed by four given 3D points to the origin. */
+/* six times the signed volume of a tetrahedron composed of the origin and three 3D points, which is
+ * computed from the difference vectors of the points to avoid the cancellation. */
+static double _zTetra3DClosestFromOrigin_Volume(const zVec3D *vert0, const zVec3D *vert1, const zVec3D *vert2)
+{
+  zVec3D e1, e2;
+
+  _zVec3DSub( vert1, vert0, &e1 );
+  _zVec3DSub( vert2, vert0, &e2 );
+  return zVec3DGrassmannProd( vert0, &e1, &e2 );
+}
+
+/* closest point on a tetrahedron composed by four given 3D points to the origin.
+ * all facets are tested if the volume of the tetrahedron is within the rounding error, since the signs
+ * of the coefficients are not reliable. */
 double zTetra3DClosestFromOrigin(const zVec3D *vert0, const zVec3D *vert1, const zVec3D *vert2, const zVec3D *vert3, double *s0, double *s1, double *s2, double *s3, zVec3D *closestpoint)
 {
-  double s[4][4], inv_det, dist_min = HUGE_VAL;
+  zVec3D e1, e2, e3;
+  double s[4][4], det, dist_min = HUGE_VAL;
   int tri_case = -1;
+  bool is_degenerate;
 
-  *s0 = zVec3DGrassmannProd( vert3, vert2, vert1 );
-  *s1 = zVec3DGrassmannProd( vert2, vert3, vert0 );
-  *s2 = zVec3DGrassmannProd( vert1, vert0, vert3 );
-  *s3 = zVec3DGrassmannProd( vert0, vert1, vert2 );
-  inv_det = 1.0 / ( *s0 + *s1 + *s2 + *s3 );
-  *s0 *= inv_det;
-  *s1 *= inv_det;
-  *s2 *= inv_det;
-  *s3 *= inv_det;
-  if( *s0 < 0 && _zTetra3DClosestFromOrigin_TestTri( vert1, vert2, vert3, &s[0][1], &s[0][2], &s[0][3], &s[0][0], closestpoint, &dist_min ) )
+  _zVec3DSub( vert1, vert0, &e1 );
+  _zVec3DSub( vert2, vert0, &e2 );
+  _zVec3DSub( vert3, vert0, &e3 );
+  det = zVec3DGrassmannProd( &e3, &e2, &e1 );
+  is_degenerate = !( fabs( det ) > ZEO_ELEM_DEGENERATE_RTOL * zVec3DNorm(&e1) * zVec3DNorm(&e2) * zVec3DNorm(&e3) );
+  *s0 = _zTetra3DClosestFromOrigin_Volume( vert3, vert2, vert1 );
+  *s1 = _zTetra3DClosestFromOrigin_Volume( vert2, vert3, vert0 );
+  *s2 = _zTetra3DClosestFromOrigin_Volume( vert1, vert0, vert3 );
+  *s3 = _zTetra3DClosestFromOrigin_Volume( vert0, vert1, vert2 );
+  if( ( is_degenerate || *s0 * det < 0 ) && _zTetra3DClosestFromOrigin_TestTri( vert1, vert2, vert3, &s[0][1], &s[0][2], &s[0][3], &s[0][0], closestpoint, &dist_min ) )
     tri_case = 0;
-  if( *s1 < 0 && _zTetra3DClosestFromOrigin_TestTri( vert2, vert3, vert0, &s[1][2], &s[1][3], &s[1][0], &s[1][1], closestpoint, &dist_min ) )
+  if( ( is_degenerate || *s1 * det < 0 ) && _zTetra3DClosestFromOrigin_TestTri( vert2, vert3, vert0, &s[1][2], &s[1][3], &s[1][0], &s[1][1], closestpoint, &dist_min ) )
     tri_case = 1;
-  if( *s2 < 0 && _zTetra3DClosestFromOrigin_TestTri( vert3, vert0, vert1, &s[2][3], &s[2][0], &s[2][1], &s[2][2], closestpoint, &dist_min ) )
+  if( ( is_degenerate || *s2 * det < 0 ) && _zTetra3DClosestFromOrigin_TestTri( vert3, vert0, vert1, &s[2][3], &s[2][0], &s[2][1], &s[2][2], closestpoint, &dist_min ) )
     tri_case = 2;
-  if( *s3 < 0 && _zTetra3DClosestFromOrigin_TestTri( vert0, vert1, vert2, &s[3][0], &s[3][1], &s[3][2], &s[3][3], closestpoint, &dist_min ) )
+  if( ( is_degenerate || *s3 * det < 0 ) && _zTetra3DClosestFromOrigin_TestTri( vert0, vert1, vert2, &s[3][0], &s[3][1], &s[3][2], &s[3][3], closestpoint, &dist_min ) )
     tri_case = 3;
   if( tri_case == -1 ){
+    det = *s0 + *s1 + *s2 + *s3;
+    *s0 /= det;
+    *s1 /= det;
+    *s2 /= det;
+    *s3 /= det;
     zVec3DZero( closestpoint );
     return 0;
   }

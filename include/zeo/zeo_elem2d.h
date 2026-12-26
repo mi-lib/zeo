@@ -12,8 +12,18 @@
 
 /*! \struct zLine2D
  * \brief 2D line class.
+ *
+ * In C++, the methods do the same with the corresponding functions. Note that a line refers to
+ * the given passing point by a pointer. Keep the point while it is used.
  */
-ZEO_ELEM_LINEXD_DEF_STRUCT( 2D );
+ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zLine2D ){
+  ZEO_ELEM_LINEXD_DEF_PROPERTY( 2D )
+#ifdef __cplusplus
+  ZEO_ELEM_LINEXD_DEF_CLASS_METHOD( 2D )
+  zVec2D *intersect(const zLine2D *line, zVec2D *intersection) const;
+  zVec2D *intersect(const zLine2D &line, zVec2D *intersection) const;
+#endif /* __cplusplus */
+};
 
 __BEGIN_DECLS
 
@@ -42,10 +52,24 @@ __ZEO_EXPORT zVec2D *zIntersectLine2D(const zLine2D *line1, const zLine2D *line2
 
 __END_DECLS
 
+#ifdef __cplusplus
+ZEO_ELEM_LINEXD_DEF_METHOD( 2D )
+inline zVec2D *zLine2D::intersect(const zLine2D *line, zVec2D *intersection) const { return zIntersectLine2D( this, line, intersection ); }
+inline zVec2D *zLine2D::intersect(const zLine2D &line, zVec2D *intersection) const { return zIntersectLine2D( this, &line, intersection ); }
+#endif /* __cplusplus */
+
 /*! \struct zEdge2D
  * \brief 2D edge class.
+ *
+ * In C++, the methods do the same with the corresponding functions. Note that an edge refers to
+ * the given vertices by pointers. Keep the vertices while it is used.
  */
-ZEO_ELEM_EDGEXD_DEF_STRUCT( 2D );
+ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zEdge2D ){
+  ZEO_ELEM_EDGEXD_DEF_PROPERTY( 2D )
+#ifdef __cplusplus
+  ZEO_ELEM_EDGEXD_DEF_CLASS_METHOD( 2D )
+#endif /* __cplusplus */
+};
 
 __BEGIN_DECLS
 
@@ -82,33 +106,19 @@ __ZEO_EXPORT ZEO_ELEM_EDGEXD_CALC_VEC_PROTOTYPE( 2D );
 /*! \brief unit direction vector of a 2D edge. */
 #define zEdge2DDir(edge,dir) ZEO_ELEM_EDGEXD_DIR( 2D, edge, dir )
 
-/* TO BE REMOVED. */
-/*! \brief check if a point is on the identical line with a 2D edge. */
-__ZEO_EXPORT ZEO_ELEM_EDGEXD_POINT_IS_ON_LINE_PROTOTYPE( 2D );
-
+/*! \brief check if a point is on a 2D edge. */
 __ZEO_EXPORT ZEO_ELEM_EDGEXD_POINT_IS_ON_PROTOTYPE( 2D );
 
 /*! \brief distance between a point and a 2D edge.
  *
- * zEdge2DProj() finds the projection of a given 2D point \a p onto
- * a 2D edge \a e. The result is put into \a cp.
- *
- * zEdge2DDistFromPoint() calculates a distance between an edge \a e and a
- * point \a p. \a e is regarded as an infinite-length edge, namely, it
- * returns the length of the perpendicular from \a p to \a e.
- *
- * zEdge2DClosest(), on the contrary, calculates the actual closest point
- * on \a e from \a p and sets it into \a cp. When the perpendicular from
- * \a p to \a e does not cross with \a e, it returns the closest endpoint
- * of \a e from \a p.
+ * zEdge2DDistFromPoint() calculates the distance from a point \a point to an edge \a edge, namely,
+ * the distance from \a point to the closest point on \a edge. When the perpendicular from \a point
+ * to \a edge is not on \a edge, it is the distance to the contiguous endpoint of \a edge.
  * \return
- * zEdge2DDistFromPoint() returns the distance calculated, nameyl, the length
- * of the perpendicular from \a p to \a e.
- *
- * zEdge2DClosest() returns the distance between \a p and \a cp.
+ * zEdge2DDistFromPoint() returns the distance between \a point and \a edge.
+ * \sa
+ * zEdge2DClosest
  */
-/* TO BE REMOVED. */
-__ZEO_EXPORT ZEO_ELEM_EDGEXD_PROJ_POINT_PROTOTYPE( 2D );
 __ZEO_EXPORT ZEO_ELEM_EDGEXD_DIST_FROM_POINT_PROTOTYPE( 2D );
 
 /*! \brief closest point from a 2D point to a 2D edge.
@@ -165,11 +175,23 @@ __ZEO_EXPORT ZEO_ELEM_EDGEXD_FPRINT_PROTOTYPE( 2D );
 
 __END_DECLS
 
+#ifdef __cplusplus
+ZEO_ELEM_EDGEXD_DEF_METHOD( 2D )
+#endif /* __cplusplus */
+
 /*! \struct zTri2D
  * \brief 2D triangle class.
+ *
+ * In C++, the methods do the same with the corresponding functions. Note that a triangle refers to
+ * the given vertices by pointers. Keep the vertices while it is used.
  */
 ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zTri2D ){
   zVec2D *v[3]; /*!< \brief vertices */
+#ifdef __cplusplus
+  ZEO_ELEM_TRIXD_DEF_CLASS_METHOD( 2D )
+  zTri2D();
+  double signedArea() const;
+#endif /* __cplusplus */
 };
 
 __BEGIN_DECLS
@@ -302,6 +324,12 @@ __ZEO_EXPORT void zTri2DFPrint(FILE *fp, const zTri2D *tri);
 #define zTri2DPrint(tri) zTri2DFPrint( stdout, (tri) )
 
 __END_DECLS
+
+#ifdef __cplusplus
+ZEO_ELEM_TRIXD_DEF_METHOD( 2D )
+inline zTri2D::zTri2D() : v{NULL,NULL,NULL} {}
+inline double zTri2D::signedArea() const { return zTri2DSignedArea( this ); }
+#endif /* __cplusplus */
 
 /*! \struct zTri2DArray
  * \brief array class of 2D triangles.

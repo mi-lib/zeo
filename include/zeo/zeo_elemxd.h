@@ -12,11 +12,41 @@
 /* ********************************************************** */
 /* commonized definition of 2D/3D line class.
  * ********************************************************** */
-#define ZEO_ELEM_LINEXD_DEF_STRUCT(XD) \
-ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zLine##XD ){ \
-  zVec##XD *origin; \
-  zVec##XD direction; \
-}
+#define ZEO_ELEM_LINEXD_DEF_PROPERTY(XD) \
+  zVec##XD *origin;   /*!< \brief original point */ \
+  zVec##XD direction; /*!< \brief direction vector */
+
+#ifdef __cplusplus
+/* C++ methods common to 2D/3D line classes */
+#define ZEO_ELEM_LINEXD_DEF_CLASS_METHOD(XD) \
+  zLine##XD(); \
+  zLine##XD *init(); \
+  zLine##XD *create(const zVec##XD *point, const zVec##XD *dir); \
+  zLine##XD *create(const zVec##XD *point, const zVec##XD &dir); \
+  zLine##XD *createTwoPoints(const zVec##XD *point1, const zVec##XD *point2); \
+  zVec##XD *point(double magnitude, zVec##XD *p) const; \
+  zVec##XD point(double magnitude) const; \
+  zVec##XD *projPoint(const zVec##XD *p, zVec##XD *projection) const; \
+  zVec##XD *projPoint(const zVec##XD &p, zVec##XD *projection) const; \
+  double distanceFromPoint(const zVec##XD *p) const; \
+  double distanceFromPoint(const zVec##XD &p) const; \
+  bool pointIsOn(const zVec##XD *p, double margin = zTOL) const; \
+  bool pointIsOn(const zVec##XD &p, double margin = zTOL) const;
+#define ZEO_ELEM_LINEXD_DEF_METHOD(XD) \
+  inline zLine##XD::zLine##XD() : origin{ZVEC##XD##ZERO}, direction{*ZVEC##XD##X} {} \
+  inline zLine##XD *zLine##XD::init(){ return zLine##XD##Init( this ); } \
+  inline zLine##XD *zLine##XD::create(const zVec##XD *point, const zVec##XD *dir){ return zLine##XD##Create( this, point, dir ); } \
+  inline zLine##XD *zLine##XD::create(const zVec##XD *point, const zVec##XD &dir){ return zLine##XD##Create( this, point, &dir ); } \
+  inline zLine##XD *zLine##XD::createTwoPoints(const zVec##XD *point1, const zVec##XD *point2){ return zLine##XD##CreateTwoPoints( this, point1, point2 ); } \
+  inline zVec##XD *zLine##XD::point(double magnitude, zVec##XD *p) const { return zLine##XD##Point( this, magnitude, p ); } \
+  inline zVec##XD zLine##XD::point(double magnitude) const { zVec##XD p; zLine##XD##Point( this, magnitude, &p ); return p; } \
+  inline zVec##XD *zLine##XD::projPoint(const zVec##XD *p, zVec##XD *projection) const { return zLine##XD##ProjPoint( this, p, projection ); } \
+  inline zVec##XD *zLine##XD::projPoint(const zVec##XD &p, zVec##XD *projection) const { return zLine##XD##ProjPoint( this, &p, projection ); } \
+  inline double zLine##XD::distanceFromPoint(const zVec##XD *p) const { return zLine##XD##DistFromPoint( this, p ); } \
+  inline double zLine##XD::distanceFromPoint(const zVec##XD &p) const { return zLine##XD##DistFromPoint( this, &p ); } \
+  inline bool zLine##XD::pointIsOn(const zVec##XD *p, double margin) const { return zLine##XD##PointIsOn( this, p, margin ); } \
+  inline bool zLine##XD::pointIsOn(const zVec##XD &p, double margin) const { return zLine##XD##PointIsOn( this, &p, margin ); }
+#endif /* __cplusplus */
 
 #define zLineXDOrg(XD,line)       (line)->origin
 #define zLineXDDir(XD,line)       ( &(line)->direction )
@@ -98,14 +128,53 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zLine##XD ){ \
     return zLine##XD##DistFromPoint( line, p ) < margin; \
   }
 
+/* relative tolerance to the rounding error to regard a triangle or a tetrahedron as degenerate */
+#define ZEO_ELEM_DEGENERATE_RTOL ( 8 * DBL_EPSILON )
+
 /* ********************************************************** */
 /* commonized definition of 2D/3D edge class.
  * ********************************************************** */
-#define ZEO_ELEM_EDGEXD_DEF_STRUCT(XD) \
-ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zEdge##XD ){ \
+#define ZEO_ELEM_EDGEXD_DEF_PROPERTY(XD) \
   zVec##XD *vert[2]; /*!< \brief two vertices */ \
-  zVec##XD vec;      /*!< \brief difference vector */ \
-}
+  zVec##XD vec;      /*!< \brief difference vector */
+
+#ifdef __cplusplus
+/* C++ methods common to 2D/3D edge classes */
+#define ZEO_ELEM_EDGEXD_DEF_CLASS_METHOD(XD) \
+  zEdge##XD(); \
+  zEdge##XD *init(); \
+  zEdge##XD *create(const zVec##XD *vert1, const zVec##XD *vert2); \
+  zVec##XD *calcVec(); \
+  double len() const; \
+  double dir(zVec##XD *_dir) const; \
+  zVec##XD dir() const; \
+  zVec##XD *contigVert(const zVec##XD *point, double *distance = NULL) const; \
+  zVec##XD *contigVert(const zVec##XD &point, double *distance = NULL) const; \
+  double closest(const zVec##XD *point, zVec##XD *closestpoint) const; \
+  double closest(const zVec##XD &point, zVec##XD *closestpoint) const; \
+  double distanceFromPoint(const zVec##XD *point) const; \
+  double distanceFromPoint(const zVec##XD &point) const; \
+  bool pointIsOn(const zVec##XD *point, double margin = zTOL) const; \
+  bool pointIsOn(const zVec##XD &point, double margin = zTOL) const; \
+  void fprint(FILE *fp = stdout) const;
+#define ZEO_ELEM_EDGEXD_DEF_METHOD(XD) \
+  inline zEdge##XD::zEdge##XD() : vert{ZVEC##XD##ZERO,ZVEC##XD##ZERO} {} \
+  inline zEdge##XD *zEdge##XD::init(){ return zEdge##XD##Init( this ); } \
+  inline zEdge##XD *zEdge##XD::create(const zVec##XD *vert1, const zVec##XD *vert2){ return zEdge##XD##Create( this, vert1, vert2 ); } \
+  inline zVec##XD *zEdge##XD::calcVec(){ return zEdge##XD##CalcVec( this ); } \
+  inline double zEdge##XD::len() const { return zEdge##XD##Len( this ); } \
+  inline double zEdge##XD::dir(zVec##XD *_dir) const { return zEdge##XD##Dir( this, _dir ); } \
+  inline zVec##XD zEdge##XD::dir() const { zVec##XD _dir; zEdge##XD##Dir( this, &_dir ); return _dir; } \
+  inline zVec##XD *zEdge##XD::contigVert(const zVec##XD *point, double *distance) const { return zEdge##XD##ContigVert( this, point, distance ); } \
+  inline zVec##XD *zEdge##XD::contigVert(const zVec##XD &point, double *distance) const { return zEdge##XD##ContigVert( this, &point, distance ); } \
+  inline double zEdge##XD::closest(const zVec##XD *point, zVec##XD *closestpoint) const { return zEdge##XD##Closest( this, point, closestpoint ); } \
+  inline double zEdge##XD::closest(const zVec##XD &point, zVec##XD *closestpoint) const { return zEdge##XD##Closest( this, &point, closestpoint ); } \
+  inline double zEdge##XD::distanceFromPoint(const zVec##XD *point) const { return zEdge##XD##DistFromPoint( this, point ); } \
+  inline double zEdge##XD::distanceFromPoint(const zVec##XD &point) const { return zEdge##XD##DistFromPoint( this, &point ); } \
+  inline bool zEdge##XD::pointIsOn(const zVec##XD *point, double margin) const { return zEdge##XD##PointIsOn( this, point, margin ); } \
+  inline bool zEdge##XD::pointIsOn(const zVec##XD &point, double margin) const { return zEdge##XD##PointIsOn( this, &point, margin ); } \
+  inline void zEdge##XD::fprint(FILE *fp) const { zEdge##XD##FPrint( fp, this ); }
+#endif /* __cplusplus */
 
 #define zEdgeXDVert(XD,edge,i)        (edge)->vert[(i)]
 #define zEdgeXDVec(XD,edge)           ( &(edge)->vec )
@@ -149,76 +218,6 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zEdge##XD ){ \
 /* find the direction vector of a 2D/3D edge. */
 #define ZEO_ELEM_EDGEXD_DIR(XD,edge,dir) zVec##XD##Normalize( zEdge##XD##Vec(edge), 0, dir )
 
-/* TO BE REMOVED. */
-/* unit_dir  ... unit direction vector of the edge
- * rel_point ... relative position vector of the point from the 1st vertex of the edge
- * len       ... length of the edge
- */
-#define _ZEO_ELEM_EDGEXD_PROJ_SET(XD) \
-  static bool _zEdge##XD##ProjSet(const zEdge##XD *edge, const zVec##XD *point, zVec##XD *unit_dir, zVec##XD *rel_point, double *len){ \
-    zVec##XD##Sub( point, zEdge##XD##Vert(edge,0), rel_point ); \
-    *len = ZEO_ELEM_EDGEXD_DIR( XD, edge, unit_dir ); \
-    return !zVec##XD##IsTiny( rel_point ); \
-  }
-
-/* TO BE REMOVED. */
-#define ZEO_ELEM_EDGEXD_PROJ_POINT_PROTOTYPE(XD) \
-  zVec##XD *zEdge##XD##ProjPoint(const zEdge##XD *edge, const zVec##XD *point, zVec##XD *cp)
-#define ZEO_ELEM_EDGEXD_PROJ_POINT(XD) \
-  ZEO_ELEM_EDGEXD_PROJ_POINT_PROTOTYPE( XD ){ \
-    zVec##XD unit_dir, rel_point; \
-    double len; \
-    _zEdge##XD##ProjSet( edge, point, &unit_dir, &rel_point, &len ); \
-    return zVec##XD##Cat( zEdge##XD##Vert(edge,0), zVec##XD##InnerProd( &rel_point, &unit_dir ), &unit_dir, cp ); \
-  }
-
-/* TO BE REMOVED. */
-#define ZEO_ELEM_EDGEXD_POINT_IS_ON_LINE_PROTOTYPE(XD) \
-  bool zEdge##XD##PointIsOnLine(const zEdge##XD *edge, const zVec##XD *point, double margin)
-#define ZEO_ELEM_EDGEXD_POINT_IS_ON_LINE(XD) \
-  ZEO_ELEM_EDGEXD_POINT_IS_ON_LINE_PROTOTYPE( XD ){ \
-    zVec##XD unit_dir, rel_point; \
-    double len; \
-    if( !_zEdge##XD##ProjSet( edge, point, &unit_dir, &rel_point, &len ) ) return true; \
-    return zVec##XD##OuterProdNorm( &rel_point, &unit_dir ) < margin; \
-  }
-
-/* TO BE REMOVED. */
-#define _ZEO_ELEM_EDGEXD_LINSCALE(XD) \
-  static double _zEdge##XD##LinScale(const zEdge##XD *edge, const zVec##XD *point, double *l0, double *l1, zVec##XD *cp){ \
-    zVec##XD dp0, dp1, v; \
-    double d, ret; \
-    int ni; \
-    zVec##XD##Sub( point, zEdge##XD##Vert(edge,0), &dp0 ); \
-    zVec##XD##Sub( point, zEdge##XD##Vert(edge,1), &dp1 ); \
-    ni = ( zVec##XD##SqrNorm(&dp0) <= zVec##XD##SqrNorm(&dp1) ) ? 0 : 1; \
-    if( ( d = zVec##XD##Normalize( zEdge##XD##Vec(edge), 0, &v ) ) <= 0 ){ \
-      ZRUNERROR( ZEO_ERR_ELEM_DEG_EDGE ); \
-      return -1; \
-    } \
-    if( ni == 0 ){ \
-      *l1 = _zVec##XD##InnerProd( &dp0, &v ) / d; \
-      *l0 = 1 - *l1; \
-    } else{ \
-      *l0 =-_zVec##XD##InnerProd( &dp1, &v ) / d; \
-      *l1 = 1 - *l0; \
-    } \
-    if( *l1 < 0 ){ \
-      ret = -*l1 * d; \
-      *l1 = 0; *l0 = 1; \
-      zVec##XD##Copy( zEdge##XD##Vert(edge,0), cp ); \
-      return ret; \
-    } else \
-    if( *l0 < 0 ){ \
-      ret = -*l0 * d; \
-      *l0 = 0; *l1 = 1; \
-      zVec##XD##Copy( zEdge##XD##Vert(edge,1), cp ); \
-      return ret; \
-    } \
-    zVec##XD##Copy( point, cp ); \
-    return 0; \
-  }
-
 #define ZEO_ELEM_EDGEXD_CONTIG_VERT_PROTOTYPE(XD) \
   zVec##XD *zEdge##XD##ContigVert(const zEdge##XD *edge, const zVec##XD *point, double *distance)
 #define ZEO_ELEM_EDGEXD_CONTIG_VERT(XD) \
@@ -238,27 +237,26 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zEdge##XD ){ \
 
 #define ZEO_ELEM_EDGEXD_CLOSEST_FROM_ORIGIN_PROTOTYPE(XD) \
   double zEdge##XD##ClosestFromOrigin(const zVec##XD *vert0, const zVec##XD *vert1, double *s0, double *s1, zVec##XD *closestpoint)
+/* The coefficients are computed from the difference vector of the vertices, since the difference of the
+ * products of the vertices would be lost by the cancellation for a short edge. If the two vertices are
+ * coincident, the closest point is the vertex. */
 #define ZEO_ELEM_EDGEXD_CLOSEST_FROM_ORIGIN(XD) \
   ZEO_ELEM_EDGEXD_CLOSEST_FROM_ORIGIN_PROTOTYPE( XD ){ \
-    zVec2D l, u; \
-    zMat2D vtv; \
-    double d; \
-    _zVec2DCreate( &l, 1.0, 1.0 ); \
-    vtv.c.xx = zVec##XD##SqrNorm(vert0); \
-    vtv.c.xy = vtv.c.yx = zVec##XD##InnerProd(vert0,vert1); \
-    vtv.c.yy = zVec##XD##SqrNorm(vert1); \
-    zMulAdjMat2DVec2D( &vtv, &l, &u ); \
-    d = 1.0 / ( u.c.x + u.c.y ); \
-    *s0 = u.c.x * d; \
-    *s1 = u.c.y * d; \
-    if( *s0 < 0 ){ \
-      *s0 = 0; *s1 = 1; \
-      zVec##XD##Copy( vert1, closestpoint ); \
-    } else\
-    if( *s1 < 0 ){ \
+    zVec##XD e; \
+    double u0, u1; \
+    zVec##XD##Sub( vert1, vert0, &e ); \
+    u0 = zVec##XD##InnerProd( vert1, &e ); \
+    u1 =-zVec##XD##InnerProd( vert0, &e ); \
+    if( u1 <= 0 ){ \
       *s0 = 1; *s1 = 0; \
       zVec##XD##Copy( vert0, closestpoint ); \
-    } else{\
+    } else \
+    if( u0 <= 0 ){ \
+      *s0 = 0; *s1 = 1; \
+      zVec##XD##Copy( vert1, closestpoint ); \
+    } else{ \
+      *s0 = u0 / ( u0 + u1 ); \
+      *s1 = u1 / ( u0 + u1 ); \
       zVec##XD##Mul( vert0, *s0, closestpoint ); \
       zVec##XD##CatDRC( closestpoint, *s1, vert1 ); \
     } \
@@ -313,6 +311,59 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zEdge##XD ){ \
 /* ********************************************************** */
 /* commonized definition of 2D/3D triangle class.
  * ********************************************************** */
+#ifdef __cplusplus
+/* C++ methods common to 2D/3D triangle classes */
+#define ZEO_ELEM_TRIXD_DEF_CLASS_METHOD(XD) \
+  zTri##XD *init(); \
+  zTri##XD *create(const zVec##XD *vert1, const zVec##XD *vert2, const zVec##XD *vert3); \
+  zVec##XD *vert(int i) const; \
+  zVec##XD *vertNext(int i) const; \
+  double area() const; \
+  zVec##XD *barycenter(zVec##XD *center) const; \
+  zVec##XD barycenter() const; \
+  zVec##XD *circumcenter(zVec##XD *center) const; \
+  zVec##XD circumcenter() const; \
+  zVec##XD *incenter(zVec##XD *center) const; \
+  zVec##XD incenter() const; \
+  zVec##XD *orthocenter(zVec##XD *center) const; \
+  zVec##XD orthocenter() const; \
+  zVec##XD *contigVert(const zVec##XD *point, double *distance = NULL) const; \
+  zVec##XD *contigVert(const zVec##XD &point, double *distance = NULL) const; \
+  double closest(const zVec##XD *point, zVec##XD *closestpoint) const; \
+  double closest(const zVec##XD &point, zVec##XD *closestpoint) const; \
+  double distanceFromPoint(const zVec##XD *point) const; \
+  double distanceFromPoint(const zVec##XD &point) const; \
+  double signedDistanceFromPoint(const zVec##XD *point) const; \
+  double signedDistanceFromPoint(const zVec##XD &point) const; \
+  bool pointIsInside(const zVec##XD *point, double margin = zTOL) const; \
+  bool pointIsInside(const zVec##XD &point, double margin = zTOL) const; \
+  void fprint(FILE *fp = stdout) const;
+#define ZEO_ELEM_TRIXD_DEF_METHOD(XD) \
+  inline zTri##XD *zTri##XD::init(){ return zTri##XD##Init( this ); } \
+  inline zTri##XD *zTri##XD::create(const zVec##XD *vert1, const zVec##XD *vert2, const zVec##XD *vert3){ return zTri##XD##Create( this, vert1, vert2, vert3 ); } \
+  inline zVec##XD *zTri##XD::vert(int i) const { return zTri##XD##Vert( this, i ); } \
+  inline zVec##XD *zTri##XD::vertNext(int i) const { return zTri##XD##VertNext( this, i ); } \
+  inline double zTri##XD::area() const { return zTri##XD##Area( this ); } \
+  inline zVec##XD *zTri##XD::barycenter(zVec##XD *center) const { return zTri##XD##Barycenter( this, center ); } \
+  inline zVec##XD zTri##XD::barycenter() const { zVec##XD center; zTri##XD##Barycenter( this, &center ); return center; } \
+  inline zVec##XD *zTri##XD::circumcenter(zVec##XD *center) const { return zTri##XD##Circumcenter( this, center ); } \
+  inline zVec##XD zTri##XD::circumcenter() const { zVec##XD center; zTri##XD##Circumcenter( this, &center ); return center; } \
+  inline zVec##XD *zTri##XD::incenter(zVec##XD *center) const { return zTri##XD##Incenter( this, center ); } \
+  inline zVec##XD zTri##XD::incenter() const { zVec##XD center; zTri##XD##Incenter( this, &center ); return center; } \
+  inline zVec##XD *zTri##XD::orthocenter(zVec##XD *center) const { return zTri##XD##Orthocenter( this, center ); } \
+  inline zVec##XD zTri##XD::orthocenter() const { zVec##XD center; zTri##XD##Orthocenter( this, &center ); return center; } \
+  inline zVec##XD *zTri##XD::contigVert(const zVec##XD *point, double *distance) const { return zTri##XD##ContigVert( this, point, distance ); } \
+  inline zVec##XD *zTri##XD::contigVert(const zVec##XD &point, double *distance) const { return zTri##XD##ContigVert( this, &point, distance ); } \
+  inline double zTri##XD::closest(const zVec##XD *point, zVec##XD *closestpoint) const { return zTri##XD##Closest( this, point, closestpoint ); } \
+  inline double zTri##XD::closest(const zVec##XD &point, zVec##XD *closestpoint) const { return zTri##XD##Closest( this, &point, closestpoint ); } \
+  inline double zTri##XD::distanceFromPoint(const zVec##XD *point) const { return zTri##XD##DistFromPoint( this, point ); } \
+  inline double zTri##XD::distanceFromPoint(const zVec##XD &point) const { return zTri##XD##DistFromPoint( this, &point ); } \
+  inline double zTri##XD::signedDistanceFromPoint(const zVec##XD *point) const { return zTri##XD##SignedDistFromPoint( this, point ); } \
+  inline double zTri##XD::signedDistanceFromPoint(const zVec##XD &point) const { return zTri##XD##SignedDistFromPoint( this, &point ); } \
+  inline bool zTri##XD::pointIsInside(const zVec##XD *point, double margin) const { return zTri##XD##PointIsInside( this, point, margin ); } \
+  inline bool zTri##XD::pointIsInside(const zVec##XD &point, double margin) const { return zTri##XD##PointIsInside( this, &point, margin ); } \
+  inline void zTri##XD::fprint(FILE *fp) const { zTri##XD##FPrint( fp, this ); }
+#endif /* __cplusplus */
 
 #define ZEO_ELEM_TRIXD_BARYCENTER_PROTOTYPE(XD) \
   zVec##XD *zTri##XD##Barycenter(const zTri##XD *tri, zVec##XD *c)
