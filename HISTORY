@@ -1,3 +1,6 @@
+2026.12.26. Added tests of zVec3DOrient3D for points with inexact differences and coincident points to orient_test. [test]
+2026.12.26. Accelerated zVec3DDataConvexHull by skipping the exact predicates based on the error bound of the distance from each facet, and by assigning a point to the first facet that sees it, adding _zQHFacetErrBound, _zQHIsVisible and _zQHFindVisible. [zeo_bv3d_convexhull]
+2026.12.26. Accelerated zOrient3D by adding a stage of about twice the working precision before the exact computation as _zOrient3DAdaptive, and zOrient2D for trivially collinear points. [zeo_orient]
 2026.12.26. Renamed zTriangulate to zVec3DArrayTriangulate. [zeo_elem3d_list, zeo_ph3d, test]
 2026.12.26. Added tests of zShape3DContigVert, zShape3DListContigVert, zShape3DListClosest, zMultiShape3DContigVert and zMultiShape3DClosest to shape3d_test, and a test of an empty polygon to pg2d_test. [test]
 2026.12.26. Debugged zShape3DListContigVert, zShape3DListClosest, zMultiShape3DContigVert and zMultiShape3DClosest to deal with empty sets of shapes. [zeo_shape3d_list, zeo_multishape3d]

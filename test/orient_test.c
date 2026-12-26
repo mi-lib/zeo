@@ -163,10 +163,54 @@ void assert_orient_near_degenerate(void)
   zAssert( zVec2DOrient2D (nearly collinear points), result2d );
 }
 
+/* nearly coplanar points, the differences between which are not exactly representable. Since d is the
+ * middle point of b and c perturbed by dz along an axis, the orientation is that of a, b and c projected
+ * along the axis multiplied by the sign of dz. */
+void assert_orient_inexact_difference(void)
+{
+  long b[3], c[3], d[3];
+  zVec3D va, vb, vc, vd;
+  double scale;
+  int i, j, dz, o, testnum = 10000;
+  zAxis axis;
+  bool result = true, result_zero = true, result_perm = true, result_coincident = true;
+
+  for( i=0; i<testnum; i++ ){
+    scale = ldexp( 1.0, zRandI(-60,60) );
+    axis = (zAxis)( i % 3 );
+    for( j=0; j<3; j++ ){
+      b[j] = rand_int( 50 );
+      c[j] = b[j] + 2 * rand_int( zRandI(1,48) );
+      d[j] = ( b[j] + c[j] ) / 2;
+      va.e[j] = zRandF(-1,1) * ldexp( scale, zRandI(0,48) );
+    }
+    to_vec3d( b, scale, 0, &vb );
+    to_vec3d( c, scale, 0, &vc );
+    to_vec3d( d, scale, 0, &vd );
+    if( zVec3DOrient3D( &va, &vb, &vc, &vd ) != 0 ) result_zero = false;
+    d[(int)axis] += ( dz = zRandI(0,1) ? 1 : -1 );
+    to_vec3d( d, scale, 0, &vd );
+    o = dz * zVec3DOrient2D( &va, &vb, &vc, axis );
+    if( zVec3DOrient3D( &va, &vb, &vc, &vd ) != o ) result = false;
+    if( zVec3DOrient3D( &vb, &vc, &va, &vd ) != o ||
+        zVec3DOrient3D( &vb, &va, &vc, &vd ) !=-o ||
+        zVec3DOrient3D( &vd, &va, &vb, &vc ) !=-o ||
+        zVec3DOrient3D( &vc, &vd, &va, &vb ) != o ) result_perm = false;
+    if( zVec3DOrient3D( &va, &vb, &vc, &va ) != 0 || zVec3DOrient3D( &va, &vb, &vc, &vb ) != 0 ||
+        zVec3DOrient3D( &va, &vb, &vc, &vc ) != 0 || zVec3DOrient3D( &va, &vb, &vb, &vc ) != 0 ||
+        zVec3DOrient3D( &va, &va, &vb, &vc ) != 0 ) result_coincident = false;
+  }
+  zAssert( zVec3DOrient3D (inexact differences), result );
+  zAssert( zVec3DOrient3D (inexact differences, coplanar points), result_zero );
+  zAssert( zVec3DOrient3D (inexact differences, permutation), result_perm );
+  zAssert( zVec3DOrient3D (coincident points), result_coincident );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
   assert_orient();
   assert_orient_near_degenerate();
+  assert_orient_inexact_difference();
   return EXIT_SUCCESS;
 }

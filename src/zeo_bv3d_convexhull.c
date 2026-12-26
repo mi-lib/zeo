@@ -11,6 +11,8 @@
  * Every judgement of the side of a facet on which a point lies is done by the exact orientation
  * predicates, and a point coplanar with a facet is regarded as invisible from the facet, so that
  * no threshold is used and the topology of the convex hull is never broken by rounding errors.
+ * The predicates are skipped if the approximate distance from the facet to the point is larger than
+ * its error bound, which is computed once for each facet.
  * Coplanar facets are not merged. If all points are on a plane, a virtual vertex at infinity is
  * added along an axis that is not parallel to the plane, and the same algorithm is applied; the
  * facets that do not include the virtual vertex constitute a triangulation of the planar hull.
@@ -23,6 +25,9 @@
  * thin triangles due to nearly coplanar points are avoided. Removed vertices farther than the
  * tolerance from the rebuilt convex hull are restored.
  * ********************************************************** */
+
+/* error bound of the approximate signed distance from a facet to a point (see doc) */
+#define ZEO_QH_ERRBOUND ( ( 10.0 + 256.0 * DBL_EPSILON ) * 0.5 * DBL_EPSILON )
 
 typedef struct _zQHVert{
   zVec3D *v;                /* coordinates (the null pointer for the virtual vertex at infinity) */
@@ -38,8 +43,9 @@ typedef struct _zQHVert{
 typedef struct _zQHFacet{
   zQHVert *v[3];            /* vertices in counterclockwise order seen from outside */
   struct _zQHFacet *c[3];   /* c[i] is contiguous via the edge from v[i+1] to v[i+2] */
-  zVec3D n;                 /* approximate unit normal vector, only to choose the furthest point */
+  zVec3D n;                 /* approximate unit normal vector */
   zVec3D *base;             /* base point to measure the distance */
+  double err;               /* error bound of the distance to the points (negative for a vertical facet) */
   zQHVert *op;              /* outside set, the head of which is the furthest point */
   double d_max;             /* distance to the furthest point */
   int visible;              /* stamp of visibility (work) */
@@ -51,6 +57,7 @@ typedef struct _zQHFacet{
 typedef struct{
   zQHVert *vert;            /* array of points */
   int num;                  /* number of points */
+  zVec3D pmin, pmax;        /* axis-aligned bounding box of the points */
   zQHVert omega;            /* virtual vertex at infinity */
   zAxis axis;               /* direction of the virtual vertex */
   bool planar;              /* flag for a planar point set */
@@ -78,7 +85,7 @@ static int _zQHOrient(zQH *qh, zQHFacet *f, zQHVert *p)
   return zVec3DOrient3D( f->v[0]->v, f->v[1]->v, f->v[2]->v, p->v );
 }
 
-/* signed distance from a facet to a point, which is used only to choose the furthest point. */
+/* approximate signed distance from a facet to a point. */
 static double _zQHDist(zQHFacet *f, zQHVert *p)
 {
   zVec3D d;
@@ -87,18 +94,39 @@ static double _zQHDist(zQHFacet *f, zQHVert *p)
   return _zVec3DInnerProd( &f->n, &d );
 }
 
-/* normalize a vector; a zero vector is kept zero. */
-static void _zQHNormalize(zVec3D *v)
+/* normalize a vector, and return its original norm; a zero vector is kept zero. */
+static double _zQHNormalize(zVec3D *v)
 {
   double l;
 
   if( ( l = _zVec3DNorm( v ) ) > 0 ) _zVec3DDivDRC( v, l );
+  return l;
 }
 
-/* approximate unit normal vector and base point of a facet. */
+/* error bound of the approximate signed distance from a facet to any of the points, where e1 and e2
+ * are the edge vectors of the facet, and l is the norm of their outer product. */
+static double _zQHFacetErrBound(zQH *qh, zQHFacet *f, zVec3D *e1, zVec3D *e2, double l)
+{
+  double r1, r2, r, perm = 0;
+  int i, j, k;
+
+  if( !( l > 0 ) ) return HUGE_VAL;
+  for( i=0; i<3; i++ ){
+    j = ( i + 1 ) % 3;
+    k = ( i + 2 ) % 3;
+    r1 = qh->pmax.e[i] - f->base->e[i];
+    r2 = f->base->e[i] - qh->pmin.e[i];
+    r = _zMax( r1, r2 );
+    perm += r * ( fabs( e1->e[j] * e2->e[k] ) + fabs( e1->e[k] * e2->e[j] ) );
+  }
+  return ZEO_QH_ERRBOUND * perm / l;
+}
+
+/* approximate unit normal vector and base point of a facet, and error bound of the distance from it. */
 static void _zQHFacetSetNorm(zQH *qh, zQHFacet *f)
 {
   zVec3D e1, e2;
+  double l;
   int i;
 
   for( i=0; i<3; i++ )
@@ -114,7 +142,25 @@ static void _zQHFacetSetNorm(zQH *qh, zQHFacet *f)
     _zVec3DSub( f->v[2]->v, f->v[0]->v, &e2 );
   }
   _zVec3DOuterProd( &e1, &e2, &f->n );
-  _zQHNormalize( &f->n );
+  l = _zQHNormalize( &f->n );
+  f->err = i < 3 ? -1 : _zQHFacetErrBound( qh, f, &e1, &e2, l );
+}
+
+/* check if one of the points of the convex hull is visible from a facet. For a facet that is not
+ * vertical, the sign of the distance is adopted if its absolute value is larger than the error bound.
+ * All points of a planar set are exactly on facets that are not vertical.
+ * The point has to be a member of the set, for which the error bound is valid. */
+static bool _zQHIsVisible(zQH *qh, zQHFacet *f, zQHVert *p)
+{
+  double d;
+
+  if( f->err >= 0 ){
+    if( qh->planar ) return false;
+    d = _zQHDist( f, p );
+    if( d > f->err ) return true;
+    if( d < -f->err ) return false;
+  }
+  return _zQHOrient( qh, f, p ) > 0;
 }
 
 /* create a new facet. */
@@ -177,29 +223,46 @@ static void _zQHFacetLinkDestroy(zQHFacet *f)
   }
 }
 
-/* assign a point to the outside set of the furthest facet that sees it among linked facets.
+/* find a facet from which a point is visible among linked facets. Facets for which the sign of the
+ * distance is obvious are examined first, since the exact predicates are expensive. */
+static zQHFacet *_zQHFindVisible(zQH *qh, zQHFacet *flist, zQHVert *p)
+{
+  zQHFacet *f;
+  double d;
+  bool ambiguous = false;
+
+  for( f=flist; f; f=f->link ){
+    if( f->err < 0 ){
+      if( _zQHOrient( qh, f, p ) > 0 ) return f;
+      continue;
+    }
+    if( qh->planar ) continue;
+    d = _zQHDist( f, p );
+    if( d > f->err ) return f;
+    if( !( d < -f->err ) ) ambiguous = true;
+  }
+  if( ambiguous )
+    for( f=flist; f; f=f->link )
+      if( !( fabs( _zQHDist( f, p ) ) > f->err ) && _zQHOrient( qh, f, p ) > 0 ) return f;
+  return NULL;
+}
+
+/* assign a point to the outside set of a facet that sees it among linked facets.
  * The point is discarded if it is visible from none of them. */
 static void _zQHAssign(zQH *qh, zQHFacet *flist, zQHVert *p)
 {
-  zQHFacet *f, *fmax = NULL;
-  double d, dmax = 0;
+  zQHFacet *f;
+  double d;
 
-  for( f=flist; f; f=f->link )
-    if( _zQHOrient( qh, f, p ) > 0 ){
-      d = _zQHDist( f, p );
-      if( !fmax || d > dmax ){
-        fmax = f;
-        dmax = d;
-      }
-    }
-  if( !fmax ) return;
-  if( !fmax->op || dmax > fmax->d_max ){
-    p->next = fmax->op;
-    fmax->op = p;
-    fmax->d_max = dmax;
+  if( !( f = _zQHFindVisible( qh, flist, p ) ) ) return;
+  d = _zQHDist( f, p );
+  if( !f->op || d > f->d_max ){
+    p->next = f->op;
+    f->op = p;
+    f->d_max = d;
   } else{
-    p->next = fmax->op->next;
-    fmax->op->next = p;
+    p->next = f->op->next;
+    f->op->next = p;
   }
 }
 
@@ -247,6 +310,8 @@ static int _zQHSimplexVert(zQH *qh, zQHVert *s[])
       if( qh->vert[i].v->e[k] < vmin[k]->v->e[k] ) vmin[k] = &qh->vert[i];
       if( qh->vert[i].v->e[k] > vmax[k]->v->e[k] ) vmax[k] = &qh->vert[i];
     }
+  zVec3DCreate( &qh->pmin, vmin[0]->v->c.x, vmin[1]->v->c.y, vmin[2]->v->c.z );
+  zVec3DCreate( &qh->pmax, vmax[0]->v->c.x, vmax[1]->v->c.y, vmax[2]->v->c.z );
   s[0] = s[1] = vmin[0];
   for( lmax=0, k=0; k<3; k++ )
     if( ( l = zVec3DSqrDist( vmin[k]->v, vmax[k]->v ) ) > lmax ){
@@ -350,7 +415,7 @@ static zQHFacet *_zQHVisibleSet(zQH *qh, zQHFacet *f, zQHVert *p)
     for( i=0; i<3; i++ ){
       if( ( h = g->c[i] )->tested == qh->stamp ) continue;
       h->tested = qh->stamp;
-      if( _zQHOrient( qh, h, p ) > 0 ){
+      if( _zQHIsVisible( qh, h, p ) ){
         h->visible = qh->stamp;
         h->link = NULL;
         tail = tail->link = h;
