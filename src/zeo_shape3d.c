@@ -17,6 +17,12 @@ zShape3D *zShape3DInit(zShape3D *shape)
   return shape;
 }
 
+/* check if a 3D shape is empty. */
+static bool _zShape3DIsEmpty(const zShape3D *shape)
+{
+  return !shape || !shape->com || !shape->body;
+}
+
 /* assign a method of a 3D shape by referring a string. */
 zShape3D *zShape3DQueryAssign(zShape3D *shape, const char *str)
 {
@@ -38,6 +44,7 @@ void zShape3DDestroy(zShape3D *shape)
   if( shape->com && shape->body )
     shape->com->_destroy( shape->body );
   zFree( shape->body );
+  shape->com = NULL;
   zShape3DSetOptic( shape, NULL );
   zShape3DSetTexture( shape, NULL );
 }
@@ -45,6 +52,10 @@ void zShape3DDestroy(zShape3D *shape)
 /* clone a 3D shape. */
 zShape3D *zShape3DClone(const zShape3D *org, zShape3D *cln, zOpticalInfo *oi)
 {
+  if( _zShape3DIsEmpty( org ) ){
+    ZRUNERROR( ZEO_ERR_SHAPE_EMPTY );
+    return NULL;
+  }
   if( !zNameSet( cln, zName(org) ) ){
     ZALLOCERROR();
     return NULL;
@@ -59,6 +70,10 @@ zShape3D *zShape3DClone(const zShape3D *org, zShape3D *cln, zOpticalInfo *oi)
 /* mirror a 3D shape. */
 zShape3D *zShape3DMirror(const zShape3D *src, zShape3D *dest, zAxis axis)
 {
+  if( _zShape3DIsEmpty( src ) ){
+    ZRUNERROR( ZEO_ERR_SHAPE_EMPTY );
+    return NULL;
+  }
   if( dest->com ){
     ZRUNWARN( ZEO_WARN_SHAPE_INVALID_MIRRORTYPE, dest->com->typestr );
     zShape3DDestroy( dest );
@@ -74,65 +89,93 @@ zShape3D *zShape3DMirror(const zShape3D *src, zShape3D *dest, zAxis axis)
   return dest;
 }
 
+/* check if two 3D shapes are compatible, namely, if a result of an operation on one can be stored in the
+ * other. Both have to be non-empty and of the same type. The numbers of vertices also have to coincide
+ * for polyhedra. */
+static bool _zShape3DIsCompatible(const zShape3D *src, const zShape3D *dest)
+{
+  if( _zShape3DIsEmpty( src ) || _zShape3DIsEmpty( dest ) ){
+    ZRUNERROR( ZEO_ERR_SHAPE_EMPTY );
+    return false;
+  }
+  if( src->com != dest->com ){
+    ZRUNERROR( ZEO_ERR_SHAPE_TYPEMISMATCH, src->com->typestr, dest->com->typestr );
+    return false;
+  }
+  if( src->com == &zeo_shape3d_ph_com && zShape3DVertNum(src) != zShape3DVertNum(dest) ){
+    ZRUNERROR( ZEO_ERR_SHAPE_SIZEMISMATCH, zShape3DVertNum(src), zShape3DVertNum(dest) );
+    return false;
+  }
+  return true;
+}
+
 /* transform coordinates of a 3D shape. */
 zShape3D *zShape3DXform(const zShape3D *src, const zFrame3D *frame, zShape3D *dest)
 {
-  src->com->_xform( src->body, frame, dest->body );
-  return dest;
+  if( !_zShape3DIsCompatible( src, dest ) ) return NULL;
+  return src->com->_xform( src->body, frame, dest->body ) ? dest : NULL;
 }
 
 /* inversely transform coordinates of a 3D shape. */
 zShape3D *zShape3DXformInv(const zShape3D *src, const zFrame3D *frame, zShape3D *dest)
 {
-  src->com->_xforminv( src->body, frame, dest->body );
-  return dest;
+  if( !_zShape3DIsCompatible( src, dest ) ) return NULL;
+  return src->com->_xforminv( src->body, frame, dest->body ) ? dest : NULL;
 }
 
 /* closest point to a 3D shape. */
 double zShape3DClosest(const zShape3D *shape, const zVec3D *point, zVec3D *closestpoint)
 {
+  if( _zShape3DIsEmpty( shape ) ) return HUGE_VAL;
   return shape->com->_closest( shape->body, point, closestpoint );
 }
 
 /* distance from a point to a 3D shape. */
 double zShape3DDistFromPoint(const zShape3D *shape, const zVec3D *point)
 {
+  if( _zShape3DIsEmpty( shape ) ) return HUGE_VAL;
   return shape->com->_distfrompoint( shape->body, point );
 }
 
 /* signed distance from a point to a 3D shape. */
 double zShape3DSignedDistFromPoint(const zShape3D *shape, const zVec3D *point)
 {
+  if( _zShape3DIsEmpty( shape ) ) return HUGE_VAL;
   return shape->com->_signeddistfrompoint( shape->body, point );
 }
 
 /* check if a point is inside of a 3D shape. */
 bool zShape3DPointIsInside(const zShape3D *shape, const zVec3D *point, double margin)
 {
+  if( _zShape3DIsEmpty( shape ) ) return false;
   return shape->com->_pointisinside( shape->body, point, margin );
 }
 
 /* volume of a 3D shape. */
 double zShape3DVolume(const zShape3D *shape)
 {
+  if( _zShape3DIsEmpty( shape ) ) return 0;
   return shape->com->_volume( shape->body );
 }
 
 /* barycenter of a 3D shape. */
 zVec3D *zShape3DBarycenter(const zShape3D *shape, zVec3D *center)
 {
+  if( _zShape3DIsEmpty( shape ) ) return NULL;
   return shape->com->_barycenter( shape->body, center );
 }
 
 /* inertia tensor about barycenter of a 3D shape from mass. */
 zMat3D *zShape3DBaryInertiaMass(const zShape3D *shape, double mass, zMat3D *inertia)
 {
+  if( _zShape3DIsEmpty( shape ) ) return NULL;
   return shape->com->_baryinertia_m( shape->body, mass, inertia );
 }
 
 /* inertia tensor about barycenter of a 3D shape. */
 zMat3D *zShape3DBaryInertia(const zShape3D *shape, double density, zMat3D *inertia)
 {
+  if( _zShape3DIsEmpty( shape ) ) return NULL;
   return shape->com->_baryinertia_d( shape->body, density, inertia );
 }
 
@@ -141,8 +184,8 @@ zMat3D *zShape3DInertiaMass(const zShape3D *shape, double mass, zMat3D *inertia)
 {
   zVec3D c;
 
-  zShape3DBarycenter( shape, &c );
-  zShape3DBaryInertiaMass( shape, mass, inertia );
+  if( !zShape3DBarycenter( shape, &c ) ) return NULL;
+  if( !zShape3DBaryInertiaMass( shape, mass, inertia ) ) return NULL;
   return zMat3DCatVec3DDoubleOuterProdDRC( inertia, -mass, &c );
 }
 
@@ -152,9 +195,9 @@ zMat3D *zShape3DInertia(const zShape3D *shape, double density, zMat3D *inertia)
   zVec3D c;
   double mass;
 
-  zShape3DBarycenter( shape, &c );
+  if( !zShape3DBarycenter( shape, &c ) ) return NULL;
   mass = density * zShape3DVolume( shape );
-  zShape3DBaryInertiaMass( shape, mass, inertia );
+  if( !zShape3DBaryInertiaMass( shape, mass, inertia ) ) return NULL;
   return zMat3DCatVec3DDoubleOuterProdDRC( inertia, -mass, &c );
 }
 
@@ -163,6 +206,10 @@ zShape3D *zShape3DToPH(zShape3D *shape)
 {
   zPH3D *ph;
 
+  if( _zShape3DIsEmpty( shape ) ){
+    ZRUNERROR( ZEO_ERR_SHAPE_EMPTY );
+    return NULL;
+  }
   if( shape->com == &zeo_shape3d_ph_com ) return shape;
   if( !( ph = zAlloc( zPH3D, 1 ) ) ){
     ZALLOCERROR();
@@ -437,7 +484,7 @@ zShape3D *zShape3DFromZTK(zShape3D *shape, zShape3DArray *sarray, zOpticalInfoAr
 /* print out a 3D shape to a file. */
 void zShape3DFPrintZTK(FILE *fp, const zShape3D *shape)
 {
-  if( !shape ) return;
+  if( _zShape3DIsEmpty( shape ) ) return;
   _ZTKPrpKeyFPrint( fp, (void *)shape, __ztk_prp_shape );
   shape->com->_fprintZTK( fp, shape->body );
   fprintf( fp, "\n" );

@@ -326,7 +326,7 @@ static zMat3D *_zShape3DEllipsBaryInertia(const void *body, double density, zMat
   return zEllips3DBaryInertia( (const zEllips3D*)body, density, i ); }
 static zPH3D *_zShape3DEllipsToPH(const void *body, zPH3D *ph){
   return zEllips3DToPH( (const zEllips3D*)body, ph ); }
-static void *_zShape3DEllipsParseZTK(void *body, ZTK *ztk){
+static void *_zShape3DEllipsFromZTK(void *body, ZTK *ztk){
   zEllips3DInit( (zEllips3D*)body );
   return _ZTKEvalKey( body, NULL, ztk, __ztk_prp_shape_ellips ); }
 static void _zShape3DEllipsFPrintZTK(FILE *fp, const void *body){
@@ -350,7 +350,7 @@ zShape3DCom zeo_shape3d_ellips_com = {
   _zShape3DEllipsBaryInertiaMass,
   _zShape3DEllipsBaryInertia,
   _zShape3DEllipsToPH,
-  _zShape3DEllipsParseZTK,
+  _zShape3DEllipsFromZTK,
   _zShape3DEllipsFPrintZTK,
 };
 

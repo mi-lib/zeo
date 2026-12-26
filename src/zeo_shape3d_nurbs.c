@@ -51,7 +51,7 @@ static zMat3D *_zShape3DNURBSBaryInertia(const void *body, double density, zMat3
 
 static zPH3D *_zShape3DNURBSToPH(const void *body, zPH3D *ph){
   return zNURBS3DToPH( (const zNURBS3D*)body, ph ); }
-static void *_zShape3DNURBSParseZTK(void *body, ZTK *ztk){
+static void *_zShape3DNURBSFromZTK(void *body, ZTK *ztk){
   return zNURBS3DFromZTK( (zNURBS3D*)body, ztk ); }
 static void _zShape3DNURBSFPrintZTK(FILE *fp, const void *body){
   zNURBS3DFPrintZTK( fp, (const zNURBS3D*)body ); }
@@ -74,7 +74,7 @@ zShape3DCom zeo_shape3d_nurbs_com = {
   _zShape3DNURBSBaryInertiaMass,
   _zShape3DNURBSBaryInertia,
   _zShape3DNURBSToPH,
-  _zShape3DNURBSParseZTK,
+  _zShape3DNURBSFromZTK,
   _zShape3DNURBSFPrintZTK,
 };
 
@@ -83,7 +83,10 @@ zShape3D *zShape3DNURBSAlloc(zShape3D *shape, int size1, int size2, int dim1, in
 {
   zShape3DInit( shape );
   if( !( shape->body = _zShape3DNURBSAlloc() ) ) return NULL;
-  zNURBS3DAlloc( zShape3DNURBS(shape), size1, size2, dim1, dim2 );
+  if( !zNURBS3DAlloc( zShape3DNURBS(shape), size1, size2, dim1, dim2 ) ){
+    zFree( shape->body );
+    return NULL;
+  }
   shape->com = &zeo_shape3d_nurbs_com;
   return shape;
 }

@@ -266,7 +266,7 @@ static zMat3D *_zShape3DCapsuleBaryInertia(const void *body, double density, zMa
   return zCapsule3DBaryInertia( (const zCapsule3D*)body, density, i ); }
 static zPH3D *_zShape3DCapsuleToPH(const void *body, zPH3D *ph){
   return zCapsule3DToPH( (const zCapsule3D*)body, ph ); }
-static void *_zShape3DCapsuleParseZTK(void *body, ZTK *ztk){
+static void *_zShape3DCapsuleFromZTK(void *body, ZTK *ztk){
   zCapsule3DInit( (zCapsule3D*)body );
   return _ZTKEvalKey( body, NULL, ztk, __ztk_prp_shape_capsule ); }
 static void _zShape3DCapsuleFPrintZTK(FILE *fp, const void *body){
@@ -290,7 +290,7 @@ zShape3DCom zeo_shape3d_capsule_com = {
   _zShape3DCapsuleBaryInertiaMass,
   _zShape3DCapsuleBaryInertia,
   _zShape3DCapsuleToPH,
-  _zShape3DCapsuleParseZTK,
+  _zShape3DCapsuleFromZTK,
   _zShape3DCapsuleFPrintZTK,
 };
 

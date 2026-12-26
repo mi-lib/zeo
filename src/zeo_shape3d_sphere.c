@@ -172,7 +172,7 @@ static zMat3D *_zShape3DSphereBaryInertia(const void *body, double density, zMat
   return zSphere3DBaryInertia( (const zSphere3D*)body, density, i ); }
 static zPH3D *_zShape3DSphereToPH(const void *body, zPH3D *ph){
   return zSphere3DToPH( (const zSphere3D*)body, ph ); }
-static void *_zShape3DSphereParseZTK(void *body, ZTK *ztk){
+static void *_zShape3DSphereFromZTK(void *body, ZTK *ztk){
   zSphere3DInit( (zSphere3D*)body );
   return _ZTKEvalKey( body, NULL, ztk, __ztk_prp_shape_sphere ); }
 static void _zShape3DSphereFPrintZTK(FILE *fp, const void *body){
@@ -196,7 +196,7 @@ zShape3DCom zeo_shape3d_sphere_com = {
   _zShape3DSphereBaryInertiaMass,
   _zShape3DSphereBaryInertia,
   _zShape3DSphereToPH,
-  _zShape3DSphereParseZTK,
+  _zShape3DSphereFromZTK,
   _zShape3DSphereFPrintZTK,
 };
 

@@ -134,7 +134,7 @@ static zMat3D *_zShape3DBoxBaryInertia(const void *body, double density, zMat3D 
   return zBox3DBaryInertia( (const zBox3D*)body, density, i ); }
 static zPH3D *_zShape3DBoxToPH(const void *body, zPH3D *ph){
   return zBox3DToPH( (const zBox3D*)body, ph ); }
-static void *_zShape3DBoxParseZTK(void *body, ZTK *ztk){
+static void *_zShape3DBoxFromZTK(void *body, ZTK *ztk){
   zBox3DInit( (zBox3D*)body );
   return _ZTKEvalKey( body, NULL, ztk, __ztk_prp_shape_box ); }
 static void _zShape3DBoxFPrintZTK(FILE *fp, const void *body){
@@ -158,7 +158,7 @@ zShape3DCom zeo_shape3d_box_com = {
   _zShape3DBoxBaryInertiaMass,
   _zShape3DBoxBaryInertia,
   _zShape3DBoxToPH,
-  _zShape3DBoxParseZTK,
+  _zShape3DBoxFromZTK,
   _zShape3DBoxFPrintZTK,
 };
 

@@ -4,6 +4,10 @@
  * zeo_shape3d_ph - 3D shapes: polyhedron (for class abstraction).
  */
 
+#ifdef ZEO_SHAPE_DECL_METHOD
+zShape3D *allocPH(int num_vert, int num_face);
+#else
+
 #ifndef __ZEO_SHAPE3D_PH_H__
 #define __ZEO_SHAPE3D_PH_H__
 
@@ -26,6 +30,22 @@ __ZEO_EXPORT zShape3DCom zeo_shape3d_ph_com;
 #define zShape3DFaceVert(shape,i,j) zPH3DFaceVert(zShape3DPH(shape),i,j)
 #define zShape3DFaceNorm(shape,i)   zPH3DFaceNorm(zShape3DPH(shape),i)
 
+/*! \brief allocate memory for a polyhedron stored in a 3D shape.
+ *
+ * zShape3DPHAlloc() initializes a 3D shape \a shape as a polyhedron, and allocates memory for \a num_vert
+ * vertices and \a num_face faces. The vertices and the faces are accessed by zShape3DVert() and
+ * zShape3DFace(), respectively.
+ * \return
+ * zShape3DPHAlloc() returns a pointer \a shape if it succeeds. Otherwise, it returns the null pointer.
+ */
+__ZEO_EXPORT zShape3D *zShape3DPHAlloc(zShape3D *shape, int num_vert, int num_face);
+
 __END_DECLS
 
+#ifdef __cplusplus
+inline zShape3D *zShape3D::allocPH(int num_vert, int num_face){ zShape3D shape; return zShape3DPHAlloc( &shape, num_vert, num_face ) ? move( shape ) : NULL; }
+#endif /* __cplusplus */
+
 #endif /* __ZEO_SHAPE3D_PH_H__ */
+
+#endif /* ZEO_SHAPE_DECL_METHOD */

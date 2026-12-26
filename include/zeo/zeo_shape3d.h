@@ -38,6 +38,9 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zShape3DCom ){
 
 /*! \struct zShape3D
  * \brief 3D unit shape class
+ *
+ * In C++, the previous contents are destroyed when a shape is created again. Copying is prohibited. Use
+ * clone() to duplicate a shape. contigVert() returns the null pointer if the shape is not a polyhedron.
  */
 ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zShape3D ){
   Z_NAMED_CLASS;
@@ -48,46 +51,54 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zShape3D ){
 #ifdef __cplusplus
   zShape3D();
   zShape3D(const char *str);
+  zShape3D(const zShape3D &) = delete;
+  zShape3D(zShape3D &&src) noexcept;
+  zShape3D &operator=(const zShape3D &) = delete;
+  zShape3D &operator=(zShape3D &&src) noexcept;
   ~zShape3D();
   zShape3D *init();
   void destroy();
   zShape3D *queryAssign(const char *str);
   zShape3D *clone(const zShape3D *org, zOpticalInfo *oi);
-  zShape3D *mirror(const zShape3D *org, zAxis axis);
+  zShape3D *clone(const zShape3D &org, zOpticalInfo *oi);
+  zShape3D *mirror(const zShape3D *org, zAxis axis = zY);
+  zShape3D *mirror(const zShape3D &org, zAxis axis = zY);
   zShape3D *xform(const zShape3D *src, const zFrame3D *frame);
+  zShape3D *xform(const zShape3D &src, const zFrame3D &frame);
   zShape3D *xformInv(const zShape3D *src, const zFrame3D *frame);
-  const zVec3D *contigVert(const zVec3D *point, double *distance);
-  const zVec3D *contigVert(const zVec3D &point, double *distance);
-  double closest(const zVec3D *point, zVec3D *closestpoint);
-  double closest(const zVec3D &point, zVec3D *closestpoint);
-  double distanceFromPoint(const zVec3D *point);
-  double distanceFromPoint(const zVec3D &point);
-  double signedDistanceFromPoint(const zVec3D *point);
-  double signedDistanceFromPoint(const zVec3D &point);
-  bool pointIsInside(const zVec3D *point, double margin);
-  bool pointIsInside(const zVec3D &point, double margin);
-  double volume();
-  zVec3D *barycenter(zVec3D *center);
-  zVec3D barycenter();
-  zMat3D *baryInertiaMass(double mass, zMat3D *inertia);
-  zMat3D baryInertiaMass(double mass);
-  zMat3D *baryInertia(double density, zMat3D *inertia);
-  zMat3D baryInertia(double density);
-  zMat3D *inertiaMass(double mass, zMat3D *inertia);
-  zMat3D inertiaMass(double mass);
-  zMat3D *inertia(double density, zMat3D *inertia);
-  zMat3D inertia(double density);
+  zShape3D *xformInv(const zShape3D &src, const zFrame3D &frame);
+  const zVec3D *contigVert(const zVec3D *point, double *distance = NULL) const;
+  const zVec3D *contigVert(const zVec3D &point, double *distance = NULL) const;
+  double closest(const zVec3D *point, zVec3D *closestpoint) const;
+  double closest(const zVec3D &point, zVec3D *closestpoint) const;
+  double distanceFromPoint(const zVec3D *point) const;
+  double distanceFromPoint(const zVec3D &point) const;
+  double signedDistanceFromPoint(const zVec3D *point) const;
+  double signedDistanceFromPoint(const zVec3D &point) const;
+  bool pointIsInside(const zVec3D *point, double margin = zTOL) const;
+  bool pointIsInside(const zVec3D &point, double margin = zTOL) const;
+  double volume() const;
+  zVec3D *barycenter(zVec3D *center) const;
+  zVec3D barycenter() const;
+  zMat3D *baryInertiaMass(double mass, zMat3D *inertia) const;
+  zMat3D baryInertiaMass(double mass) const;
+  zMat3D *baryInertia(double density, zMat3D *inertia) const;
+  zMat3D baryInertia(double density) const;
+  zMat3D *inertiaMass(double mass, zMat3D *inertia) const;
+  zMat3D inertiaMass(double mass) const;
+  zMat3D *inertia(double density, zMat3D *_inertia) const;
+  zMat3D inertia(double density) const;
   zShape3D *toPH();
-  zVec3DOctree *putInOctree(zVec3DOctree *octree);
+  zVec3DOctree *putInOctree(zVec3DOctree *octree) const;
   zShape3D *readSTL(const char *filename);
   zShape3D *readPLY(const char *filename);
   zShape3D *readOBJ(const char *filename);
 #ifdef __ZEO_USE_DAE
   zShape3D *readDAE(const char *filename);
 #endif /* __ZEO_USE_DAE */
-  void fprintZTK(FILE *fp = stdout);
+  void fprintZTK(FILE *fp = stdout) const;
   zShape3D *readZTK(const char *filename);
-  bool writeZTK(const char *filename);
+  bool writeZTK(const char *filename) const;
   zShape3D *read(const char *filename);
 #define ZEO_SHAPE_DECL_METHOD
 #include <zeo/zeo_shape3d_box.h>     /* box */
@@ -97,7 +108,12 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zShape3D ){
 #include <zeo/zeo_shape3d_capsule.h> /* capsule */
 #include <zeo/zeo_shape3d_ecyl.h>    /* elliptic cylinder */
 #include <zeo/zeo_shape3d_cone.h>    /* cone */
+#include <zeo/zeo_shape3d_ph.h>      /* polyhedron */
+#include <zeo/zeo_shape3d_nurbs.h>   /* NURBS */
 #undef ZEO_SHAPE_DECL_METHOD
+ private:
+  void destroyBody();         /* destroy only the body */
+  zShape3D *move(zShape3D &); /* replace the contents with those of another shape */
 #endif /* __cplusplus */
 };
 
@@ -133,11 +149,14 @@ __ZEO_EXPORT zShape3D *zShape3DMirror(const zShape3D *src, zShape3D *dest, zAxis
  *
  * zShape3DXform() transforms coordinates of a 3D shape \a src
  * by a frame \a f and puts it into \a dest.
+ * \a dest has to be of the same type with \a src, and also has to have the same size if they are
+ * polyhedra or NURBS surfaces.
  *
  * zShape3DXformInv() transforms \a src by the inverse of a frame
  * \a f and puts it into \a dest.
  * \return
- * zShape3DXform() and zShape3DXformInv() return a pointer to \a dest.
+ * zShape3DXform() and zShape3DXformInv() return a pointer to \a dest. If either \a src or \a dest is
+ * empty, or if they mismatch, the null pointer is returned.
  */
 __ZEO_EXPORT zShape3D *zShape3DXform(const zShape3D *src, const zFrame3D *frame, zShape3D *dest);
 __ZEO_EXPORT zShape3D *zShape3DXformInv(const zShape3D *src, const zFrame3D *frame, zShape3D *dest);
@@ -160,6 +179,7 @@ __ZEO_EXPORT zShape3D *zShape3DXformInv(const zShape3D *src, const zFrame3D *fra
  * is zero if \a point is inside of \a shape.
  * zShape3DSignedDistFromPoint() returns the signed distance from \a point to \a shape.
  * zShape3DPointIsInside() returns the true value if \a p is inside of \a shape, or the false value otherwise.
+ * If \a shape is empty, the distance is HUGE_VAL, \a closestpoint is not updated, and no point is inside.
  * \notes
  * For a NURBS surface, the sign of the distance is determined by the normal vector at the closest
  * point (see zNURBS3DSignedDistFromPoint()).
@@ -323,48 +343,82 @@ __END_DECLS
 
 #ifdef __cplusplus
 inline zShape3D::zShape3D(){ zShape3DInit( this ); }
-inline zShape3D::zShape3D(const char *str){ zShape3DQueryAssign( this, str ); }
+inline zShape3D::zShape3D(const char *str) : zShape3D(){ zShape3DQueryAssign( this, str ); }
+inline zShape3D::zShape3D(zShape3D &&src) noexcept : zShape3D(){ move( src ); }
+inline zShape3D &zShape3D::operator=(zShape3D &&src) noexcept { return *move( src ); }
 inline zShape3D::~zShape3D(){ zShape3DDestroy( this ); }
+inline void zShape3D::destroyBody(){
+  if( com && body ) com->_destroy( body );
+  zFree( body );
+  com = NULL;
+}
+inline zShape3D *zShape3D::move(zShape3D &src){
+  if( &src == this ) return this;
+  zShape3DDestroy( this );
+  zNameSetPtr( this, zNamePtr(&src) );
+  body = src.body;
+  optic = src.optic;
+  texture = src.texture;
+  com = src.com;
+  zShape3DInit( &src );
+  return this;
+}
 inline zShape3D *zShape3D::init(){ return zShape3DInit( this ); }
 inline void zShape3D::destroy(){ zShape3DDestroy( this ); }
-inline zShape3D *zShape3D::queryAssign(const char *str){ return zShape3DQueryAssign( this, str ); }
-inline zShape3D *zShape3D::clone(const zShape3D *org, zOpticalInfo *oi){ return zShape3DClone( org, this, oi ); }
-inline zShape3D *zShape3D::mirror(const zShape3D *org, zAxis axis = zY){ return zShape3DMirror( org, this, axis ); }
+inline zShape3D *zShape3D::queryAssign(const char *str){ destroyBody(); return zShape3DQueryAssign( this, str ); }
+inline zShape3D *zShape3D::clone(const zShape3D *org, zOpticalInfo *oi){ zShape3D shape; return zShape3DClone( org, &shape, oi ) ? move( shape ) : NULL; }
+inline zShape3D *zShape3D::clone(const zShape3D &org, zOpticalInfo *oi){ zShape3D shape; return zShape3DClone( &org, &shape, oi ) ? move( shape ) : NULL; }
+inline zShape3D *zShape3D::mirror(const zShape3D *org, zAxis axis){
+  zShape3D shape;
+  if( !zShape3DMirror( org, &shape, axis ) ) return NULL;
+  zNameSetPtr( &shape, zNamePtr(this) ); /* the name is kept */
+  zNameSetPtr( this, NULL );
+  return move( shape );
+}
+inline zShape3D *zShape3D::mirror(const zShape3D &org, zAxis axis){
+  zShape3D shape;
+  if( !zShape3DMirror( &org, &shape, axis ) ) return NULL;
+  zNameSetPtr( &shape, zNamePtr(this) ); /* the name is kept */
+  zNameSetPtr( this, NULL );
+  return move( shape );
+}
 inline zShape3D *zShape3D::xform(const zShape3D *src, const zFrame3D *frame){ return zShape3DXform( src, frame, this ); }
+inline zShape3D *zShape3D::xform(const zShape3D &src, const zFrame3D &frame){ return zShape3DXform( &src, &frame, this ); }
 inline zShape3D *zShape3D::xformInv(const zShape3D *src, const zFrame3D *frame){ return zShape3DXformInv( src, frame, this ); }
-inline const zVec3D *zShape3D::contigVert(const zVec3D *point, double *distance = NULL){ return zShape3DContigVert( this, point, distance ); }
-inline const zVec3D *zShape3D::contigVert(const zVec3D &point, double *distance = NULL){ return zShape3DContigVert( this, &point, distance ); }
-inline double zShape3D::closest(const zVec3D *point, zVec3D *closestpoint){ return zShape3DClosest( this, point, closestpoint ); }
-inline double zShape3D::closest(const zVec3D &point, zVec3D *closestpoint){ return zShape3DClosest( this, &point, closestpoint ); }
-inline double zShape3D::distanceFromPoint(const zVec3D *point){ return zShape3DDistFromPoint( this, point ); }
-inline double zShape3D::distanceFromPoint(const zVec3D &point){ return zShape3DDistFromPoint( this, &point ); }
-inline double zShape3D::signedDistanceFromPoint(const zVec3D *point){ return zShape3DSignedDistFromPoint( this, point ); }
-inline double zShape3D::signedDistanceFromPoint(const zVec3D &point){ return zShape3DSignedDistFromPoint( this, &point ); }
-inline bool zShape3D::pointIsInside(const zVec3D *point, double margin = zTOL){ return zShape3DPointIsInside( this, point, margin ); }
-inline bool zShape3D::pointIsInside(const zVec3D &point, double margin = zTOL){ return zShape3DPointIsInside( this, &point, margin ); }
-inline double zShape3D::volume(){ return zShape3DVolume( this ); }
-inline zVec3D *zShape3D::barycenter(zVec3D *center){ return zShape3DBarycenter( this, center ); }
-inline zVec3D zShape3D::barycenter(){ zVec3D center; zShape3DBarycenter( this, &center ); return center; }
-inline zMat3D *zShape3D::baryInertiaMass(double mass, zMat3D *inertia){ return zShape3DBaryInertiaMass( this, mass, inertia ); }
-inline zMat3D zShape3D::baryInertiaMass(double mass){ zMat3D inertia; zShape3DBaryInertiaMass( this, mass, &inertia ); return inertia; }
-inline zMat3D *zShape3D::baryInertia(double density, zMat3D *inertia){ return zShape3DBaryInertia( this, density, inertia ); }
-inline zMat3D zShape3D::baryInertia(double density){ zMat3D inertia; zShape3DBaryInertia( this, density, &inertia ); return inertia; }
-inline zMat3D *zShape3D::inertiaMass(double mass, zMat3D *inertia){ return zShape3DInertiaMass( this, mass, inertia ); }
-inline zMat3D zShape3D::inertiaMass(double mass){ zMat3D inertia; zShape3DInertiaMass( this, mass, &inertia ); return inertia; }
-inline zMat3D *zShape3D::inertia(double density, zMat3D *inertia){ return zShape3DInertia( this, density, inertia ); }
-inline zMat3D zShape3D::inertia(double density){ zMat3D inertia; zShape3DInertia( this, density, &inertia ); return inertia; }
+inline zShape3D *zShape3D::xformInv(const zShape3D &src, const zFrame3D &frame){ return zShape3DXformInv( &src, &frame, this ); }
+inline const zVec3D *zShape3D::contigVert(const zVec3D *point, double *distance) const { return com == &zeo_shape3d_ph_com && body ? zShape3DContigVert( this, point, distance ) : NULL; }
+inline const zVec3D *zShape3D::contigVert(const zVec3D &point, double *distance) const { return com == &zeo_shape3d_ph_com && body ? zShape3DContigVert( this, &point, distance ) : NULL; }
+inline double zShape3D::closest(const zVec3D *point, zVec3D *closestpoint) const { return zShape3DClosest( this, point, closestpoint ); }
+inline double zShape3D::closest(const zVec3D &point, zVec3D *closestpoint) const { return zShape3DClosest( this, &point, closestpoint ); }
+inline double zShape3D::distanceFromPoint(const zVec3D *point) const { return zShape3DDistFromPoint( this, point ); }
+inline double zShape3D::distanceFromPoint(const zVec3D &point) const { return zShape3DDistFromPoint( this, &point ); }
+inline double zShape3D::signedDistanceFromPoint(const zVec3D *point) const { return zShape3DSignedDistFromPoint( this, point ); }
+inline double zShape3D::signedDistanceFromPoint(const zVec3D &point) const { return zShape3DSignedDistFromPoint( this, &point ); }
+inline bool zShape3D::pointIsInside(const zVec3D *point, double margin) const { return zShape3DPointIsInside( this, point, margin ); }
+inline bool zShape3D::pointIsInside(const zVec3D &point, double margin) const { return zShape3DPointIsInside( this, &point, margin ); }
+inline double zShape3D::volume() const { return zShape3DVolume( this ); }
+inline zVec3D *zShape3D::barycenter(zVec3D *center) const { return zShape3DBarycenter( this, center ); }
+inline zVec3D zShape3D::barycenter() const { zVec3D center; zShape3DBarycenter( this, &center ); return center; }
+inline zMat3D *zShape3D::baryInertiaMass(double mass, zMat3D *inertia) const { return zShape3DBaryInertiaMass( this, mass, inertia ); }
+inline zMat3D zShape3D::baryInertiaMass(double mass) const { zMat3D inertia; zShape3DBaryInertiaMass( this, mass, &inertia ); return inertia; }
+inline zMat3D *zShape3D::baryInertia(double density, zMat3D *inertia) const { return zShape3DBaryInertia( this, density, inertia ); }
+inline zMat3D zShape3D::baryInertia(double density) const { zMat3D inertia; zShape3DBaryInertia( this, density, &inertia ); return inertia; }
+inline zMat3D *zShape3D::inertiaMass(double mass, zMat3D *inertia) const { return zShape3DInertiaMass( this, mass, inertia ); }
+inline zMat3D zShape3D::inertiaMass(double mass) const { zMat3D inertia; zShape3DInertiaMass( this, mass, &inertia ); return inertia; }
+inline zMat3D *zShape3D::inertia(double density, zMat3D *_inertia) const { return zShape3DInertia( this, density, _inertia ); }
+inline zMat3D zShape3D::inertia(double density) const { zMat3D _inertia; zShape3DInertia( this, density, &_inertia ); return _inertia; }
 inline zShape3D *zShape3D::toPH(){ return zShape3DToPH( this ); }
-inline zVec3DOctree *zShape3D::putInOctree(zVec3DOctree *octree){ return zShape3DPutInOctree( this, octree ); }
-inline zShape3D *zShape3D::readSTL(const char *filename){ return zShape3DReadFileSTL( this, filename ); }
-inline zShape3D *zShape3D::readPLY(const char *filename){ return zShape3DReadFilePLY( this, filename ); }
-inline zShape3D *zShape3D::readOBJ(const char *filename){ return zShape3DReadFileOBJ( this, filename ); }
+inline zVec3DOctree *zShape3D::putInOctree(zVec3DOctree *octree) const { return zShape3DPutInOctree( this, octree ); }
+inline zShape3D *zShape3D::readSTL(const char *filename){ destroyBody(); return zShape3DReadFileSTL( this, filename ); }
+inline zShape3D *zShape3D::readPLY(const char *filename){ destroyBody(); return zShape3DReadFilePLY( this, filename ); }
+inline zShape3D *zShape3D::readOBJ(const char *filename){ destroyBody(); return zShape3DReadFileOBJ( this, filename ); }
 #ifdef __ZEO_USE_DAE
-inline zShape3D *zShape3D::readDAE(const char *filename){ return zShape3DReadFileDAE( this, filename ); }
+inline zShape3D *zShape3D::readDAE(const char *filename){ destroyBody(); return zShape3DReadFileDAE( this, filename ); }
 #endif /* __ZEO_USE_DAE */
-inline void zShape3D::fprintZTK(FILE *fp){ zShape3DFPrintZTK( fp, this ); }
-inline zShape3D *zShape3D::readZTK(const char *filename){ return zShape3DReadZTK( this, filename ); }
-inline bool zShape3D::writeZTK(const char *filename){ return zShape3DWriteZTK( this, filename ); }
-inline zShape3D *zShape3D::read(const char *filename){ return zShape3DReadFile( this, filename ); }
+inline void zShape3D::fprintZTK(FILE *fp) const { zShape3DFPrintZTK( fp, this ); }
+inline zShape3D *zShape3D::readZTK(const char *filename){ zShape3D shape; return zShape3DReadZTK( &shape, filename ) ? move( shape ) : NULL; }
+inline bool zShape3D::writeZTK(const char *filename) const { return zShape3DWriteZTK( this, filename ); }
+inline zShape3D *zShape3D::read(const char *filename){ zShape3D shape; return zShape3DReadFile( &shape, filename ) ? move( shape ) : NULL; }
 #endif /* __cplusplus */
 
 __BEGIN_DECLS

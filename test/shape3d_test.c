@@ -142,6 +142,50 @@ void assert_shape_destroy(void)
   zAssert( zShape3DDestroy (twice), shape.body == NULL );
 }
 
+void assert_shape_xform_mismatch(void)
+{
+  zShape3D empty, box, sphere, ph1, ph2;
+  zFrame3D frame;
+  bool result;
+
+  zFrame3DIdent( &frame );
+  zShape3DInit( &empty );
+  zShape3DBoxCreateAlign( &box, ZVEC3DZERO, 1, 2, 3 );
+  zShape3DSphereCreate( &sphere, ZVEC3DZERO, 1, 0 );
+  zShape3DPHAlloc( &ph1, 4, 0 );
+  zShape3DPHAlloc( &ph2, 5, 0 );
+  zEchoOff();
+  result = !zShape3DXform( &box, &frame, &empty ) && !zShape3DXform( &empty, &frame, &box ) && !zShape3DXform( &box, &frame, NULL ) &&
+    !zShape3DXform( &box, &frame, &sphere ) && !zShape3DXform( &ph1, &frame, &ph2 ) &&
+    !zShape3DXformInv( &box, &frame, &empty ) && !zShape3DXformInv( &box, &frame, &sphere ) && !zShape3DXformInv( &ph1, &frame, &ph2 );
+  zEchoOn();
+  if( zShape3DXform( &box, &frame, &box ) != &box || zShape3DXformInv( &ph1, &frame, &ph1 ) != &ph1 ) result = false;
+  zShape3DDestroy( &box );
+  zShape3DDestroy( &sphere );
+  zShape3DDestroy( &ph1 );
+  zShape3DDestroy( &ph2 );
+  zAssert( zShape3DXform + zShape3DXformInv (mismatch case), result );
+}
+
+void assert_shape_empty(void)
+{
+  zShape3D empty, shape;
+  zVec3D p, cp;
+  zMat3D inertia;
+  bool result;
+
+  zVec3DCreate( &p, 1, 2, 3 );
+  zShape3DInit( &empty );
+  zShape3DInit( &shape );
+  result = zShape3DClosest( &empty, &p, &cp ) == HUGE_VAL && zShape3DDistFromPoint( &empty, &p ) == HUGE_VAL &&
+    zShape3DSignedDistFromPoint( &empty, &p ) == HUGE_VAL && !zShape3DPointIsInside( &empty, &p, 0 ) &&
+    zShape3DVolume( &empty ) == 0 && !zShape3DBarycenter( &empty, &cp ) && !zShape3DInertia( &empty, 1, &inertia );
+  zEchoOff();
+  if( zShape3DClone( &empty, &shape, NULL ) || zShape3DMirror( &empty, &shape, zX ) || zShape3DToPH( &empty ) ) result = false;
+  zEchoOn();
+  zAssert( zShape3D (empty shape), result );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
@@ -149,5 +193,7 @@ int main(int argc, char *argv[])
   assert_shape_inertia();
   assert_shape_to_ph();
   assert_shape_destroy();
+  assert_shape_xform_mismatch();
+  assert_shape_empty();
   return 0;
 }

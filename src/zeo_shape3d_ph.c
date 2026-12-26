@@ -48,7 +48,7 @@ static zMat3D *_zShape3DPHBaryInertia(const void *body, double density, zMat3D *
   return zPH3DBaryInertia( (const zPH3D*)body, density, i ); }
 static zPH3D *_zShape3DPHToPH(const void *body, zPH3D *ph){
   return zPH3DClone( (zPH3D*)body, ph ); }
-static void *_zShape3DPHParseZTK(void *body, ZTK *ztk){
+static void *_zShape3DPHFromZTK(void *body, ZTK *ztk){
   return zPH3DFromZTK( (zPH3D*)body, ztk ); }
 static void _zShape3DPHFPrintZTK(FILE *fp, const void *body){
   zPH3DFPrintZTK( fp, (const zPH3D*)body ); }
@@ -71,6 +71,19 @@ zShape3DCom zeo_shape3d_ph_com = {
   _zShape3DPHBaryInertiaMass,
   _zShape3DPHBaryInertia,
   _zShape3DPHToPH,
-  _zShape3DPHParseZTK,
+  _zShape3DPHFromZTK,
   _zShape3DPHFPrintZTK,
 };
+
+/* allocate memory for a polyhedron stored in a 3D shape. */
+zShape3D *zShape3DPHAlloc(zShape3D *shape, int num_vert, int num_face)
+{
+  zShape3DInit( shape );
+  if( !( shape->body = _zShape3DPHAlloc() ) ) return NULL;
+  if( !zPH3DAlloc( zShape3DPH(shape), num_vert, num_face ) ){
+    zFree( shape->body );
+    return NULL;
+  }
+  shape->com = &zeo_shape3d_ph_com;
+  return shape;
+}

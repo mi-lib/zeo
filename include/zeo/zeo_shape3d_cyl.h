@@ -6,6 +6,7 @@
 
 #ifdef ZEO_SHAPE_DECL_METHOD
 zShape3D *createCylinder(const zVec3D *center1, const zVec3D *center2, double radius, int div = 0);
+zShape3D *createCylinder(const zVec3D &center1, const zVec3D &center2, double radius, int div = 0);
 #else
 
 #ifndef __ZEO_SHAPE3D_CYL_H__
@@ -168,7 +169,8 @@ __ZEO_EXPORT zShape3D *zShape3DCylCreate(zShape3D *shape, const zVec3D *center1,
 __END_DECLS
 
 #ifdef __cplusplus
-inline zShape3D *zShape3D::createCylinder(const zVec3D *center1, const zVec3D *center2, double radius, int div){ return zShape3DCylCreate( this, center1, center2, radius, div ); }
+inline zShape3D *zShape3D::createCylinder(const zVec3D *center1, const zVec3D *center2, double radius, int div){ zShape3D shape; return zShape3DCylCreate( &shape, center1, center2, radius, div ) ? move( shape ) : NULL; }
+inline zShape3D *zShape3D::createCylinder(const zVec3D &center1, const zVec3D &center2, double radius, int div){ zShape3D shape; return zShape3DCylCreate( &shape, &center1, &center2, radius, div ) ? move( shape ) : NULL; }
 #endif /* __cplusplus */
 
 #endif /* __ZEO_SHAPE3D_CYL_H__ */

@@ -323,7 +323,7 @@ static zMat3D *_zShape3DConeBaryInertia(const void *body, double density, zMat3D
   return zCone3DBaryInertia( (const zCone3D*)body, density, i ); }
 static zPH3D *_zShape3DConeToPH(const void *body, zPH3D *ph){
   return zCone3DToPH( (const zCone3D*)body, ph ); }
-static void *_zShape3DConeParseZTK(void *body, ZTK *ztk){
+static void *_zShape3DConeFromZTK(void *body, ZTK *ztk){
   zCone3DInit( (zCone3D*)body );
   return _ZTKEvalKey( body, NULL, ztk, __ztk_prp_shape_cone ); }
 static void _zShape3DConeFPrintZTK(FILE *fp, const void *body){
@@ -347,7 +347,7 @@ zShape3DCom zeo_shape3d_cone_com = {
   _zShape3DConeBaryInertiaMass,
   _zShape3DConeBaryInertia,
   _zShape3DConeToPH,
-  _zShape3DConeParseZTK,
+  _zShape3DConeFromZTK,
   _zShape3DConeFPrintZTK,
 };
 

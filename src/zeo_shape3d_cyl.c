@@ -313,7 +313,7 @@ static zMat3D *_zShape3DCylBaryInertia(const void *body, double density, zMat3D 
   return zCyl3DBaryInertia( (const zCyl3D*)body, density, i ); }
 static zPH3D *_zShape3DCylToPH(const void *body, zPH3D *ph){
   return zCyl3DToPH( (const zCyl3D*)body, ph ); }
-static void *_zShape3DCylParseZTK(void *body, ZTK *ztk){
+static void *_zShape3DCylFromZTK(void *body, ZTK *ztk){
   zCyl3DInit( (zCyl3D*)body );
   return _ZTKEvalKey( body, NULL, ztk, __ztk_prp_shape_cyl ); }
 static void _zShape3DCylFPrintZTK(FILE *fp, const void *body){
@@ -337,7 +337,7 @@ zShape3DCom zeo_shape3d_cyl_com = {
   _zShape3DCylBaryInertiaMass,
   _zShape3DCylBaryInertia,
   _zShape3DCylToPH,
-  _zShape3DCylParseZTK,
+  _zShape3DCylFromZTK,
   _zShape3DCylFPrintZTK,
 };
 

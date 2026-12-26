@@ -119,6 +119,9 @@
 #define ZEO_ERR_NURBS_ELLIPS_INVALID_CP_NUM   "the number of control points in u-axis has to be 9, but is %d"
 
 #define ZEO_ERR_SHAPE_INVALID_TYPE            "invalid shape type assigned."
+#define ZEO_ERR_SHAPE_EMPTY                   "empty shape specified"
+#define ZEO_ERR_SHAPE_TYPEMISMATCH            "mismatch type of shapes: %s and %s"
+#define ZEO_ERR_SHAPE_SIZEMISMATCH            "mismatch number of vertices of polyhedra: %d and %d"
 #define ZEO_ERR_SHAPE_ZEROC                   "zero-distance centers specified"
 #define ZEO_ERR_SHAPE_UNNAME                  "unnamed shape exists"
 #define ZEO_ERR_SHAPE_UNDEF                   "undefined shape %s referred"
