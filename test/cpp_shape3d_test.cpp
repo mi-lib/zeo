@@ -1,4 +1,4 @@
-#include <zeo/zeo_shape3d.h>
+#include <zeo/zeo.h>
 #include <type_traits>
 
 #define SHAPE_NUM 9
@@ -203,6 +203,19 @@ void assert_to_nurbs(void)
     fabs( shape.signedDistanceFromPoint( { 2, 0, 0.5 } ) - 1.5 ) < 1.0e-9 && shape.toPH() == &shape && shape.com == &zeo_shape3d_ph_com );
 }
 
+void assert_multishape_boundingball(void)
+{
+  zMultiShape3D ms;
+  zSphere3D ball, ball2;
+  bool result;
+
+  result = ms.allocShapeArray( 1 ) && ms.shape(0)->createBox( { 1, 2, 3 }, 2, 4, 4 ) == ms.shape(0) && ms.boundingball( &ball ) == &ball;
+  ball2 = ms.boundingball();
+  zAssert( C++::zMultiShape3D::boundingball, result && zIsTol( ball.radius - 3, 1e-6 ) && zIsTol( ball2.radius - 3, 1e-6 ) &&
+    zVec3DDist( &ball.center, &ball2.center ) < 1e-6 && zIsTol( ball.center.c.x - 1, 1e-6 ) &&
+    zIsTol( ball.center.c.y - 2, 1e-6 ) && zIsTol( ball.center.c.z - 3, 1e-6 ) );
+}
+
 int main(int argc, char *argv[])
 {
   assert_class();
@@ -215,5 +228,6 @@ int main(int argc, char *argv[])
   assert_empty();
   assert_file();
   assert_to_nurbs();
+  assert_multishape_boundingball();
   return 0;
 }

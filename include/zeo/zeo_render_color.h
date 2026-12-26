@@ -24,8 +24,8 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zRGB ){
   zRGB *set(float intensity);
   zRGB *set(float red, float green, float blue);
   float *tofv(float colorv[]) const;
-  float glayscale() const;
-  zRGB *glayscalize();
+  float grayscale() const;
+  zRGB *grayscalize();
   zRGB *multiply(const zRGB *rgb1, const zRGB *rgb2);
   zRGB *blend(const zRGB *rgb1, const zRGB *rgb2, double ratio);
   zRGB *decodeString(const char *str);
@@ -162,8 +162,8 @@ inline bool zRGB::isZero() const { return zRGBIsZero( this ); }
 inline zRGB *zRGB::set(float intensity){ zGSSet( this, intensity ); return this; }
 inline zRGB *zRGB::set(float red, float green, float blue){ return zRGBSet( this, red, green, blue ); }
 inline float *zRGB::tofv(float colorv[]) const { zRGB2fv( this, colorv ); return colorv; }
-inline float zRGB::glayscale() const { return zGS( this ); }
-inline zRGB *zRGB::glayscalize(){ return zRGBToGS( this ); }
+inline float zRGB::grayscale() const { return zGS( this ); }
+inline zRGB *zRGB::grayscalize(){ return zRGBToGS( this ); }
 inline zRGB *zRGB::multiply(const zRGB *rgb1, const zRGB *rgb2){ return zRGBMul( rgb1, rgb2, this ); }
 inline zRGB *zRGB::blend(const zRGB *rgb1, const zRGB *rgb2, double ratio){ return zRGBBlend( rgb1, rgb2, ratio, this ); }
 inline zRGB *zRGB::decodeString(const char *str){ return zRGBDecodeStr( this, str ); }
@@ -178,6 +178,17 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zHSV ){
   float hue; /* hue: [0,360) */
   float sat; /* saturation */
   float val; /* value */
+#ifdef __cplusplus
+  zHSV() : hue{0}, sat{0}, val{0} {}
+  zHSV(float _hue, float _sat, float _val) : hue{_hue}, sat{_sat}, val{_val} {}
+  ~zHSV(){}
+  zHSV *set(float _hue, float _sat, float _val);
+  zHSV *fromRGB(const zRGB *rgb);
+  zHSV *fromRGB(const zRGB &rgb);
+  zRGB *toRGB(zRGB *rgb) const;
+  zRGB toRGB() const;
+  void fprint(FILE *fp = stdout) const;
+#endif /* __cplusplus */
 };
 
 __BEGIN_DECLS
@@ -188,5 +199,14 @@ __ZEO_EXPORT void zHSVFPrint(FILE *fp, const zHSV *hsv);
 #define zHSVPrint(hsv) zHSVFPrint( stdout, hsv )
 
 __END_DECLS
+
+#ifdef __cplusplus
+inline zHSV *zHSV::set(float _hue, float _sat, float _val){ hue = _hue; sat = _sat; val = _val; return this; }
+inline zHSV *zHSV::fromRGB(const zRGB *rgb){ return zRGB2HSV( rgb, this ); }
+inline zHSV *zHSV::fromRGB(const zRGB &rgb){ return zRGB2HSV( &rgb, this ); }
+inline zRGB *zHSV::toRGB(zRGB *rgb) const { return zHSV2RGB( this, rgb ); }
+inline zRGB zHSV::toRGB() const { zRGB rgb; zHSV2RGB( this, &rgb ); return rgb; }
+inline void zHSV::fprint(FILE *fp) const { zHSVFPrint( fp, this ); }
+#endif /* __cplusplus */
 
 #endif /* __ZEO_RENDER_COLOR_H__ */

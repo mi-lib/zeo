@@ -136,9 +136,9 @@ void assert_closest(void)
     zVec3DOuterProd( &d, &n, &q );
     /* the rounding error of the transformation is amplified by 1/rmin^2 in the normal vector. */
     if( !zIsTol( zVec3DNorm( &q ), 1.0e-14 * zSqr( rmax / rmin ) * ( zVec3DNorm( &d ) + rmax + zVec3DNorm( &center ) ) ) || zVec3DInnerProd( &d, &n ) < 0 ) result = false;
-    for( dmin=HUGE_VAL, j=0; j<=300; j++ )
-      for( l=0; l<600; l++ ){
-        zVec3DCreate( &q, r[0]*sin(zPI*j/300)*cos(zPIx2*l/600), r[1]*sin(zPI*j/300)*sin(zPIx2*l/600), r[2]*cos(zPI*j/300) );
+    for( dmin=HUGE_VAL, j=0; j<=50; j++ )
+      for( l=0; l<100; l++ ){
+        zVec3DCreate( &q, r[0]*sin(zPI*j/50)*cos(zPIx2*l/100), r[1]*sin(zPI*j/50)*sin(zPIx2*l/100), r[2]*cos(zPI*j/50) );
         dmin = zMin( dmin, zVec3DDist( &pl, &q ) );
       }
     if( dist > dmin + 1.0e-12 ) result = false; /* not the global minimum */

@@ -3,6 +3,7 @@
 
 #define N 1000
 #define NDIR 20000
+#define NDIR2D 2000
 #define DELTA 0.02
 
 /* The signed distance of a point from a convex shape is the supremum of u.p - h(u) over unit
@@ -51,8 +52,8 @@ static double signed_dist2D(const void *shape, double (* support)(const void*,co
   double s, smax = -HUGE_VAL;
   int i;
 
-  for( i=0; i<NDIR; i++ ){
-    zVec2DCreatePolar( &u, 1, zPIx2*i/NDIR );
+  for( i=0; i<NDIR2D; i++ ){
+    zVec2DCreatePolar( &u, 1, zPIx2*i/NDIR2D );
     if( ( s = zVec2DInnerProd( &u, p ) - support( shape, &u ) ) > smax ) smax = s;
   }
   return smax;

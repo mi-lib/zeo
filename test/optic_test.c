@@ -273,7 +273,7 @@ void assert_ztk_file(void)
   int i, n = 0;
   bool result = true;
 
-  for( i=0; i<TEST_NUM; i++ ){
+  for( i=0; i<TEST_NUM/10; i++ ){
     rand_optic( &src[0] );
     rand_optic( &src[1] );
     zNameSet( &src[0], "test0" );

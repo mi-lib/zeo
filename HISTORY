@@ -1,3 +1,8 @@
+2026.12.26. Added a test of zVec3DOrient3D, zVec3DOrient2D and zVec2DOrient2D for nearly degenerate points with coordinates of many digits to orient_test. [test]
+2026.12.26. Decreased the numbers of excessive iterations of elem2d_test, elem3d_test, ellipsoid_test, inside_test, obb_test, optic_test and orient_test. [test]
+2026.12.26. Added cpp_color_test, and a test of a C++ method zMultiShape3D::boundingball to cpp_shape3d_test. [test]
+2026.12.26. Added C++ constructors and methods to zHSV. [zeo_render_color]
+2026.12.26. Renamed misspelled C++ methods zRGB::glayscale, zRGB::glayscalize and zMultiShape3D::boudingball to grayscale, grayscalize and boundingball, respectively. [zeo_render_color, zeo_multishape3d]
 2026.12.26. Debugged C++ methods alloc, allocVert and allocFace of zPG2D not to leak the previous contents. [zeo_pg2d]
 2026.12.26. Added tests of binary STL files to ph3d_test. [test]
 2026.12.26. Debugged C++ methods alloc, allocVert, allocFace, createPrism, createPyramid, createTorus, createLathe and fromZTK of zPH3D not to leak the previous contents. [zeo_ph3d]

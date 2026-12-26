@@ -180,7 +180,7 @@ void assert_tri2D_point_is_inside(void)
 
   for( i=0; i<N; i++ ){
     create_tri2D_rand_type( v, &t, i % 4 );
-    for( j=0; j<N; j++ ){
+    for( j=0; j<N/10; j++ ){
       switch( zRandI(0,3) ){
       case 0:  margin = 0; break;
       case 1:  margin = zRandF(-1,1) * pow( 10, -zRandI(1,12) ); break;

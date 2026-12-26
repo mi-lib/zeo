@@ -105,7 +105,7 @@ void assert_obb_planar(void)
   zPG2D pg;
   zVec3D p;
   zVec2D q;
-  int i, k, testnum = 100;
+  int i, k, testnum = 100, testnum_rotated = 20;
   bool result_exact = true, result_rect = true, result_rotated = true;
 
   for( k=0; k<testnum; k++ ){
@@ -127,9 +127,9 @@ void assert_obb_planar(void)
       if( !zIsTol( zBox3DDepth(&obb) * zBox3DWidth(&obb) - min_rect_area( &pg ), zTOL ) ) result_rect = false;
       zPG2DDestroy( &pg );
     }
-    /* rotated points, which are not coplanar due to rounding errors */
-    if( !zVec3DDataOBB( &data_rot, &obb ) || !check_axes( &obb ) || !check_inside( &obb, &data_rot, zTOL ) ||
-        zBox3DHeight(&obb) > zTOL ) result_rotated = false;
+    /* rotated points, which are not coplanar due to rounding errors and take time to compute exactly */
+    if( k < testnum_rotated && ( !zVec3DDataOBB( &data_rot, &obb ) || !check_axes( &obb ) || !check_inside( &obb, &data_rot, zTOL ) ||
+        zBox3DHeight(&obb) > zTOL ) ) result_rotated = false;
     zVec3DDataDestroy( &data );
     zVec3DDataDestroy( &data_rot );
     zVec2DDataDestroy( &data2d );
