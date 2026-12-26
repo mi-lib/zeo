@@ -56,15 +56,15 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zVec3DOctree ){
   zVec3DOctree *create(zVec3DData *pointdata, double xmin, double ymin, double zmin, double xmax, double ymax, double zmax, double resolution);
   bool changeResolution(double _resolution);
   zVec3DOctree *unifyOctant();
-  const zVec3DOctant *findContainer(const zVec3D *point);
-  const zVec3DOctant *findContainer(const zVec3D &point);
-  double nearestNeighbor(const zVec3D *point, zVec3D **nn);
-  double nearestNeighbor(const zVec3D &point, zVec3D **nn);
-  const zVec3D *nearestNeighbor(const zVec3D *point);
-  const zVec3D *nearestNeighbor(const zVec3D &point);
-  zVec3DData *vicinity(const zVec3D *point, double radius, zVec3DData *vicinity);
-  zVec3DData *vicinity(const zVec3D &point, double radius, zVec3DData *vicinity);
-  int toAABox3DList(zAABox3DList *list);
+  const zVec3DOctant *findContainer(const zVec3D *point) const;
+  const zVec3DOctant *findContainer(const zVec3D &point) const;
+  double nearestNeighbor(const zVec3D *point, zVec3D **nn) const;
+  double nearestNeighbor(const zVec3D &point, zVec3D **nn) const;
+  const zVec3D *nearestNeighbor(const zVec3D *point) const;
+  const zVec3D *nearestNeighbor(const zVec3D &point) const;
+  zVec3DData *vicinity(const zVec3D *point, double radius, zVec3DData *vicinity) const;
+  zVec3DData *vicinity(const zVec3D &point, double radius, zVec3DData *vicinity) const;
+  int toAABox3DList(zAABox3DList *list) const;
 #endif /* __cplusplus */
 };
 
@@ -126,15 +126,15 @@ inline void zVec3DOctree::updateNormal(){ zVec3DOctreeUpdateNormal( this ); }
 inline zVec3DOctree *zVec3DOctree::create(zVec3DData *pointdata, double xmin, double ymin, double zmin, double xmax, double ymax, double zmax, double _resolution){ return zVec3DDataToOctree( pointdata, this, xmin, ymin, zmin, xmax, ymax, zmax, _resolution ); }
 inline bool zVec3DOctree::changeResolution(double _resolution){ return zVec3DOctreeChangeResolution( this, _resolution ); }
 inline zVec3DOctree *zVec3DOctree::unifyOctant(){ return zVec3DOctreeUnifyOctant( this ); }
-inline const zVec3DOctant *zVec3DOctree::findContainer(const zVec3D *point){ return zVec3DOctreeFindContainer( this, point ); }
-inline const zVec3DOctant *zVec3DOctree::findContainer(const zVec3D &point){ return zVec3DOctreeFindContainer( this, &point ); }
-inline double zVec3DOctree::nearestNeighbor(const zVec3D *point, zVec3D **nn){ return zVec3DOctreeNN( this, point, nn ); }
-inline double zVec3DOctree::nearestNeighbor(const zVec3D &point, zVec3D **nn){ return zVec3DOctreeNN( this, &point, nn ); }
-inline const zVec3D *zVec3DOctree::nearestNeighbor(const zVec3D *point){ zVec3D *nn; zVec3DOctreeNN( this, point, &nn ); return nn; }
-inline const zVec3D *zVec3DOctree::nearestNeighbor(const zVec3D &point){ zVec3D *nn; zVec3DOctreeNN( this, &point, &nn ); return nn; }
-inline zVec3DData *zVec3DOctree::vicinity(const zVec3D *point, double radius, zVec3DData *vicinity){ return zVec3DOctreeVicinity( this, point, radius, vicinity ); }
-inline zVec3DData *zVec3DOctree::vicinity(const zVec3D &point, double radius, zVec3DData *vicinity){ return zVec3DOctreeVicinity( this, &point, radius, vicinity ); }
-inline int zVec3DOctree::toAABox3DList(zAABox3DList *list){ return zVec3DOctreeToAABox3DList( this, list ); }
+inline const zVec3DOctant *zVec3DOctree::findContainer(const zVec3D *point) const { return zVec3DOctreeFindContainer( this, point ); }
+inline const zVec3DOctant *zVec3DOctree::findContainer(const zVec3D &point) const { return zVec3DOctreeFindContainer( this, &point ); }
+inline double zVec3DOctree::nearestNeighbor(const zVec3D *point, zVec3D **nn) const { return zVec3DOctreeNN( this, point, nn ); }
+inline double zVec3DOctree::nearestNeighbor(const zVec3D &point, zVec3D **nn) const { return zVec3DOctreeNN( this, &point, nn ); }
+inline const zVec3D *zVec3DOctree::nearestNeighbor(const zVec3D *point) const { zVec3D *nn; zVec3DOctreeNN( this, point, &nn ); return nn; }
+inline const zVec3D *zVec3DOctree::nearestNeighbor(const zVec3D &point) const { zVec3D *nn; zVec3DOctreeNN( this, &point, &nn ); return nn; }
+inline zVec3DData *zVec3DOctree::vicinity(const zVec3D *point, double radius, zVec3DData *vicinity) const { return zVec3DOctreeVicinity( this, point, radius, vicinity ); }
+inline zVec3DData *zVec3DOctree::vicinity(const zVec3D &point, double radius, zVec3DData *vicinity) const { return zVec3DOctreeVicinity( this, &point, radius, vicinity ); }
+inline int zVec3DOctree::toAABox3DList(zAABox3DList *list) const { return zVec3DOctreeToAABox3DList( this, list ); }
 #endif /* __cplusplus */
 
 #ifdef __cplusplus

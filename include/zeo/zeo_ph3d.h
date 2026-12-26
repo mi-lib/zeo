@@ -11,6 +11,12 @@
 
 /*! \struct zPH3D
  * \brief 3D polyhedron class.
+ *
+ * In C++, clone(), mirror(), scale() and flip() destroy the previous contents of the given destination.
+ * alloc(), createPrism(), createPyramid(), createTorus(), createLathe(), fromZTK(), readSTL(), readPLY(),
+ * readOBJ() and readDAE() destroy the previous contents of the polyhedron if they succeed, and keep them
+ * otherwise. allocVert() and allocFace() free the previous vertices and faces, respectively. writeSTL() and writePLY() write files in ASCII formats, while
+ * writePLYBin() does in the binary format.
  */
 ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zPH3D ){
   zVec3DArray vert_array;
@@ -19,56 +25,83 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zPH3D ){
  public:
   zPH3D();
   ~zPH3D();
-  int numVert();
-  int numFace();
+  int numVert() const;
+  int numFace() const;
   zVec3D *vert(int i);
+  const zVec3D *vert(int i) const;
   zTri3D *face(int i);
+  const zTri3D *face(int i) const;
   zVec3D *faceVert(int i, int j);
+  const zVec3D *faceVert(int i, int j) const;
   zVec3D *faceNorm(int i);
+  const zVec3D *faceNorm(int i) const;
   zPH3D *init();
   bool allocVert(int num);
   bool allocFace(int num);
   zPH3D *alloc(int num_vert, int num_face);
   void destroy();
-  zPH3D *clone(const zPH3D *src);
-  zPH3D *mirror(const zPH3D *src, zAxis axis);
-  zPH3D *scale(const zPH3D *src, double scale);
+  zPH3D *clone(zPH3D *dest) const;
+  zPH3D *clone(zPH3D &dest) const;
+  zPH3D *mirror(zPH3D *dest, zAxis axis = zY) const;
+  zPH3D *mirror(zPH3D &dest, zAxis axis = zY) const;
+  zPH3D *scale(zPH3D *dest, double scale) const;
+  zPH3D *scale(zPH3D &dest, double scale) const;
   zPH3D *scale(double scale);
-  zPH3D *flip(const zPH3D *src);
+  zPH3D *flip(zPH3D *dest) const;
+  zPH3D *flip(zPH3D &dest) const;
   zPH3D *flip();
-  zPH3D *xform(const zFrame3D *frame, zPH3D *dest);
-  zPH3D *xformInv(const zFrame3D *frame, zPH3D *dest);
-  const zVec3D *contigVert(const zVec3D *point, double *distance);
-  const zVec3D *contigVert(const zVec3D &point, double *distance);
-  double closest(const zVec3D *point, zVec3D *closestpoint);
-  double closest(const zVec3D &point, zVec3D *closestpoint);
-  double boundaryClosest(const zVec3D *point, zVec3D *closestpoint);
-  double boundaryClosest(const zVec3D &point, zVec3D *closestpoint);
-  double distanceFromPoint(const zVec3D *point);
-  double distanceFromPoint(const zVec3D &point);
-  double signedDistanceFromPoint(const zVec3D *point);
-  double signedDistanceFromPoint(const zVec3D &point);
-  bool pointIsInside(const zVec3D *point, double margin);
-  bool pointIsInside(const zVec3D &point, double margin);
-  double volume();
-  zVec3D *barycenter(zVec3D *center);
-  zVec3D barycenter();
-  zMat3D *inertia(double density, zMat3D *_inertia);
-  zMat3D inertia(double density);
-  zMat3D *inertiaMass(double mass, zMat3D *_inertia);
-  zMat3D inertiaMass(double mass);
-  zMat3D *baryInertia(double density, zMat3D *_inertia);
-  zMat3D baryInertia(double density);
-  zMat3D *baryInertiaMass(double mass, zMat3D *_inertia);
-  zMat3D baryInertiaMass(double mass);
-  zAABox3D *aabb(zAABox3D *box);
-  zAABox3D aabb();
+  zPH3D *xform(const zFrame3D *frame, zPH3D *dest) const;
+  zPH3D *xform(const zFrame3D &frame, zPH3D &dest) const;
+  zPH3D *xformInv(const zFrame3D *frame, zPH3D *dest) const;
+  zPH3D *xformInv(const zFrame3D &frame, zPH3D &dest) const;
+  const zVec3D *contigVert(const zVec3D *point, double *distance) const;
+  const zVec3D *contigVert(const zVec3D &point, double *distance) const;
+  double closest(const zVec3D *point, zVec3D *closestpoint) const;
+  double closest(const zVec3D &point, zVec3D *closestpoint) const;
+  double boundaryClosest(const zVec3D *point, zVec3D *closestpoint) const;
+  double boundaryClosest(const zVec3D &point, zVec3D *closestpoint) const;
+  double distanceFromPoint(const zVec3D *point) const;
+  double distanceFromPoint(const zVec3D &point) const;
+  double signedDistanceFromPoint(const zVec3D *point) const;
+  double signedDistanceFromPoint(const zVec3D &point) const;
+  bool pointIsInside(const zVec3D *point, double margin) const;
+  bool pointIsInside(const zVec3D &point, double margin) const;
+  double volume() const;
+  zVec3D *barycenter(zVec3D *center) const;
+  zVec3D barycenter() const;
+  zMat3D *inertia(double density, zMat3D *_inertia) const;
+  zMat3D inertia(double density) const;
+  zMat3D *inertiaMass(double mass, zMat3D *_inertia) const;
+  zMat3D inertiaMass(double mass) const;
+  zMat3D *baryInertia(double density, zMat3D *_inertia) const;
+  zMat3D baryInertia(double density) const;
+  zMat3D *baryInertiaMass(double mass, zMat3D *_inertia) const;
+  zMat3D baryInertiaMass(double mass) const;
+  zAABox3D *aabb(zAABox3D *box) const;
+  zAABox3D aabb() const;
+  bool isClosed() const;
+  bool isConvex() const;
   zPH3D *createPrism(const zVec3D bottom[], int n, const zVec3D *shift);
+  zPH3D *createPrism(const zVec3D bottom[], int n, const zVec3D &shift);
   zPH3D *createPyramid(const zVec3D bottom[], int n, const zVec3D *vert);
+  zPH3D *createPyramid(const zVec3D bottom[], int n, const zVec3D &vert);
   zPH3D *createTorus(const zVec3D loop[], int n, int div, const zVec3D *center, const zVec3D *axis);
+  zPH3D *createTorus(const zVec3D loop[], int n, int div, const zVec3D &center, const zVec3D &axis);
   zPH3D *createLathe(const zVec3D rim[], int n, int div, const zVec3D *center, const zVec3D *axis);
+  zPH3D *createLathe(const zVec3D rim[], int n, int div, const zVec3D &center, const zVec3D &axis);
   zPH3D *fromZTK(ZTK *ztk);
-  void fprintZTK(FILE *fp = stdout);
+  void fprintZTK(FILE *fp = stdout) const;
+  zPH3D *readSTL(const char *filename);
+  zPH3D *readPLY(const char *filename);
+  zPH3D *readOBJ(const char *filename);
+#ifdef __ZEO_USE_DAE
+  zPH3D *readDAE(const char *filename);
+#endif /* __ZEO_USE_DAE */
+  void writeSTL(const char *filename, const char *shapename = "") const;
+  bool writePLY(const char *filename) const;
+  bool writePLYBin(const char *filename) const;
+ private:
+  zPH3D *moveto(zPH3D &) noexcept; /* replace the contents of another */
 #endif
 };
 
@@ -353,56 +386,83 @@ __END_DECLS
 #ifdef __cplusplus
 inline zPH3D::zPH3D(){ zPH3DInit( this ); }
 inline zPH3D::~zPH3D(){ zPH3DDestroy( this ); }
-inline int zPH3D::numVert(){ return zPH3DVertNum( this ); }
-inline int zPH3D::numFace(){ return zPH3DFaceNum( this ); }
+inline int zPH3D::numVert() const { return zPH3DVertNum( this ); }
+inline int zPH3D::numFace() const { return zPH3DFaceNum( this ); }
 inline zVec3D *zPH3D::vert(int i){ return zPH3DVert( this, i ); }
+inline const zVec3D *zPH3D::vert(int i) const { return zPH3DVert( this, i ); }
 inline zTri3D *zPH3D::face(int i){ return zPH3DFace( this, i ); }
+inline const zTri3D *zPH3D::face(int i) const { return zPH3DFace( this, i ); }
 inline zVec3D *zPH3D::faceVert(int i, int j){ return zPH3DFaceVert( this, i, j ); }
+inline const zVec3D *zPH3D::faceVert(int i, int j) const { return zPH3DFaceVert( this, i, j ); }
 inline zVec3D *zPH3D::faceNorm(int i){ return zPH3DFaceNorm( this, i ); }
+inline const zVec3D *zPH3D::faceNorm(int i) const { return zPH3DFaceNorm( this, i ); }
 inline zPH3D *zPH3D::init(){ return zPH3DInit( this ); }
-inline bool zPH3D::allocVert(int num){ return zPH3DAllocVert( this, num ); }
-inline bool zPH3D::allocFace(int num){ return zPH3DAllocFace( this, num ); }
-inline zPH3D *zPH3D::alloc(int num_vert, int num_face){ return zPH3DAlloc( this, num_vert, num_face ); }
+inline bool zPH3D::allocVert(int num){ zArrayFree( zPH3DVertArray(this) ); return zPH3DAllocVert( this, num ); }
+inline bool zPH3D::allocFace(int num){ zArrayFree( zPH3DFaceArray(this) ); return zPH3DAllocFace( this, num ); }
+inline zPH3D *zPH3D::alloc(int num_vert, int num_face){ zPH3D ph; return zPH3DAlloc( &ph, num_vert, num_face ) ? ph.moveto( *this ) : NULL; }
 inline void zPH3D::destroy(){ zPH3DDestroy( this ); }
-inline zPH3D *zPH3D::clone(const zPH3D *src){ return zPH3DClone( src, this ); }
-inline zPH3D *zPH3D::mirror(const zPH3D *src, zAxis axis = zY){ return zPH3DMirror( src, this, axis ); }
-inline zPH3D *zPH3D::scale(const zPH3D *src, double scale){ return zPH3DScale( src, this, scale ); }
+inline zPH3D *zPH3D::moveto(zPH3D &dest) noexcept {
+  if( &dest == this ) return &dest;
+  zPH3DDestroy( &dest );
+  vert_array.moveto( dest.vert_array );
+  face_array.moveto( dest.face_array );
+  return &dest;
+}
+inline zPH3D *zPH3D::clone(zPH3D *dest) const {
+  if( dest == this ) return dest;
+  zPH3DDestroy( dest );
+  return zPH3DClone( this, dest );
+}
+inline zPH3D *zPH3D::clone(zPH3D &dest) const { return clone( &dest ); }
+inline zPH3D *zPH3D::mirror(zPH3D *dest, zAxis axis) const { zPH3D ph; return zPH3DMirror( this, &ph, axis ) ? ph.moveto( *dest ) : NULL; }
+inline zPH3D *zPH3D::mirror(zPH3D &dest, zAxis axis) const { return mirror( &dest, axis ); }
+inline zPH3D *zPH3D::scale(zPH3D *dest, double scale) const { zPH3D ph; return zPH3DScale( this, &ph, scale ) ? ph.moveto( *dest ) : NULL; }
+inline zPH3D *zPH3D::scale(zPH3D &dest, double scale) const { return this->scale( &dest, scale ); }
 inline zPH3D *zPH3D::scale(double scale){ return zPH3DScaleDRC( this, scale ); }
-inline zPH3D *zPH3D::flip(const zPH3D *src){ return zPH3DFlip( src, this ); }
+inline zPH3D *zPH3D::flip(zPH3D *dest) const { zPH3D ph; return zPH3DFlip( this, &ph ) ? ph.moveto( *dest ) : NULL; }
+inline zPH3D *zPH3D::flip(zPH3D &dest) const { return flip( &dest ); }
 inline zPH3D *zPH3D::flip(){ return zPH3DFlipDRC( this ); }
-inline zPH3D *zPH3D::xform(const zFrame3D *frame, zPH3D *dest){ return zPH3DXform( this, frame, dest ); }
-inline zPH3D *zPH3D::xformInv(const zFrame3D *frame, zPH3D *dest){ return zPH3DXformInv( this, frame, dest ); }
-inline const zVec3D *zPH3D::contigVert(const zVec3D *point, double *distance = NULL){ return zPH3DContigVert( this, point, distance ); }
-inline const zVec3D *zPH3D::contigVert(const zVec3D &point, double *distance = NULL){ return zPH3DContigVert( this, &point, distance ); }
-inline double zPH3D::closest(const zVec3D *point, zVec3D *closestpoint){ return zPH3DClosest( this, point, closestpoint ); }
-inline double zPH3D::closest(const zVec3D &point, zVec3D *closestpoint){ return zPH3DClosest( this, &point, closestpoint ); }
-inline double zPH3D::boundaryClosest(const zVec3D *point, zVec3D *closestpoint){ return zPH3DBoundaryClosest( this, point, closestpoint ); }
-inline double zPH3D::boundaryClosest(const zVec3D &point, zVec3D *closestpoint){ return zPH3DBoundaryClosest( this, &point, closestpoint ); }
-inline double zPH3D::distanceFromPoint(const zVec3D *point){ return zPH3DDistFromPoint( this, point ); }
-inline double zPH3D::distanceFromPoint(const zVec3D &point){ return zPH3DDistFromPoint( this, &point ); }
-inline double zPH3D::signedDistanceFromPoint(const zVec3D *point){ return zPH3DSignedDistFromPoint( this, point ); }
-inline double zPH3D::signedDistanceFromPoint(const zVec3D &point){ return zPH3DSignedDistFromPoint( this, &point ); }
-inline bool zPH3D::pointIsInside(const zVec3D *point, double margin = zTOL){ return zPH3DPointIsInside( this, point, margin ); }
-inline bool zPH3D::pointIsInside(const zVec3D &point, double margin = zTOL){ return zPH3DPointIsInside( this, &point, margin ); }
-inline double zPH3D::volume(){ return zPH3DVolume( this ); }
-inline zVec3D *zPH3D::barycenter(zVec3D *center){ return zPH3DBarycenter( this, center ); }
-inline zVec3D zPH3D::barycenter(){ zVec3D center; zPH3DBarycenter( this, &center ); return center; }
-inline zMat3D *zPH3D::inertia(double density, zMat3D *_inertia){ return zPH3DInertia( this, density, _inertia ); }
-inline zMat3D zPH3D::inertia(double density){ zMat3D _inertia; zPH3DInertia( this, density, &_inertia ); return _inertia; }
-inline zMat3D *zPH3D::inertiaMass(double mass, zMat3D *_inertia){ return zPH3DInertiaMass( this, mass, _inertia ); }
-inline zMat3D zPH3D::inertiaMass(double mass){ zMat3D _inertia; zPH3DInertiaMass( this, mass, &_inertia ); return _inertia; }
-inline zMat3D *zPH3D::baryInertia(double density, zMat3D *_inertia){ return zPH3DBaryInertia( this, density, _inertia ); }
-inline zMat3D zPH3D::baryInertia(double density){ zMat3D _inertia; zPH3DBaryInertia( this, density, &_inertia ); return _inertia; }
-inline zMat3D *zPH3D::baryInertiaMass(double mass, zMat3D *_inertia){ return zPH3DBaryInertiaMass( this, mass, _inertia ); }
-inline zMat3D zPH3D::baryInertiaMass(double mass){ zMat3D _inertia; zPH3DBaryInertiaMass( this, mass, &_inertia ); return _inertia; }
-inline zAABox3D *zPH3D::aabb(zAABox3D *box){ return zPH3DAABB( this, box ); }
-inline zAABox3D zPH3D::aabb(){ zAABox3D box; zPH3DAABB( this, &box ); return box; }
-inline zPH3D *zPH3D::createPrism(const zVec3D bottom[], int n, const zVec3D *shift){ return zPH3DCreatePrism( this, bottom, n, shift ); }
-inline zPH3D *zPH3D::createPyramid(const zVec3D bottom[], int n, const zVec3D *vert){ return zPH3DCreatePyramid( this, bottom, n, vert ); }
-inline zPH3D *zPH3D::createTorus(const zVec3D loop[], int n, int div, const zVec3D *center, const zVec3D *axis){ return zPH3DCreateTorus( this, loop, n, div, center, axis ); }
-inline zPH3D *zPH3D::createLathe(const zVec3D rim[], int n, int div, const zVec3D *center, const zVec3D *axis){ return zPH3DCreateLathe( this, rim, n, div, center, axis ); }
-inline zPH3D *zPH3D::fromZTK(ZTK *ztk){ return zPH3DFromZTK( this, ztk ); }
-inline void zPH3D::fprintZTK(FILE *fp){ zPH3DFPrintZTK( fp, this ); }
+inline zPH3D *zPH3D::xform(const zFrame3D *frame, zPH3D *dest) const { return zPH3DXform( this, frame, dest ); }
+inline zPH3D *zPH3D::xform(const zFrame3D &frame, zPH3D &dest) const { return zPH3DXform( this, &frame, &dest ); }
+inline zPH3D *zPH3D::xformInv(const zFrame3D *frame, zPH3D *dest) const { return zPH3DXformInv( this, frame, dest ); }
+inline zPH3D *zPH3D::xformInv(const zFrame3D &frame, zPH3D &dest) const { return zPH3DXformInv( this, &frame, &dest ); }
+inline const zVec3D *zPH3D::contigVert(const zVec3D *point, double *distance = NULL) const { return zPH3DContigVert( this, point, distance ); }
+inline const zVec3D *zPH3D::contigVert(const zVec3D &point, double *distance = NULL) const { return zPH3DContigVert( this, &point, distance ); }
+inline double zPH3D::closest(const zVec3D *point, zVec3D *closestpoint) const { return zPH3DClosest( this, point, closestpoint ); }
+inline double zPH3D::closest(const zVec3D &point, zVec3D *closestpoint) const { return zPH3DClosest( this, &point, closestpoint ); }
+inline double zPH3D::boundaryClosest(const zVec3D *point, zVec3D *closestpoint) const { return zPH3DBoundaryClosest( this, point, closestpoint ); }
+inline double zPH3D::boundaryClosest(const zVec3D &point, zVec3D *closestpoint) const { return zPH3DBoundaryClosest( this, &point, closestpoint ); }
+inline double zPH3D::distanceFromPoint(const zVec3D *point) const { return zPH3DDistFromPoint( this, point ); }
+inline double zPH3D::distanceFromPoint(const zVec3D &point) const { return zPH3DDistFromPoint( this, &point ); }
+inline double zPH3D::signedDistanceFromPoint(const zVec3D *point) const { return zPH3DSignedDistFromPoint( this, point ); }
+inline double zPH3D::signedDistanceFromPoint(const zVec3D &point) const { return zPH3DSignedDistFromPoint( this, &point ); }
+inline bool zPH3D::pointIsInside(const zVec3D *point, double margin = zTOL) const { return zPH3DPointIsInside( this, point, margin ); }
+inline bool zPH3D::pointIsInside(const zVec3D &point, double margin = zTOL) const { return zPH3DPointIsInside( this, &point, margin ); }
+inline double zPH3D::volume() const { return zPH3DVolume( this ); }
+inline zVec3D *zPH3D::barycenter(zVec3D *center) const { return zPH3DBarycenter( this, center ); }
+inline zVec3D zPH3D::barycenter() const { zVec3D center; zPH3DBarycenter( this, &center ); return center; }
+inline zMat3D *zPH3D::inertia(double density, zMat3D *_inertia) const { return zPH3DInertia( this, density, _inertia ); }
+inline zMat3D zPH3D::inertia(double density) const { zMat3D _inertia; zPH3DInertia( this, density, &_inertia ); return _inertia; }
+inline zMat3D *zPH3D::inertiaMass(double mass, zMat3D *_inertia) const { return zPH3DInertiaMass( this, mass, _inertia ); }
+inline zMat3D zPH3D::inertiaMass(double mass) const { zMat3D _inertia; zPH3DInertiaMass( this, mass, &_inertia ); return _inertia; }
+inline zMat3D *zPH3D::baryInertia(double density, zMat3D *_inertia) const { return zPH3DBaryInertia( this, density, _inertia ); }
+inline zMat3D zPH3D::baryInertia(double density) const { zMat3D _inertia; zPH3DBaryInertia( this, density, &_inertia ); return _inertia; }
+inline zMat3D *zPH3D::baryInertiaMass(double mass, zMat3D *_inertia) const { return zPH3DBaryInertiaMass( this, mass, _inertia ); }
+inline zMat3D zPH3D::baryInertiaMass(double mass) const { zMat3D _inertia; zPH3DBaryInertiaMass( this, mass, &_inertia ); return _inertia; }
+inline zAABox3D *zPH3D::aabb(zAABox3D *box) const { return zPH3DAABB( this, box ); }
+inline zAABox3D zPH3D::aabb() const { zAABox3D box; zPH3DAABB( this, &box ); return box; }
+inline bool zPH3D::isClosed() const { return zPH3DIsClosed( this ); }
+inline bool zPH3D::isConvex() const { return zPH3DIsConvex( this ); }
+inline zPH3D *zPH3D::createPrism(const zVec3D bottom[], int n, const zVec3D *shift){ zPH3D ph; return zPH3DCreatePrism( &ph, bottom, n, shift ) ? ph.moveto( *this ) : NULL; }
+inline zPH3D *zPH3D::createPrism(const zVec3D bottom[], int n, const zVec3D &shift){ zPH3D ph; return zPH3DCreatePrism( &ph, bottom, n, &shift ) ? ph.moveto( *this ) : NULL; }
+inline zPH3D *zPH3D::createPyramid(const zVec3D bottom[], int n, const zVec3D *vert){ zPH3D ph; return zPH3DCreatePyramid( &ph, bottom, n, vert ) ? ph.moveto( *this ) : NULL; }
+inline zPH3D *zPH3D::createPyramid(const zVec3D bottom[], int n, const zVec3D &vert){ zPH3D ph; return zPH3DCreatePyramid( &ph, bottom, n, &vert ) ? ph.moveto( *this ) : NULL; }
+inline zPH3D *zPH3D::createTorus(const zVec3D loop[], int n, int div, const zVec3D *center, const zVec3D *axis){ zPH3D ph; return zPH3DCreateTorus( &ph, loop, n, div, center, axis ) ? ph.moveto( *this ) : NULL; }
+inline zPH3D *zPH3D::createTorus(const zVec3D loop[], int n, int div, const zVec3D &center, const zVec3D &axis){ zPH3D ph; return zPH3DCreateTorus( &ph, loop, n, div, &center, &axis ) ? ph.moveto( *this ) : NULL; }
+inline zPH3D *zPH3D::createLathe(const zVec3D rim[], int n, int div, const zVec3D *center, const zVec3D *axis){ zPH3D ph; return zPH3DCreateLathe( &ph, rim, n, div, center, axis ) ? ph.moveto( *this ) : NULL; }
+inline zPH3D *zPH3D::createLathe(const zVec3D rim[], int n, int div, const zVec3D &center, const zVec3D &axis){ zPH3D ph; return zPH3DCreateLathe( &ph, rim, n, div, &center, &axis ) ? ph.moveto( *this ) : NULL; }
+inline zPH3D *zPH3D::fromZTK(ZTK *ztk){ zPH3D ph; return zPH3DFromZTK( &ph, ztk ) ? ph.moveto( *this ) : NULL; }
+inline void zPH3D::fprintZTK(FILE *fp) const { zPH3DFPrintZTK( fp, this ); }
 #endif
 
 #include <zeo/zeo_ph3d_stl.h>
@@ -412,5 +472,17 @@ inline void zPH3D::fprintZTK(FILE *fp){ zPH3DFPrintZTK( fp, this ); }
 #ifdef __ZEO_USE_DAE
 #include <zeo/zeo_ph3d_dae.h>
 #endif /* __ZEO_USE_DAE */
+
+#ifdef __cplusplus
+inline zPH3D *zPH3D::readSTL(const char *filename){ zPH3D ph; char name[BUFSIZ]; return zPH3DReadFileSTL( &ph, filename, name, BUFSIZ ) ? ph.moveto( *this ) : NULL; }
+inline zPH3D *zPH3D::readPLY(const char *filename){ zPH3D ph; return zPH3DReadFilePLY( &ph, filename ) ? ph.moveto( *this ) : NULL; }
+inline zPH3D *zPH3D::readOBJ(const char *filename){ zPH3D ph; return zPH3DReadFileOBJ( &ph, filename ) ? ph.moveto( *this ) : NULL; }
+#ifdef __ZEO_USE_DAE
+inline zPH3D *zPH3D::readDAE(const char *filename){ zPH3D ph; return zPH3DReadFileDAE( &ph, filename ) ? ph.moveto( *this ) : NULL; }
+#endif /* __ZEO_USE_DAE */
+inline void zPH3D::writeSTL(const char *filename, const char *shapename) const { zPH3DWriteFileSTL( this, filename, shapename ); }
+inline bool zPH3D::writePLY(const char *filename) const { return zPH3DWriteFilePLY_ASCII( this, filename ); }
+inline bool zPH3D::writePLYBin(const char *filename) const { return zPH3DWriteFilePLY_Bin( this, filename ); }
+#endif /* __cplusplus */
 
 #endif /* __ZEO_PH3D_H__ */

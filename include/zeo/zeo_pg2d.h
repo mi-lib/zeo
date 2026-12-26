@@ -11,6 +11,10 @@
 
 /*! \struct zPG2D
  * \brief 2D polygon class.
+ *
+ * In C++, clone(), mirror() and scale() destroy the previous contents of the given destination. alloc()
+ * destroys the previous contents of the polygon if it succeeds, and keeps them otherwise. allocVert()
+ * and allocFace() free the previous vertices and faces, respectively.
  */
 ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zPG2D ){
   zVec2DArray vert_array;
@@ -19,35 +23,45 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zPG2D ){
  public:
   zPG2D();
   ~zPG2D();
-  int numVert();
-  int numFace();
+  int numVert() const;
+  int numFace() const;
   zVec2D *vert(int i);
+  const zVec2D *vert(int i) const;
   zTri2D *face(int i);
+  const zTri2D *face(int i) const;
   zVec2D *faceVert(int i, int j);
+  const zVec2D *faceVert(int i, int j) const;
   zPG2D *init();
   bool allocVert(int num);
   bool allocFace(int num);
   zPG2D *alloc(int num_vert, int num_face);
   void destroy();
-  zPG2D *clone(const zPG2D *src);
-  zPG2D *mirror(const zPG2D *src, zAxis axis);
-  zPG2D *scale(const zPG2D *src, double scale);
+  zPG2D *clone(zPG2D *dest) const;
+  zPG2D *clone(zPG2D &dest) const;
+  zPG2D *mirror(zPG2D *dest, zAxis axis = zY) const;
+  zPG2D *mirror(zPG2D &dest, zAxis axis = zY) const;
+  zPG2D *scale(zPG2D *dest, double scale) const;
+  zPG2D *scale(zPG2D &dest, double scale) const;
   zPG2D *scale(double scale);
-  zPG2D *xform(const zFrame2D *frame, zPG2D *dest);
-  zPG2D *xformInv(const zFrame2D *frame, zPG2D *dest);
-  const zVec2D *contigVert(const zVec2D *point, double *distance);
-  const zVec2D *contigVert(const zVec2D &point, double *distance);
-  double closest(const zVec2D *point, zVec2D *closestpoint);
-  double closest(const zVec2D &point, zVec2D *closestpoint);
-  double distanceFromPoint(const zVec2D *point);
-  double distanceFromPoint(const zVec2D &point);
-  double signedDistanceFromPoint(const zVec2D *point);
-  double signedDistanceFromPoint(const zVec2D &point);
-  bool pointIsInside(const zVec2D *point, double margin);
-  bool pointIsInside(const zVec2D &point, double margin);
-  double area();
-  zVec2D *barycenter(zVec2D *center);
-  zVec2D barycenter();
+  zPG2D *xform(const zFrame2D *frame, zPG2D *dest) const;
+  zPG2D *xform(const zFrame2D &frame, zPG2D &dest) const;
+  zPG2D *xformInv(const zFrame2D *frame, zPG2D *dest) const;
+  zPG2D *xformInv(const zFrame2D &frame, zPG2D &dest) const;
+  const zVec2D *contigVert(const zVec2D *point, double *distance) const;
+  const zVec2D *contigVert(const zVec2D &point, double *distance) const;
+  double closest(const zVec2D *point, zVec2D *closestpoint) const;
+  double closest(const zVec2D &point, zVec2D *closestpoint) const;
+  double distanceFromPoint(const zVec2D *point) const;
+  double distanceFromPoint(const zVec2D &point) const;
+  double signedDistanceFromPoint(const zVec2D *point) const;
+  double signedDistanceFromPoint(const zVec2D &point) const;
+  bool pointIsInside(const zVec2D *point, double margin) const;
+  bool pointIsInside(const zVec2D &point, double margin) const;
+  double area() const;
+  zVec2D *barycenter(zVec2D *center) const;
+  zVec2D barycenter() const;
+ private:
+  zPG2D *moveto(zPG2D &) noexcept; /* replace the contents of another */
 #endif
 };
 
@@ -204,35 +218,54 @@ __END_DECLS
 #ifdef __cplusplus
 inline zPG2D::zPG2D(){ zPG2DInit( this ); }
 inline zPG2D::~zPG2D(){ zPG2DDestroy( this ); }
-inline int zPG2D::numVert(){ return zPG2DVertNum( this ); }
-inline int zPG2D::numFace(){ return zPG2DFaceNum( this ); }
+inline int zPG2D::numVert() const { return zPG2DVertNum( this ); }
+inline int zPG2D::numFace() const { return zPG2DFaceNum( this ); }
 inline zVec2D *zPG2D::vert(int i){ return zPG2DVert( this, i ); }
+inline const zVec2D *zPG2D::vert(int i) const { return zPG2DVert( this, i ); }
 inline zTri2D *zPG2D::face(int i){ return zPG2DFace( this, i ); }
+inline const zTri2D *zPG2D::face(int i) const { return zPG2DFace( this, i ); }
 inline zVec2D *zPG2D::faceVert(int i, int j){ return zPG2DFaceVert( this, i, j ); }
+inline const zVec2D *zPG2D::faceVert(int i, int j) const { return zPG2DFaceVert( this, i, j ); }
 inline zPG2D *zPG2D::init(){ return zPG2DInit( this ); }
-inline bool zPG2D::allocVert(int num){ return zPG2DAllocVert( this, num ); }
-inline bool zPG2D::allocFace(int num){ return zPG2DAllocFace( this, num ); }
-inline zPG2D *zPG2D::alloc(int num_vert, int num_face){ return zPG2DAlloc( this, num_vert, num_face ); }
+inline bool zPG2D::allocVert(int num){ zArrayFree( zPG2DVertArray(this) ); return zPG2DAllocVert( this, num ); }
+inline bool zPG2D::allocFace(int num){ zArrayFree( zPG2DFaceArray(this) ); return zPG2DAllocFace( this, num ); }
+inline zPG2D *zPG2D::alloc(int num_vert, int num_face){ zPG2D pg; return zPG2DAlloc( &pg, num_vert, num_face ) ? pg.moveto( *this ) : NULL; }
 inline void zPG2D::destroy(){ zPG2DDestroy( this ); }
-inline zPG2D *zPG2D::clone(const zPG2D *src){ return zPG2DClone( src, this ); }
-inline zPG2D *zPG2D::mirror(const zPG2D *src, zAxis axis = zY){ return zPG2DMirror( src, this, axis ); }
-inline zPG2D *zPG2D::scale(const zPG2D *src, double scale){ return zPG2DScale( src, this, scale ); }
+inline zPG2D *zPG2D::moveto(zPG2D &dest) noexcept {
+  if( &dest == this ) return &dest;
+  zPG2DDestroy( &dest );
+  vert_array.moveto( dest.vert_array );
+  face_array.moveto( dest.face_array );
+  return &dest;
+}
+inline zPG2D *zPG2D::clone(zPG2D *dest) const {
+  if( dest == this ) return dest;
+  zPG2DDestroy( dest );
+  return zPG2DClone( this, dest );
+}
+inline zPG2D *zPG2D::clone(zPG2D &dest) const { return clone( &dest ); }
+inline zPG2D *zPG2D::mirror(zPG2D *dest, zAxis axis) const { zPG2D pg; return zPG2DMirror( this, &pg, axis ) ? pg.moveto( *dest ) : NULL; }
+inline zPG2D *zPG2D::mirror(zPG2D &dest, zAxis axis) const { return mirror( &dest, axis ); }
+inline zPG2D *zPG2D::scale(zPG2D *dest, double scale) const { zPG2D pg; return zPG2DScale( this, &pg, scale ) ? pg.moveto( *dest ) : NULL; }
+inline zPG2D *zPG2D::scale(zPG2D &dest, double scale) const { return this->scale( &dest, scale ); }
 inline zPG2D *zPG2D::scale(double scale){ return zPG2DScaleDRC( this, scale ); }
-inline zPG2D *zPG2D::xform(const zFrame2D *frame, zPG2D *dest){ return zPG2DXform( this, frame, dest ); }
-inline zPG2D *zPG2D::xformInv(const zFrame2D *frame, zPG2D *dest){ return zPG2DXformInv( this, frame, dest ); }
-inline const zVec2D *zPG2D::contigVert(const zVec2D *point, double *distance = NULL){ return zPG2DContigVert( this, point, distance ); }
-inline const zVec2D *zPG2D::contigVert(const zVec2D &point, double *distance = NULL){ return zPG2DContigVert( this, &point, distance ); }
-inline double zPG2D::closest(const zVec2D *point, zVec2D *closestpoint){ return zPG2DClosest( this, point, closestpoint ); }
-inline double zPG2D::closest(const zVec2D &point, zVec2D *closestpoint){ return zPG2DClosest( this, &point, closestpoint ); }
-inline double zPG2D::distanceFromPoint(const zVec2D *point){ return zPG2DDistFromPoint( this, point ); }
-inline double zPG2D::distanceFromPoint(const zVec2D &point){ return zPG2DDistFromPoint( this, &point ); }
-inline double zPG2D::signedDistanceFromPoint(const zVec2D *point){ return zPG2DSignedDistFromPoint( this, point ); }
-inline double zPG2D::signedDistanceFromPoint(const zVec2D &point){ return zPG2DSignedDistFromPoint( this, &point ); }
-inline bool zPG2D::pointIsInside(const zVec2D *point, double margin = zTOL){ return zPG2DPointIsInside( this, point, margin ); }
-inline bool zPG2D::pointIsInside(const zVec2D &point, double margin = zTOL){ return zPG2DPointIsInside( this, &point, margin ); }
-inline double zPG2D::area(){ return zPG2DArea( this ); }
-inline zVec2D *zPG2D::barycenter(zVec2D *center){ return zPG2DBarycenter( this, center ); }
-inline zVec2D zPG2D::barycenter(){ zVec2D center; zPG2DBarycenter( this, &center ); return center; }
+inline zPG2D *zPG2D::xform(const zFrame2D *frame, zPG2D *dest) const { return zPG2DXform( this, frame, dest ); }
+inline zPG2D *zPG2D::xform(const zFrame2D &frame, zPG2D &dest) const { return zPG2DXform( this, &frame, &dest ); }
+inline zPG2D *zPG2D::xformInv(const zFrame2D *frame, zPG2D *dest) const { return zPG2DXformInv( this, frame, dest ); }
+inline zPG2D *zPG2D::xformInv(const zFrame2D &frame, zPG2D &dest) const { return zPG2DXformInv( this, &frame, &dest ); }
+inline const zVec2D *zPG2D::contigVert(const zVec2D *point, double *distance = NULL) const { return zPG2DContigVert( this, point, distance ); }
+inline const zVec2D *zPG2D::contigVert(const zVec2D &point, double *distance = NULL) const { return zPG2DContigVert( this, &point, distance ); }
+inline double zPG2D::closest(const zVec2D *point, zVec2D *closestpoint) const { return zPG2DClosest( this, point, closestpoint ); }
+inline double zPG2D::closest(const zVec2D &point, zVec2D *closestpoint) const { return zPG2DClosest( this, &point, closestpoint ); }
+inline double zPG2D::distanceFromPoint(const zVec2D *point) const { return zPG2DDistFromPoint( this, point ); }
+inline double zPG2D::distanceFromPoint(const zVec2D &point) const { return zPG2DDistFromPoint( this, &point ); }
+inline double zPG2D::signedDistanceFromPoint(const zVec2D *point) const { return zPG2DSignedDistFromPoint( this, point ); }
+inline double zPG2D::signedDistanceFromPoint(const zVec2D &point) const { return zPG2DSignedDistFromPoint( this, &point ); }
+inline bool zPG2D::pointIsInside(const zVec2D *point, double margin = zTOL) const { return zPG2DPointIsInside( this, point, margin ); }
+inline bool zPG2D::pointIsInside(const zVec2D &point, double margin = zTOL) const { return zPG2DPointIsInside( this, &point, margin ); }
+inline double zPG2D::area() const { return zPG2DArea( this ); }
+inline zVec2D *zPG2D::barycenter(zVec2D *center) const { return zPG2DBarycenter( this, center ); }
+inline zVec2D zPG2D::barycenter() const { zVec2D center; zPG2DBarycenter( this, &center ); return center; }
 #endif
 
 #endif /* __ZEO_PG2D_H__ */

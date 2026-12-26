@@ -191,7 +191,7 @@ zPH3D *zPH3DFReadSTL_ASCII(FILE *fp, zPH3D *ph, char shapenamebuf[], size_t bufs
 }
 
 /* print a 3D polyhedron to ASCII STL format */
-void zPH3DFWriteSTL_ASCII(FILE *fp, zPH3D *ph, const char shapename[])
+void zPH3DFWriteSTL_ASCII(FILE *fp, const zPH3D *ph, const char shapename[])
 {
   int i;
 
@@ -226,7 +226,7 @@ static zVec3D *_zPH3DFReadSTL_BinVec(FILE *fp, zVec3D *v)
 }
 
 /* write a 3D vector to binary STL format */
-static void _zPH3DFWriteSTL_BinVec(FILE *fp, zVec3D *v)
+static void _zPH3DFWriteSTL_BinVec(FILE *fp, const zVec3D *v)
 {
   float val1, val2, val3;
 
@@ -259,8 +259,9 @@ bool zSTLIsBin(FILE *fp)
 }
 
 /* read a 3D polyhedron from binary STL format */
-zPH3D *zPH3DFReadSTL_Bin(FILE *fp, zPH3D *ph, char shapenamebuf[])
+zPH3D *zPH3DFReadSTL_Bin(FILE *fp, zPH3D *ph, char shapenamebuf[], size_t bufsize)
 {
+  char header[ZEO_STL_HEADSIZ+1];
   uint32_t nf; /* number of facets */
   uint16_t dummy;
   zVec3D normal, v[3];
@@ -271,8 +272,10 @@ zPH3D *zPH3DFReadSTL_Bin(FILE *fp, zPH3D *ph, char shapenamebuf[])
   zVec3DTreeInit( &vert_tree );
   zListInit( &facet_list );
   zPH3DInit( ph );
-  if( fread( shapenamebuf, sizeof(char), ZEO_STL_HEADSIZ, fp ) < ZEO_STL_HEADSIZ )
+  memset( header, 0, sizeof(header) ); /* to be always null-terminated */
+  if( fread( header, sizeof(char), ZEO_STL_HEADSIZ, fp ) < ZEO_STL_HEADSIZ )
     ZRUNWARN( ZEO_WARN_STL_MISSINGDATA );
+  zStrCopy( shapenamebuf, header, bufsize );
   if( fread( &nf, sizeof(uint32_t), 1, fp ) < 1 ) ZRUNWARN( ZEO_WARN_STL_MISSINGDATA );
   if( nf <= 0 ) return NULL;
   for( i=0; i<(int)nf; i++ ){
@@ -290,13 +293,16 @@ zPH3D *zPH3DFReadSTL_Bin(FILE *fp, zPH3D *ph, char shapenamebuf[])
 }
 
 /* write a 3D polyhedron to binary STL format */
-void zPH3DFWriteSTL_Bin(FILE *fp, zPH3D *ph, const char shapename[])
+void zPH3DFWriteSTL_Bin(FILE *fp, const zPH3D *ph, const char shapename[])
 {
+  char header[ZEO_STL_HEADSIZ];
   uint32_t nf;
   uint16_t dummy = 0;
   int i;
 
-  if( fwrite( shapename, sizeof(char), ZEO_STL_HEADSIZ, fp ) < ZEO_STL_HEADSIZ )
+  memset( header, 0, sizeof(header) );
+  memcpy( header, shapename, zMin( strlen(shapename), sizeof(header) ) );
+  if( fwrite( header, sizeof(char), ZEO_STL_HEADSIZ, fp ) < ZEO_STL_HEADSIZ )
     ZRUNWARN( ZEO_WARN_STL_MISSINGDATA );
   nf = zPH3DFaceNum(ph);
   if( fwrite( &nf, sizeof(uint32_t), 1, fp ) < 1 ) ZRUNWARN( ZEO_WARN_STL_MISSINGDATA );
@@ -321,7 +327,7 @@ zPH3D *zPH3DReadFileSTL(zPH3D *ph, const char *filename, char shapenamebuf[], si
     return NULL;
   }
   if( zSTLIsBin( fp ) )
-    ret = zPH3DFReadSTL_Bin( fp, ph, shapenamebuf );
+    ret = zPH3DFReadSTL_Bin( fp, ph, shapenamebuf, bufsize );
   else{
     fclose( fp );
     if( !( fp = fopen( filename, "rt" ) ) ){ /* reopen as a text file */
@@ -334,7 +340,7 @@ zPH3D *zPH3DReadFileSTL(zPH3D *ph, const char *filename, char shapenamebuf[], si
   return ret;
 }
 
-void zPH3DWriteFileSTL(zPH3D *ph, const char *filename, const char shapename[])
+void zPH3DWriteFileSTL(const zPH3D *ph, const char *filename, const char shapename[])
 {
   FILE *fp;
 

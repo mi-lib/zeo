@@ -19,34 +19,37 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zMultiShape3D ){
 #ifdef __cplusplus
   zMultiShape3D();
   ~zMultiShape3D();
-  int shapeNum();
+  int shapeNum() const;
   zShape3D *shape(int i);
-  int opticNum();
+  const zShape3D *shape(int i) const;
+  int opticNum() const;
   zOpticalInfo *optic(int i);
-  int textureNum();
+  const zOpticalInfo *optic(int i) const;
+  int textureNum() const;
   zTexture *texture(int i);
+  const zTexture *texture(int i) const;
   zMultiShape3D *init();
   void destroy();
   bool allocOpticArray(int num);
   bool allocTextureArray(int num);
   bool allocShapeArray(int num);
-  zMultiShape3D *clone();
-  const zVec3D *contigVert(const zVec3D *point, double *distance);
-  const zVec3D *contigVert(const zVec3D &point, double *distance);
-  double closest(const zVec3D *point, zVec3D *closestpoint);
-  double closest(const zVec3D &point, zVec3D *closestpoint);
-  zVec3D closest(const zVec3D *point);
-  zVec3D closest(const zVec3D &point);
-  bool pointIsInside(const zVec3D *point, double margin);
-  bool pointIsInside(const zVec3D &point, double margin);
-  zVec3DData *exportVertData(zVec3DData *data);
-  zSphere3D *boudingball(zSphere3D *sphere);
-  zSphere3D boudingball();
+  zMultiShape3D *clone() const;
+  const zVec3D *contigVert(const zVec3D *point, double *distance) const;
+  const zVec3D *contigVert(const zVec3D &point, double *distance) const;
+  double closest(const zVec3D *point, zVec3D *closestpoint) const;
+  double closest(const zVec3D &point, zVec3D *closestpoint) const;
+  zVec3D closest(const zVec3D *point) const;
+  zVec3D closest(const zVec3D &point) const;
+  bool pointIsInside(const zVec3D *point, double margin) const;
+  bool pointIsInside(const zVec3D &point, double margin) const;
+  zVec3DData *exportVertData(zVec3DData *data) const;
+  zSphere3D *boudingball(zSphere3D *sphere) const;
+  zSphere3D boudingball() const;
   zMultiShape3D *fromOctree(const zVec3DOctree *octree, const zOpticalInfo *oi);
   zMultiShape3D *fromZTK(ZTK *ztk);
-  void fprintZTK(FILE *fp);
+  void fprintZTK(FILE *fp) const;
   zMultiShape3D *readZTK(const char filename[]);
-  bool writeZTK(const char filename[]);
+  bool writeZTK(const char filename[]) const;
 #endif /* __cplusplus */
 };
 
@@ -147,34 +150,37 @@ __END_DECLS
 #ifdef __cplusplus
 inline zMultiShape3D::zMultiShape3D(){ zMultiShape3DInit( this ); }
 inline zMultiShape3D::~zMultiShape3D(){ zMultiShape3DDestroy( this ); }
-inline int zMultiShape3D::shapeNum(){ return zMultiShape3DShapeNum( this ); }
+inline int zMultiShape3D::shapeNum() const { return zMultiShape3DShapeNum( this ); }
 inline zShape3D *zMultiShape3D::shape(int i){ return zMultiShape3DShape( this, i ); }
-inline int zMultiShape3D::opticNum(){ return zMultiShape3DOpticNum( this ); }
+inline const zShape3D *zMultiShape3D::shape(int i) const { return zMultiShape3DShape( this, i ); }
+inline int zMultiShape3D::opticNum() const { return zMultiShape3DOpticNum( this ); }
 inline zOpticalInfo *zMultiShape3D::optic(int i){ return zMultiShape3DOptic( this, i ); }
-inline int zMultiShape3D::textureNum(){ return zMultiShape3DTextureNum( this ); }
+inline const zOpticalInfo *zMultiShape3D::optic(int i) const { return zMultiShape3DOptic( this, i ); }
+inline int zMultiShape3D::textureNum() const { return zMultiShape3DTextureNum( this ); }
 inline zTexture *zMultiShape3D::texture(int i){ return zMultiShape3DTexture( this, i ); }
+inline const zTexture *zMultiShape3D::texture(int i) const { return zMultiShape3DTexture( this, i ); }
 inline zMultiShape3D *zMultiShape3D::init(){ return zMultiShape3DInit( this ); }
 inline void zMultiShape3D::destroy(){ zMultiShape3DDestroy( this ); }
 inline bool zMultiShape3D::allocOpticArray(int num){ zMultiShape3DAllocOpticArray( this, num ); return zMultiShape3DOpticNum(this) == num; }
 inline bool zMultiShape3D::allocTextureArray(int num){ zMultiShape3DAllocTextureArray( this, num ); return zMultiShape3DTextureNum(this) == num; }
 inline bool zMultiShape3D::allocShapeArray(int num){ zMultiShape3DAllocShapeArray( this, num ); return zMultiShape3DShapeNum(this) == num; }
-inline zMultiShape3D *zMultiShape3D::clone(){ return zMultiShape3DClone( this ); }
-inline const zVec3D *zMultiShape3D::contigVert(const zVec3D *point, double *distance = NULL){ return zMultiShape3DContigVert( this, point, distance ); }
-inline const zVec3D *zMultiShape3D::contigVert(const zVec3D &point, double *distance = NULL){ return zMultiShape3DContigVert( this, &point, distance ); }
-inline double zMultiShape3D::closest(const zVec3D *point, zVec3D *closestpoint){ return zMultiShape3DClosest( this, point, closestpoint ); }
-inline double zMultiShape3D::closest(const zVec3D &point, zVec3D *closestpoint){ return zMultiShape3DClosest( this, &point, closestpoint ); }
-inline zVec3D zMultiShape3D::closest(const zVec3D *point){ zVec3D closestpoint; zMultiShape3DClosest( this, point, &closestpoint ); return closestpoint; }
-inline zVec3D zMultiShape3D::closest(const zVec3D &point){ zVec3D closestpoint; zMultiShape3DClosest( this, &point, &closestpoint ); return closestpoint; }
-inline bool zMultiShape3D::pointIsInside(const zVec3D *point, double margin = zTOL){ return zMultiShape3DPointIsInside( this, point, margin ); }
-inline bool zMultiShape3D::pointIsInside(const zVec3D &point, double margin = zTOL){ return zMultiShape3DPointIsInside( this, &point, margin ); }
-inline zVec3DData *zMultiShape3D::exportVertData(zVec3DData *data){ return zMultiShape3DVertData( this, data ); }
-inline zSphere3D *zMultiShape3D::boudingball(zSphere3D *sphere){ return zMultiShape3DBoundingBall( this, sphere ); }
-inline zSphere3D zMultiShape3D::boudingball(){ zSphere3D ball; zMultiShape3DBoundingBall( this, &ball ); return ball; }
+inline zMultiShape3D *zMultiShape3D::clone() const { return zMultiShape3DClone( this ); }
+inline const zVec3D *zMultiShape3D::contigVert(const zVec3D *point, double *distance = NULL) const { return zMultiShape3DContigVert( this, point, distance ); }
+inline const zVec3D *zMultiShape3D::contigVert(const zVec3D &point, double *distance = NULL) const { return zMultiShape3DContigVert( this, &point, distance ); }
+inline double zMultiShape3D::closest(const zVec3D *point, zVec3D *closestpoint) const { return zMultiShape3DClosest( this, point, closestpoint ); }
+inline double zMultiShape3D::closest(const zVec3D &point, zVec3D *closestpoint) const { return zMultiShape3DClosest( this, &point, closestpoint ); }
+inline zVec3D zMultiShape3D::closest(const zVec3D *point) const { zVec3D closestpoint; zMultiShape3DClosest( this, point, &closestpoint ); return closestpoint; }
+inline zVec3D zMultiShape3D::closest(const zVec3D &point) const { zVec3D closestpoint; zMultiShape3DClosest( this, &point, &closestpoint ); return closestpoint; }
+inline bool zMultiShape3D::pointIsInside(const zVec3D *point, double margin = zTOL) const { return zMultiShape3DPointIsInside( this, point, margin ); }
+inline bool zMultiShape3D::pointIsInside(const zVec3D &point, double margin = zTOL) const { return zMultiShape3DPointIsInside( this, &point, margin ); }
+inline zVec3DData *zMultiShape3D::exportVertData(zVec3DData *data) const { return zMultiShape3DVertData( this, data ); }
+inline zSphere3D *zMultiShape3D::boudingball(zSphere3D *sphere) const { return zMultiShape3DBoundingBall( this, sphere ); }
+inline zSphere3D zMultiShape3D::boudingball() const { zSphere3D ball; zMultiShape3DBoundingBall( this, &ball ); return ball; }
 inline zMultiShape3D *zMultiShape3D::fromOctree(const zVec3DOctree *octree, const zOpticalInfo *oi = NULL){ return zMultiShape3DFromOctree( this, octree, oi ); }
 inline zMultiShape3D *zMultiShape3D::fromZTK(ZTK *ztk){ return zMultiShape3DFromZTK( this, ztk ); }
-inline void zMultiShape3D::fprintZTK(FILE *fp){ zMultiShape3DFPrintZTK( fp, this ); }
+inline void zMultiShape3D::fprintZTK(FILE *fp) const { zMultiShape3DFPrintZTK( fp, this ); }
 inline zMultiShape3D *zMultiShape3D::readZTK(const char filename[]){ return zMultiShape3DReadZTK( this, filename ); }
-inline bool zMultiShape3D::writeZTK(const char filename[]){ return zMultiShape3DWriteZTK( this, filename ); }
+inline bool zMultiShape3D::writeZTK(const char filename[]) const { return zMultiShape3DWriteZTK( this, filename ); }
 #endif /* __cplusplus */
 
 #endif /* __ZEO_MULTISHAPE3D_H__ */

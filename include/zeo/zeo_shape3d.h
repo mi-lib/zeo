@@ -41,7 +41,7 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zShape3DCom ){
  * \brief 3D unit shape class
  *
  * In C++, the previous contents are destroyed when a shape is created again. Copying is prohibited. Use
- * clone() to duplicate a shape. contigVert() returns the null pointer if the shape is not a polyhedron.
+ * clone() to duplicate a shape to another. contigVert() returns the null pointer if the shape is not a polyhedron.
  */
 ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zShape3D ){
   Z_NAMED_CLASS;
@@ -60,14 +60,14 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zShape3D ){
   zShape3D *init();
   void destroy();
   zShape3D *queryAssign(const char *str);
-  zShape3D *clone(const zShape3D *org, zOpticalInfo *oi);
-  zShape3D *clone(const zShape3D &org, zOpticalInfo *oi);
-  zShape3D *mirror(const zShape3D *org, zAxis axis = zY);
-  zShape3D *mirror(const zShape3D &org, zAxis axis = zY);
-  zShape3D *xform(const zShape3D *src, const zFrame3D *frame);
-  zShape3D *xform(const zShape3D &src, const zFrame3D &frame);
-  zShape3D *xformInv(const zShape3D *src, const zFrame3D *frame);
-  zShape3D *xformInv(const zShape3D &src, const zFrame3D &frame);
+  zShape3D *clone(zShape3D *dest, zOpticalInfo *oi) const;
+  zShape3D *clone(zShape3D &dest, zOpticalInfo *oi) const;
+  zShape3D *mirror(zShape3D *dest, zAxis axis = zY) const;
+  zShape3D *mirror(zShape3D &dest, zAxis axis = zY) const;
+  zShape3D *xform(const zFrame3D *frame, zShape3D *dest) const;
+  zShape3D *xform(const zFrame3D &frame, zShape3D &dest) const;
+  zShape3D *xformInv(const zFrame3D *frame, zShape3D *dest) const;
+  zShape3D *xformInv(const zFrame3D &frame, zShape3D &dest) const;
   const zVec3D *contigVert(const zVec3D *point, double *distance = NULL) const;
   const zVec3D *contigVert(const zVec3D &point, double *distance = NULL) const;
   double closest(const zVec3D *point, zVec3D *closestpoint) const;
@@ -115,7 +115,7 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zShape3D ){
 #undef ZEO_SHAPE_DECL_METHOD
  private:
   void destroyBody();         /* destroy only the body */
-  zShape3D *move(zShape3D &); /* replace the contents with those of another shape */
+  zShape3D *moveto(zShape3D &) noexcept; /* replace the contents of another shape */
 #endif /* __cplusplus */
 };
 
@@ -359,48 +359,42 @@ __END_DECLS
 #ifdef __cplusplus
 inline zShape3D::zShape3D(){ zShape3DInit( this ); }
 inline zShape3D::zShape3D(const char *str) : zShape3D(){ zShape3DQueryAssign( this, str ); }
-inline zShape3D::zShape3D(zShape3D &&src) noexcept : zShape3D(){ move( src ); }
-inline zShape3D &zShape3D::operator=(zShape3D &&src) noexcept { return *move( src ); }
+inline zShape3D::zShape3D(zShape3D &&src) noexcept : zShape3D(){ src.moveto( *this ); }
+inline zShape3D &zShape3D::operator=(zShape3D &&src) noexcept { return *src.moveto( *this ); }
 inline zShape3D::~zShape3D(){ zShape3DDestroy( this ); }
 inline void zShape3D::destroyBody(){
   if( com && body ) com->_destroy( body );
   zFree( body );
   com = NULL;
 }
-inline zShape3D *zShape3D::move(zShape3D &src){
-  if( &src == this ) return this;
-  zShape3DDestroy( this );
-  zNameSetPtr( this, zNamePtr(&src) );
-  body = src.body;
-  optic = src.optic;
-  texture = src.texture;
-  com = src.com;
-  zShape3DInit( &src );
-  return this;
+inline zShape3D *zShape3D::moveto(zShape3D &dest) noexcept {
+  if( &dest == this ) return &dest;
+  zShape3DDestroy( &dest );
+  zNameSetPtr( &dest, zNamePtr(this) );
+  dest.body = body;
+  dest.optic = optic;
+  dest.texture = texture;
+  dest.com = com;
+  zShape3DInit( this );
+  return &dest;
 }
 inline zShape3D *zShape3D::init(){ return zShape3DInit( this ); }
 inline void zShape3D::destroy(){ zShape3DDestroy( this ); }
 inline zShape3D *zShape3D::queryAssign(const char *str){ destroyBody(); return zShape3DQueryAssign( this, str ); }
-inline zShape3D *zShape3D::clone(const zShape3D *org, zOpticalInfo *oi){ zShape3D shape; return zShape3DClone( org, &shape, oi ) ? move( shape ) : NULL; }
-inline zShape3D *zShape3D::clone(const zShape3D &org, zOpticalInfo *oi){ zShape3D shape; return zShape3DClone( &org, &shape, oi ) ? move( shape ) : NULL; }
-inline zShape3D *zShape3D::mirror(const zShape3D *org, zAxis axis){
+inline zShape3D *zShape3D::clone(zShape3D *dest, zOpticalInfo *oi) const { zShape3D shape; return zShape3DClone( this, &shape, oi ) ? shape.moveto( *dest ) : NULL; }
+inline zShape3D *zShape3D::clone(zShape3D &dest, zOpticalInfo *oi) const { return clone( &dest, oi ); }
+inline zShape3D *zShape3D::mirror(zShape3D *dest, zAxis axis) const {
   zShape3D shape;
-  if( !zShape3DMirror( org, &shape, axis ) ) return NULL;
-  zNameSetPtr( &shape, zNamePtr(this) ); /* the name is kept */
-  zNameSetPtr( this, NULL );
-  return move( shape );
+  if( !zShape3DMirror( this, &shape, axis ) ) return NULL;
+  zNameSetPtr( &shape, zNamePtr(dest) ); /* the name of the destination is kept */
+  zNameSetPtr( dest, NULL );
+  return shape.moveto( *dest );
 }
-inline zShape3D *zShape3D::mirror(const zShape3D &org, zAxis axis){
-  zShape3D shape;
-  if( !zShape3DMirror( &org, &shape, axis ) ) return NULL;
-  zNameSetPtr( &shape, zNamePtr(this) ); /* the name is kept */
-  zNameSetPtr( this, NULL );
-  return move( shape );
-}
-inline zShape3D *zShape3D::xform(const zShape3D *src, const zFrame3D *frame){ return zShape3DXform( src, frame, this ); }
-inline zShape3D *zShape3D::xform(const zShape3D &src, const zFrame3D &frame){ return zShape3DXform( &src, &frame, this ); }
-inline zShape3D *zShape3D::xformInv(const zShape3D *src, const zFrame3D *frame){ return zShape3DXformInv( src, frame, this ); }
-inline zShape3D *zShape3D::xformInv(const zShape3D &src, const zFrame3D &frame){ return zShape3DXformInv( &src, &frame, this ); }
+inline zShape3D *zShape3D::mirror(zShape3D &dest, zAxis axis) const { return mirror( &dest, axis ); }
+inline zShape3D *zShape3D::xform(const zFrame3D *frame, zShape3D *dest) const { return zShape3DXform( this, frame, dest ); }
+inline zShape3D *zShape3D::xform(const zFrame3D &frame, zShape3D &dest) const { return zShape3DXform( this, &frame, &dest ); }
+inline zShape3D *zShape3D::xformInv(const zFrame3D *frame, zShape3D *dest) const { return zShape3DXformInv( this, frame, dest ); }
+inline zShape3D *zShape3D::xformInv(const zFrame3D &frame, zShape3D &dest) const { return zShape3DXformInv( this, &frame, &dest ); }
 inline const zVec3D *zShape3D::contigVert(const zVec3D *point, double *distance) const { return com == &zeo_shape3d_ph_com && body ? zShape3DContigVert( this, point, distance ) : NULL; }
 inline const zVec3D *zShape3D::contigVert(const zVec3D &point, double *distance) const { return com == &zeo_shape3d_ph_com && body ? zShape3DContigVert( this, &point, distance ) : NULL; }
 inline double zShape3D::closest(const zVec3D *point, zVec3D *closestpoint) const { return zShape3DClosest( this, point, closestpoint ); }
@@ -432,9 +426,9 @@ inline zShape3D *zShape3D::readOBJ(const char *filename){ destroyBody(); return 
 inline zShape3D *zShape3D::readDAE(const char *filename){ destroyBody(); return zShape3DReadFileDAE( this, filename ); }
 #endif /* __ZEO_USE_DAE */
 inline void zShape3D::fprintZTK(FILE *fp) const { zShape3DFPrintZTK( fp, this ); }
-inline zShape3D *zShape3D::readZTK(const char *filename){ zShape3D shape; return zShape3DReadZTK( &shape, filename ) ? move( shape ) : NULL; }
+inline zShape3D *zShape3D::readZTK(const char *filename){ zShape3D shape; return zShape3DReadZTK( &shape, filename ) ? shape.moveto( *this ) : NULL; }
 inline bool zShape3D::writeZTK(const char *filename) const { return zShape3DWriteZTK( this, filename ); }
-inline zShape3D *zShape3D::read(const char *filename){ zShape3D shape; return zShape3DReadFile( &shape, filename ) ? move( shape ) : NULL; }
+inline zShape3D *zShape3D::read(const char *filename){ zShape3D shape; return zShape3DReadFile( &shape, filename ) ? shape.moveto( *this ) : NULL; }
 #endif /* __cplusplus */
 
 __BEGIN_DECLS

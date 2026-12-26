@@ -61,13 +61,13 @@ __ZEO_EXPORT bool zColChkAABox3D(const zAABox3D *b1, const zAABox3D *b2, double 
 /*! \brief intersection of two 3D axis-aligned boxes.
  *
  * zIntersectAABox3D() finds the intersection of two 3D axis-aligned boxes \a src1 and \a src2, and
- * stores it into \a dst, which is another 3D axis-aligned box.
+ * stores it into \a dest, which is another 3D axis-aligned box.
  * \return
- * zIntersectAABox3D() returns a pointer \a dst if \a src1 and \a src2 are in collision with each
+ * zIntersectAABox3D() returns a pointer \a dest if \a src1 and \a src2 are in collision with each
  * other in the sense of zColChkAABox3D() with a zero margin, namely, if they share a volume.
  * Otherwise, it returns the null pointer.
  */
-__ZEO_EXPORT zAABox3D *zIntersectAABox3D(zAABox3D *dst, const zAABox3D *src1, const zAABox3D *src2);
+__ZEO_EXPORT zAABox3D *zIntersectAABox3D(zAABox3D *dest, const zAABox3D *src1, const zAABox3D *src2);
 
 /*! \brief intersection of 3D axis-aligned boxes of two polyhedra.
  *

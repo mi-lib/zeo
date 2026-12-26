@@ -24,12 +24,12 @@ ZDEF_UNION( __ZEO_CLASS_EXPORT, zVec2D ){
   ~zVec2D(){}
   zVec2D &create(double x, double y);
   zVec2D &createPolar(double r, double theta);
-  zVec2D &copy(const zVec2D &src);
+  zVec2D &copy(zVec2D &dest) const;
   zVec2D &zero();
-  bool isEqual(const zVec2D &v);
-  bool isTol(double tol);
-  bool isNan();
-  zVec2D operator-();
+  bool isEqual(const zVec2D &v) const;
+  bool isTol(double tol) const;
+  bool isNan() const;
+  zVec2D operator-() const;
   zVec2D &operator+=(const zVec2D &v);
   zVec2D &operator-=(const zVec2D &v);
   zVec2D &operator*=(double k);
@@ -44,9 +44,20 @@ ZDEF_UNION( __ZEO_CLASS_EXPORT, zVec2D ){
   zVec2D &amp(const zVec2D &v);
   zVec2D &dem(const zVec2D &v);
   zVec2D &cat(double k, const zVec2D &v);
-  double sqrNorm();
-  double norm();
+  double sqrNorm() const;
+  double norm() const;
   zVec2D &normalize();
+  double innerProd(const zVec2D &v) const;
+  double outerProd(const zVec2D &v) const;
+  double sqrDist(const zVec2D &v) const;
+  double dist(const zVec2D &v) const;
+  zVec2D interDiv(const zVec2D &v, double ratio) const;
+  zVec2D mid(const zVec2D &v) const;
+  double angle(const zVec2D &v) const;
+  zVec2D proj(const zVec2D &n) const;
+  zVec2D &rot(double angle);
+  zVec2D &rot90CW();
+  zVec2D &rot90CCW();
   /*! \brief 2D zero vector and unit vectors */
   static const zVec2D zvec2Dzero;
   static const zVec2D zvec2Dx;
@@ -467,12 +478,12 @@ inline zVec2D::zVec2D(double _x, double _y){ _zVec2DCreate( this, _x, _y ); }
 inline zVec2D::zVec2D(const zVec2D &vec){ _zVec2DCopy( &vec, this ); }
 inline zVec2D &zVec2D::create(double x, double y){ _zVec2DCreate( this, x, y ); return *this; }
 inline zVec2D &zVec2D::createPolar(double r, double theta){ zVec2DCreatePolar( this, r, theta ); return *this; }
-inline zVec2D &zVec2D::copy(const zVec2D &src){ zVec2DCopy( &src, this ); return *this; }
+inline zVec2D &zVec2D::copy(zVec2D &dest) const { zVec2DCopy( this, &dest ); return dest; }
 inline zVec2D &zVec2D::zero(){ _zVec2DZero( this ); return *this; }
-inline bool zVec2D::isEqual(const zVec2D &v){ return _zVec2DEqual( this, &v ); }
-inline bool zVec2D::isTol(double tol=zTOL){ return _zVec2DIsTol( this, tol ); }
-inline bool zVec2D::isNan(){ return zVec2DIsNan( this ); }
-inline zVec2D zVec2D::operator-(){ zVec2D ret; _zVec2DRev( this, &ret ); return ret; }
+inline bool zVec2D::isEqual(const zVec2D &v) const { return _zVec2DEqual( this, &v ); }
+inline bool zVec2D::isTol(double tol=zTOL) const { return _zVec2DIsTol( this, tol ); }
+inline bool zVec2D::isNan() const { return zVec2DIsNan( this ); }
+inline zVec2D zVec2D::operator-() const { zVec2D ret; _zVec2DRev( this, &ret ); return ret; }
 inline zVec2D &zVec2D::operator+=(const zVec2D &v){ _zVec2DAddDRC( this, &v ); return *this; }
 inline zVec2D &zVec2D::operator-=(const zVec2D &v){ _zVec2DSubDRC( this, &v ); return *this; }
 inline zVec2D &zVec2D::operator*=(double k){ _zVec2DMulDRC( this, k ); return *this; }
@@ -487,9 +498,20 @@ inline zVec2D &zVec2D::div(double k){ zVec2DDivDRC( this, k ); return *this; }
 inline zVec2D &zVec2D::amp(const zVec2D &v){ _zVec2DAmpDRC( this, &v ); return *this; }
 inline zVec2D &zVec2D::dem(const zVec2D &v){ _zVec2DDemDRC( this, &v ); return *this; }
 inline zVec2D &zVec2D::cat(double k, const zVec2D &v){ _zVec2DCatDRC( this, k, &v ); return *this; }
-inline double zVec2D::sqrNorm(){ return _zVec2DSqrNorm( this ); }
-inline double zVec2D::norm(){ return sqrt( sqrNorm() ); }
+inline double zVec2D::sqrNorm() const { return _zVec2DSqrNorm( this ); }
+inline double zVec2D::norm() const { return sqrt( sqrNorm() ); }
 inline zVec2D &zVec2D::normalize(){ zVec2DNormalizeNCDRC( this ); return *this; }
+inline double zVec2D::innerProd(const zVec2D &v) const { return _zVec2DInnerProd( this, &v ); }
+inline double zVec2D::outerProd(const zVec2D &v) const { return _zVec2DOuterProd( this, &v ); }
+inline double zVec2D::sqrDist(const zVec2D &v) const { return zVec2DSqrDist( this, &v ); }
+inline double zVec2D::dist(const zVec2D &v) const { return zVec2DDist( this, &v ); }
+inline zVec2D zVec2D::interDiv(const zVec2D &v, double ratio) const { zVec2D ret; zVec2DInterDiv( this, &v, ratio, &ret ); return ret; }
+inline zVec2D zVec2D::mid(const zVec2D &v) const { zVec2D ret; zVec2DMid( this, &v, &ret ); return ret; }
+inline double zVec2D::angle(const zVec2D &v) const { return zVec2DAngle( this, &v ); }
+inline zVec2D zVec2D::proj(const zVec2D &n) const { zVec2D ret; zVec2DProj( this, &n, &ret ); return ret; }
+inline zVec2D &zVec2D::rot(double angle){ const zVec2D v( *this ); zVec2DRot( &v, angle, this ); return *this; }
+inline zVec2D &zVec2D::rot90CW(){ const zVec2D v( *this ); zVec2DRot90CW( &v, this ); return *this; }
+inline zVec2D &zVec2D::rot90CCW(){ const zVec2D v( *this ); zVec2DRot90CCW( &v, this ); return *this; }
 
 inline zVec2D operator+(const zVec2D &v1, const zVec2D &v2){ zVec2D ret; _zVec2DAdd( &v1, &v2, &ret ); return ret; }
 inline zVec2D operator-(const zVec2D &v1, const zVec2D &v2){ zVec2D ret; _zVec2DSub( &v1, &v2, &ret ); return ret; }

@@ -53,9 +53,9 @@ zAABox3D *zAABox3DCopy(const zAABox3D *src, zAABox3D *dest)
 }
 
 /* merge two axis-aligned boxes. */
-zAABox3D *zAABox3DMerge(zAABox3D *dst, const zAABox3D *src1, const zAABox3D *src2)
+zAABox3D *zAABox3DMerge(zAABox3D *dest, const zAABox3D *src1, const zAABox3D *src2)
 {
-  return zAABox3DCreate( dst,
+  return zAABox3DCreate( dest,
     _zMin( src1->min.e[zX], src2->min.e[zX] ),
     _zMin( src1->min.e[zY], src2->min.e[zY] ),
     _zMin( src1->min.e[zZ], src2->min.e[zZ] ),

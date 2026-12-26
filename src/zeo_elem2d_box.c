@@ -39,17 +39,17 @@ bool zAABox2DEqual(const zAABox2D *box1, const zAABox2D *box2)
 }
 
 /* copy a 2D axis-aligned box to another. */
-zAABox2D *zAABox2DCopy(const zAABox2D *src, zAABox2D *dst)
+zAABox2D *zAABox2DCopy(const zAABox2D *src, zAABox2D *dest)
 {
-  zVec2DCopy( &src->min, &dst->min );
-  zVec2DCopy( &src->max, &dst->max );
-  return dst;
+  zVec2DCopy( &src->min, &dest->min );
+  zVec2DCopy( &src->max, &dest->max );
+  return dest;
 }
 
 /* merge two 2D axis-aligned boxes. */
-zAABox2D *zAABox2DMerge(zAABox2D *dst, const zAABox2D *src1, const zAABox2D *src2)
+zAABox2D *zAABox2DMerge(zAABox2D *dest, const zAABox2D *src1, const zAABox2D *src2)
 {
-  return zAABox2DCreate( dst,
+  return zAABox2DCreate( dest,
     _zMin( src1->min.e[zX], src2->min.e[zX] ),
     _zMin( src1->min.e[zY], src2->min.e[zY] ),
     _zMax( src1->max.e[zX], src2->max.e[zX] ),

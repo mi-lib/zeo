@@ -20,11 +20,11 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zRGB ){
   zRGB() : r{0}, g{0}, b{0} {}
   zRGB(float red, float green, float blue) : r{red}, g{green}, b{blue} {}
   ~zRGB(){}
-  bool isZero();
+  bool isZero() const;
   zRGB *set(float intensity);
   zRGB *set(float red, float green, float blue);
-  float *tofv(float colorv[]);
-  float glayscale();
+  float *tofv(float colorv[]) const;
+  float glayscale() const;
   zRGB *glayscalize();
   zRGB *multiply(const zRGB *rgb1, const zRGB *rgb2);
   zRGB *blend(const zRGB *rgb1, const zRGB *rgb2, double ratio);
@@ -158,11 +158,11 @@ __ZEO_EXPORT void zRGBFPrint(FILE *fp, const zRGB *rgb);
 __END_DECLS
 
 #ifdef __cplusplus
-inline bool zRGB::isZero(){ return zRGBIsZero( this ); }
+inline bool zRGB::isZero() const { return zRGBIsZero( this ); }
 inline zRGB *zRGB::set(float intensity){ zGSSet( this, intensity ); return this; }
 inline zRGB *zRGB::set(float red, float green, float blue){ return zRGBSet( this, red, green, blue ); }
-inline float *zRGB::tofv(float colorv[]){ zRGB2fv( this, colorv ); return colorv; }
-inline float zRGB::glayscale(){ return zGS( this ); }
+inline float *zRGB::tofv(float colorv[]) const { zRGB2fv( this, colorv ); return colorv; }
+inline float zRGB::glayscale() const { return zGS( this ); }
 inline zRGB *zRGB::glayscalize(){ return zRGBToGS( this ); }
 inline zRGB *zRGB::multiply(const zRGB *rgb1, const zRGB *rgb2){ return zRGBMul( rgb1, rgb2, this ); }
 inline zRGB *zRGB::blend(const zRGB *rgb1, const zRGB *rgb2, double ratio){ return zRGBBlend( rgb1, rgb2, ratio, this ); }

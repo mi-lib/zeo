@@ -232,10 +232,10 @@ bool zColChkAABox3D(const zAABox3D *b1, const zAABox3D *b2, double margin)
 }
 
 /* intersection of two axis-aligned boxes. */
-zAABox3D *zIntersectAABox3D(zAABox3D *dst, const zAABox3D *src1, const zAABox3D *src2)
+zAABox3D *zIntersectAABox3D(zAABox3D *dest, const zAABox3D *src1, const zAABox3D *src2)
 {
   if( !zColChkAABox3D( src1, src2, 0 ) ) return NULL;
-  return zAABox3DCreate( dst,
+  return zAABox3DCreate( dest,
     _zMax( src1->min.e[zX], src2->min.e[zX] ),
     _zMax( src1->min.e[zY], src2->min.e[zY] ),
     _zMax( src1->min.e[zZ], src2->min.e[zZ] ),

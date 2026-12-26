@@ -9,6 +9,10 @@
 
 /* NOTE: never include this header file in user programs. */
 
+#ifdef __cplusplus
+ZDECL_STRUCT( zBox3D );
+#endif /* __cplusplus */
+
 /*! \struct zAABox3D
  * \brief 3D axis-aligned box class.
  */
@@ -18,34 +22,45 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zAABox3D ){
 #ifdef __cplusplus
  public:
   zAABox3D() : min{*ZVEC3DZERO}, max{*ZVEC3DZERO} {}
-  double xMin();
-  double yMin();
-  double zMin();
-  double xMax();
-  double yMax();
-  double zMax();
-  double depth();
-  double width();
-  double height();
-  zVec3D center();
+  double xMin() const;
+  double yMin() const;
+  double zMin() const;
+  double xMax() const;
+  double yMax() const;
+  double zMax() const;
+  double depth() const;
+  double width() const;
+  double height() const;
+  zVec3D center() const;
   zAABox3D *init();
   zAABox3D *create(double _xmin, double _ymin, double _zmin, double _xmax, double _ymax, double _zmax);
   zAABox3D *create(const zVec3D *center, double _depth, double _width, double _height);
+  zAABox3D *create(const zVec3D &center, double _depth, double _width, double _height);
   zAABox3D *create(double _depth, double _width, double _height);
   zAABox3D *merge(const zAABox3D *box1, const zAABox3D *box2);
-  zAABox3D *expand(const zAABox3D *src, double magnitude);
+  zAABox3D *merge(const zAABox3D &box1, const zAABox3D &box2);
+  zAABox3D *expand(double magnitude, zAABox3D *dest) const;
+  zAABox3D *expand(double magnitude, zAABox3D &dest) const;
   zAABox3D *expand(double magnitude);
-  double closest(const zVec3D *point, zVec3D *closestpoint);
-  double distanceFromPoint(const zVec3D *point);
-  double signedDistanceFromPoint(const zVec3D *point);
-  bool pointIsInside(const zVec3D *point, double margin = zTOL);
-  double volume();
-  zVec3D vert(int i);
+  double closest(const zVec3D *point, zVec3D *closestpoint) const;
+  double closest(const zVec3D &point, zVec3D *closestpoint) const;
+  double distanceFromPoint(const zVec3D *point) const;
+  double distanceFromPoint(const zVec3D &point) const;
+  double signedDistanceFromPoint(const zVec3D *point) const;
+  double signedDistanceFromPoint(const zVec3D &point) const;
+  bool pointIsInside(const zVec3D *point, double margin = zTOL) const;
+  bool pointIsInside(const zVec3D &point, double margin = zTOL) const;
+  double volume() const;
+  zVec3D vert(int i) const;
   zAABox3D *enlarge(const zVec3D *v);
-  void distRangeFromPlane(const zPlane3D *plane, double *dmin, double *dmax);
-  zPlane3D *faceToPlane3D6(zPlane3D plane[6]);
-  void fprint(FILE *fp = stdout);
-  void fprintValue(FILE *fp = stdout);
+  zAABox3D *enlarge(const zVec3D &v);
+  void distRangeFromPlane(const zPlane3D *plane, double *dmin, double *dmax) const;
+  void distRangeFromPlane(const zPlane3D &plane, double *dmin, double *dmax) const;
+  zPlane3D *faceToPlane3D6(zPlane3D plane[6]) const;
+  zBox3D *toBox3D(zBox3D *box) const;
+  zBox3D toBox3D() const;
+  void fprint(FILE *fp = stdout) const;
+  void fprintValue(FILE *fp = stdout) const;
 #endif /* __cplusplus */
 };
 
@@ -141,34 +156,43 @@ __ZEO_EXPORT void zAABox3DValueFPrint(FILE *fp, const zAABox3D *box);
 __END_DECLS
 
 #ifdef __cplusplus
-inline double zAABox3D::xMin(){ return zAABox3DXMin( this ); }
-inline double zAABox3D::yMin(){ return zAABox3DYMin( this ); }
-inline double zAABox3D::zMin(){ return zAABox3DZMin( this ); }
-inline double zAABox3D::xMax(){ return zAABox3DXMax( this ); }
-inline double zAABox3D::yMax(){ return zAABox3DYMax( this ); }
-inline double zAABox3D::zMax(){ return zAABox3DZMax( this ); }
-inline double zAABox3D::depth(){ return zAABox3DDepth( this ); }
-inline double zAABox3D::width(){ return zAABox3DWidth( this ); }
-inline double zAABox3D::height(){ return zAABox3DHeight( this ); }
-inline zVec3D zAABox3D::center(){ zVec3D c; zAABox3DCenter( this, &c ); return c; }
+inline double zAABox3D::xMin() const { return zAABox3DXMin( this ); }
+inline double zAABox3D::yMin() const { return zAABox3DYMin( this ); }
+inline double zAABox3D::zMin() const { return zAABox3DZMin( this ); }
+inline double zAABox3D::xMax() const { return zAABox3DXMax( this ); }
+inline double zAABox3D::yMax() const { return zAABox3DYMax( this ); }
+inline double zAABox3D::zMax() const { return zAABox3DZMax( this ); }
+inline double zAABox3D::depth() const { return zAABox3DDepth( this ); }
+inline double zAABox3D::width() const { return zAABox3DWidth( this ); }
+inline double zAABox3D::height() const { return zAABox3DHeight( this ); }
+inline zVec3D zAABox3D::center() const { zVec3D c; zAABox3DCenter( this, &c ); return c; }
 inline zAABox3D *zAABox3D::init(){ return zAABox3DInit( this ); }
 inline zAABox3D *zAABox3D::create(double _xmin, double _ymin, double _zmin, double _xmax, double _ymax, double _zmax){ return zAABox3DCreate( this, _xmin, _ymin, _zmin, _xmax, _ymax, _zmax ); }
 inline zAABox3D *zAABox3D::create(const zVec3D *center, double _depth, double _width, double _height){ return zAABox3DCreateFromSize( this, center, _depth, _width, _height ); }
+inline zAABox3D *zAABox3D::create(const zVec3D &center, double _depth, double _width, double _height){ return zAABox3DCreateFromSize( this, &center, _depth, _width, _height ); }
 inline zAABox3D *zAABox3D::create(double _depth, double _width, double _height){ return zAABox3DCreateFromSize( this, ZVEC3DZERO, _depth, _width, _height ); }
 inline zAABox3D *zAABox3D::merge(const zAABox3D *box1, const zAABox3D *box2){ return zAABox3DMerge( this, box1, box2 ); }
-inline zAABox3D *zAABox3D::expand(const zAABox3D *src, double magnitude){ return zAABox3DExpand( src, magnitude, this ); }
+inline zAABox3D *zAABox3D::merge(const zAABox3D &box1, const zAABox3D &box2){ return zAABox3DMerge( this, &box1, &box2 ); }
+inline zAABox3D *zAABox3D::expand(double magnitude, zAABox3D *dest) const { return zAABox3DExpand( this, magnitude, dest ); }
+inline zAABox3D *zAABox3D::expand(double magnitude, zAABox3D &dest) const { return zAABox3DExpand( this, magnitude, &dest ); }
 inline zAABox3D *zAABox3D::expand(double magnitude){ return zAABox3DExpandDRC( this, magnitude ); }
-inline double zAABox3D::closest(const zVec3D *point, zVec3D *closestpoint){ return zAABox3DClosest( this, point, closestpoint ); }
-inline double zAABox3D::distanceFromPoint(const zVec3D *point){ return zAABox3DDistFromPoint( this, point ); }
-inline double zAABox3D::signedDistanceFromPoint(const zVec3D *point){ return zAABox3DSignedDistFromPoint( this, point ); }
-inline bool zAABox3D::pointIsInside(const zVec3D *point, double margin){ return zAABox3DPointIsInside( this, point, margin ); }
-inline double zAABox3D::volume(){ return zAABox3DVolume( this ); }
-inline zVec3D zAABox3D::vert(int i){ zVec3D v; zAABox3DVert( this, i, &v ); return v; }
+inline double zAABox3D::closest(const zVec3D *point, zVec3D *closestpoint) const { return zAABox3DClosest( this, point, closestpoint ); }
+inline double zAABox3D::closest(const zVec3D &point, zVec3D *closestpoint) const { return zAABox3DClosest( this, &point, closestpoint ); }
+inline double zAABox3D::distanceFromPoint(const zVec3D *point) const { return zAABox3DDistFromPoint( this, point ); }
+inline double zAABox3D::distanceFromPoint(const zVec3D &point) const { return zAABox3DDistFromPoint( this, &point ); }
+inline double zAABox3D::signedDistanceFromPoint(const zVec3D *point) const { return zAABox3DSignedDistFromPoint( this, point ); }
+inline double zAABox3D::signedDistanceFromPoint(const zVec3D &point) const { return zAABox3DSignedDistFromPoint( this, &point ); }
+inline bool zAABox3D::pointIsInside(const zVec3D *point, double margin) const { return zAABox3DPointIsInside( this, point, margin ); }
+inline bool zAABox3D::pointIsInside(const zVec3D &point, double margin) const { return zAABox3DPointIsInside( this, &point, margin ); }
+inline double zAABox3D::volume() const { return zAABox3DVolume( this ); }
+inline zVec3D zAABox3D::vert(int i) const { zVec3D v; zAABox3DVert( this, i, &v ); return v; }
 inline zAABox3D *zAABox3D::enlarge(const zVec3D *v){ return zAABox3DEnlarge( this, v ); }
-inline void zAABox3D::distRangeFromPlane(const zPlane3D *plane, double *dmin, double *dmax){ zAABox3DDistRangeFromPlane( this, plane, dmin, dmax ); }
-inline zPlane3D *zAABox3D::faceToPlane3D6(zPlane3D plane[6]){ return zAABox3DFaceToPlane3D6( this, plane ); }
-inline void zAABox3D::fprint(FILE *fp){ return zAABox3DFPrint( fp, this ); }
-inline void zAABox3D::fprintValue(FILE *fp){ return zAABox3DValueFPrint( fp, this ); }
+inline zAABox3D *zAABox3D::enlarge(const zVec3D &v){ return zAABox3DEnlarge( this, &v ); }
+inline void zAABox3D::distRangeFromPlane(const zPlane3D *plane, double *dmin, double *dmax) const { zAABox3DDistRangeFromPlane( this, plane, dmin, dmax ); }
+inline void zAABox3D::distRangeFromPlane(const zPlane3D &plane, double *dmin, double *dmax) const { zAABox3DDistRangeFromPlane( this, &plane, dmin, dmax ); }
+inline zPlane3D *zAABox3D::faceToPlane3D6(zPlane3D plane[6]) const { return zAABox3DFaceToPlane3D6( this, plane ); }
+inline void zAABox3D::fprint(FILE *fp) const { return zAABox3DFPrint( fp, this ); }
+inline void zAABox3D::fprintValue(FILE *fp) const { return zAABox3DValueFPrint( fp, this ); }
 inline bool operator==(const zAABox3D &box1, const zAABox3D &box2){ return zAABox3DEqual( &box1, &box2 ); }
 #endif /* __cpluspls */
 
@@ -196,27 +220,40 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zBox3D ){
 #ifdef __cplusplus
  public:
   zBox3D() : edgespan{*ZVEC3DZERO}, frame{*ZFRAME3DIDENT} {}
-  double span(zAxis axis);
-  double depth();
-  double width();
-  double height();
+  double span(zAxis axis) const;
+  double depth() const;
+  double width() const;
+  double height() const;
   zVec3D *center();
+  const zVec3D *center() const;
   zVec3D *axis(zAxis _axis);
+  const zVec3D *axis(zAxis _axis) const;
+  zBox3D *init();
   zBox3D *create(const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, double _depth, double _width, double _height);
+  zBox3D *create(const zVec3D &center, const zVec3D &ax, const zVec3D &ay, const zVec3D &az, double _depth, double _width, double _height);
   zBox3D *create(const zVec3D *center, double _depth, double _width, double _height);
+  zBox3D *create(const zVec3D &center, double _depth, double _width, double _height);
   zBox3D *create(double _depth, double _width, double _height);
-  zBox3D *xform(const zFrame3D *frame, zBox3D *dest);
-  zBox3D *xformInv(const zFrame3D *frame, zBox3D *dest);
-  double closest(const zVec3D *point, zVec3D *closestpoint);
-  double distanceFromPoint(const zVec3D *point);
-  double signedDistanceFromPoint(const zVec3D *point);
-  bool pointIsInside(const zVec3D *point, double margin = zTOL);
-  double volume();
-  zMat3D *baryInertiaMass(double mass, zMat3D *inertia);
-  zMat3D *baryInertia(double density, zMat3D *inertia);
-  zVec3D vert(int i);
-  zAABox3D toAABox3D();
-  void fprintValue(FILE *fp = stdout);
+  zBox3D *mirror(zBox3D *dest, zAxis axis = zY) const;
+  zBox3D *mirror(zBox3D &dest, zAxis axis = zY) const;
+  zBox3D *xform(const zFrame3D *frame, zBox3D *dest) const;
+  zBox3D *xform(const zFrame3D &frame, zBox3D &dest) const;
+  zBox3D *xformInv(const zFrame3D *frame, zBox3D *dest) const;
+  zBox3D *xformInv(const zFrame3D &frame, zBox3D &dest) const;
+  double closest(const zVec3D *point, zVec3D *closestpoint) const;
+  double closest(const zVec3D &point, zVec3D *closestpoint) const;
+  double distanceFromPoint(const zVec3D *point) const;
+  double distanceFromPoint(const zVec3D &point) const;
+  double signedDistanceFromPoint(const zVec3D *point) const;
+  double signedDistanceFromPoint(const zVec3D &point) const;
+  bool pointIsInside(const zVec3D *point, double margin = zTOL) const;
+  bool pointIsInside(const zVec3D &point, double margin = zTOL) const;
+  double volume() const;
+  zMat3D *baryInertiaMass(double mass, zMat3D *inertia) const;
+  zMat3D *baryInertia(double density, zMat3D *inertia) const;
+  zVec3D vert(int i) const;
+  zAABox3D toAABox3D() const;
+  void fprintValue(FILE *fp = stdout) const;
 #endif /* __cplusplus */
 };
 
@@ -346,27 +383,42 @@ __ZEO_EXPORT void zBox3DValueFPrint(FILE *fp, const zBox3D *box);
 __END_DECLS
 
 #ifdef __cplusplus
-inline double zBox3D::span(zAxis _axis){ return zBox3DSpan( this, (int)_axis ); }
-inline double zBox3D::depth(){ return zBox3DDepth( this ); }
-inline double zBox3D::width(){ return zBox3DWidth( this ); }
-inline double zBox3D::height(){ return zBox3DHeight( this ); }
+inline double zBox3D::span(zAxis _axis) const { return zBox3DSpan( this, (int)_axis ); }
+inline double zBox3D::depth() const { return zBox3DDepth( this ); }
+inline double zBox3D::width() const { return zBox3DWidth( this ); }
+inline double zBox3D::height() const { return zBox3DHeight( this ); }
 inline zVec3D *zBox3D::center(){ return zBox3DCenter( this ); }
+inline const zVec3D *zBox3D::center() const { return zBox3DCenter( this ); }
 inline zVec3D *zBox3D::axis(zAxis _axis){ return zBox3DAxis( this, (int)_axis ); }
+inline const zVec3D *zBox3D::axis(zAxis _axis) const { return zBox3DAxis( this, (int)_axis ); }
+inline zBox3D *zBox3D::init(){ return zBox3DInit( this ); }
 inline zBox3D *zBox3D::create(const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, double _depth, double _width, double _height){ return zBox3DCreate( this, center, ax, ay, az, _depth, _width, _height ); }
+inline zBox3D *zBox3D::create(const zVec3D &center, const zVec3D &ax, const zVec3D &ay, const zVec3D &az, double _depth, double _width, double _height){ return zBox3DCreate( this, &center, &ax, &ay, &az, _depth, _width, _height ); }
 inline zBox3D *zBox3D::create(const zVec3D *center, double _depth, double _width, double _height){ return zBox3DCreateAlign( this, center, _depth, _width, _height ); }
+inline zBox3D *zBox3D::create(const zVec3D &center, double _depth, double _width, double _height){ return zBox3DCreateAlign( this, &center, _depth, _width, _height ); }
 inline zBox3D *zBox3D::create(double _depth, double _width, double _height){ return zBox3DCreateAlign( this, ZVEC3DZERO, _depth, _width, _height ); }
-inline zBox3D *zBox3D::xform(const zFrame3D *frame, zBox3D *dest){ return zBox3DXform( this, frame, dest ); }
-inline zBox3D *zBox3D::xformInv(const zFrame3D *frame, zBox3D *dest){ return zBox3DXformInv( this, frame, dest ); }
-inline double zBox3D::closest(const zVec3D *point, zVec3D *closestpoint){ return zBox3DClosest( this, point, closestpoint ); }
-inline double zBox3D::distanceFromPoint(const zVec3D *point){ return zBox3DDistFromPoint( this, point ); }
-inline double zBox3D::signedDistanceFromPoint(const zVec3D *point){ return zBox3DSignedDistFromPoint( this, point ); }
-inline bool zBox3D::pointIsInside(const zVec3D *point, double margin){ return zBox3DPointIsInside( this, point, margin ); }
-inline double zBox3D::volume(){ return zBox3DVolume( this ); }
-inline zMat3D *zBox3D::baryInertiaMass(double mass, zMat3D *inertia){ return zBox3DBaryInertiaMass( this, mass, inertia ); }
-inline zMat3D *zBox3D::baryInertia(double density, zMat3D *inertia){ return zBox3DBaryInertia( this, density, inertia ); }
-inline zVec3D zBox3D::vert(int i){ zVec3D v; zBox3DVert( this, i, &v ); return v; }
-inline zAABox3D zBox3D::toAABox3D(){ zAABox3D aabox; zBox3DToAABox3D( this, &aabox ); return aabox; }
-inline void zBox3D::fprintValue(FILE *fp){ zBox3DValueFPrint( fp, this ); }
+inline zBox3D *zBox3D::mirror(zBox3D *dest, zAxis axis) const { return zBox3DMirror( this, dest, axis ); }
+inline zBox3D *zBox3D::mirror(zBox3D &dest, zAxis axis) const { return zBox3DMirror( this, &dest, axis ); }
+inline zBox3D *zBox3D::xform(const zFrame3D *frame, zBox3D *dest) const { return zBox3DXform( this, frame, dest ); }
+inline zBox3D *zBox3D::xform(const zFrame3D &frame, zBox3D &dest) const { return zBox3DXform( this, &frame, &dest ); }
+inline zBox3D *zBox3D::xformInv(const zFrame3D *frame, zBox3D *dest) const { return zBox3DXformInv( this, frame, dest ); }
+inline zBox3D *zBox3D::xformInv(const zFrame3D &frame, zBox3D &dest) const { return zBox3DXformInv( this, &frame, &dest ); }
+inline double zBox3D::closest(const zVec3D *point, zVec3D *closestpoint) const { return zBox3DClosest( this, point, closestpoint ); }
+inline double zBox3D::closest(const zVec3D &point, zVec3D *closestpoint) const { return zBox3DClosest( this, &point, closestpoint ); }
+inline double zBox3D::distanceFromPoint(const zVec3D *point) const { return zBox3DDistFromPoint( this, point ); }
+inline double zBox3D::distanceFromPoint(const zVec3D &point) const { return zBox3DDistFromPoint( this, &point ); }
+inline double zBox3D::signedDistanceFromPoint(const zVec3D *point) const { return zBox3DSignedDistFromPoint( this, point ); }
+inline double zBox3D::signedDistanceFromPoint(const zVec3D &point) const { return zBox3DSignedDistFromPoint( this, &point ); }
+inline bool zBox3D::pointIsInside(const zVec3D *point, double margin) const { return zBox3DPointIsInside( this, point, margin ); }
+inline bool zBox3D::pointIsInside(const zVec3D &point, double margin) const { return zBox3DPointIsInside( this, &point, margin ); }
+inline double zBox3D::volume() const { return zBox3DVolume( this ); }
+inline zMat3D *zBox3D::baryInertiaMass(double mass, zMat3D *inertia) const { return zBox3DBaryInertiaMass( this, mass, inertia ); }
+inline zMat3D *zBox3D::baryInertia(double density, zMat3D *inertia) const { return zBox3DBaryInertia( this, density, inertia ); }
+inline zVec3D zBox3D::vert(int i) const { zVec3D v; zBox3DVert( this, i, &v ); return v; }
+inline zBox3D *zAABox3D::toBox3D(zBox3D *box) const { return zAABox3DToBox3D( this, box ); }
+inline zBox3D zAABox3D::toBox3D() const { zBox3D box; zAABox3DToBox3D( this, &box ); return box; }
+inline zAABox3D zBox3D::toAABox3D() const { zAABox3D aabox; zBox3DToAABox3D( this, &aabox ); return aabox; }
+inline void zBox3D::fprintValue(FILE *fp) const { zBox3DValueFPrint( fp, this ); }
 #endif /* __cplusplus */
 
 #endif /* __ZEO_ELEM3D_BOX_H__ */

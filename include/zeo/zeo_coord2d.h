@@ -23,14 +23,17 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zCoord2D ){
   zCoord2D &create(double x, double y, double _angle);
   zCoord2D &create(const zVec2D &_pos, double _angle);
   void phaseNormalize();
-  bool isTol(double tol);
-  zCoord2D &copy(const zCoord2D &src);
+  bool isTol(double tol) const;
+  zCoord2D &copy(zCoord2D &dest) const;
   zCoord2D &operator+=(const zCoord2D &c);
   zCoord2D &operator-=(const zCoord2D &c);
   zCoord2D &operator*=(double k);
   zCoord2D &operator/=(double k);
-  zCoord2D xform(const zCoord2D &c);
-  zCoord2D cascade(const zCoord2D &c);
+  zCoord2D xform(const zCoord2D &c) const;
+  zCoord2D cascade(const zCoord2D &c) const;
+  bool isEqual(const zCoord2D &c) const;
+  zCoord2D &cat(double k, const zCoord2D &c);
+  zCoord2D interDiv(const zCoord2D &c, double ratio) const;
 #endif /* __cplusplus */
 };
 
@@ -224,14 +227,17 @@ __END_DECLS
 inline zCoord2D &zCoord2D::create(double x, double y, double _angle){ _zVec2DCreate( &pos, x, y ); angle = _angle; return *this; }
 inline zCoord2D &zCoord2D::create(const zVec2D &_pos, double _angle){ _zVec2DCopy( &_pos, &pos ); angle = _angle; return *this; }
 inline void zCoord2D::phaseNormalize(){ zCoord2DPhaseNormalize( this ); }
-inline bool zCoord2D::isTol(double tol=zTOL){ return zCoord2DIsTol( this, tol ); }
-inline zCoord2D &zCoord2D::copy(const zCoord2D &src){ _zCoord2DCopy( &src, this ); return *this; }
+inline bool zCoord2D::isTol(double tol=zTOL) const { return zCoord2DIsTol( this, tol ); }
+inline zCoord2D &zCoord2D::copy(zCoord2D &dest) const { zCoord2DCopy( this, &dest ); return dest; }
 inline zCoord2D &zCoord2D::operator+=(const zCoord2D &c){ _zCoord2DAddDRC( this, &c ); return *this; }
 inline zCoord2D &zCoord2D::operator-=(const zCoord2D &c){ _zCoord2DSubDRC( this, &c ); return *this; }
 inline zCoord2D &zCoord2D::operator*=(double k){ _zCoord2DMulDRC( this, k ); return *this; }
 inline zCoord2D &zCoord2D::operator/=(double k){ zCoord2DDivDRC( this, k ); return *this; }
-inline zCoord2D zCoord2D::xform(const zCoord2D &c){ zCoord2D ret; zCoord2DXform( this, &c, &ret ); return ret; }
-inline zCoord2D zCoord2D::cascade(const zCoord2D &c){ zCoord2D ret; zCoord2DCascade( this, &c, &ret ); return ret; }
+inline zCoord2D zCoord2D::xform(const zCoord2D &c) const { zCoord2D ret; zCoord2DXform( this, &c, &ret ); return ret; }
+inline zCoord2D zCoord2D::cascade(const zCoord2D &c) const { zCoord2D ret; zCoord2DCascade( this, &c, &ret ); return ret; }
+inline bool zCoord2D::isEqual(const zCoord2D &c) const { return zCoord2DEqual( this, &c ); }
+inline zCoord2D &zCoord2D::cat(double k, const zCoord2D &c){ zCoord2DCatDRC( this, k, &c ); return *this; }
+inline zCoord2D zCoord2D::interDiv(const zCoord2D &c, double ratio) const { zCoord2D ret; zCoord2DInterDiv( this, &c, ratio, &ret ); return ret; }
 
 inline zCoord2D operator+(const zCoord2D &c1, const zCoord2D &c2){ zCoord2D ret; _zCoord2DAdd( &c1, &c2, &ret ); return ret; }
 inline zCoord2D operator-(const zCoord2D &c1, const zCoord2D &c2){ zCoord2D ret; _zCoord2DSub( &c1, &c2, &ret ); return ret; }

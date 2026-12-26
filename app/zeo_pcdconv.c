@@ -33,19 +33,19 @@ void pcdconv_usage(char *arg)
 bool pcdconv_cmdarg(int argc, char *argv[])
 {
   zStrAddrList arglist;
-  char *srcfile, *dstfile;
+  char *srcfile, *destfile;
 
   if( argc <= 1 ) pcdconv_usage( argv[0] );
   zOptionRead( pcdconv_option, argv+1, &arglist );
   if( pcdconv_option[PCDCONV_HELP].flag ) pcdconv_usage( argv[0] );
-  zStrListGetPtr( &arglist, 2, &srcfile, &dstfile );
+  zStrListGetPtr( &arglist, 2, &srcfile, &destfile );
   if( srcfile ){
     pcdconv_option[PCDCONV_INPUTFILE].flag = true;
     pcdconv_option[PCDCONV_INPUTFILE].arg  = srcfile;
   }
-  if( dstfile ){
+  if( destfile ){
     pcdconv_option[PCDCONV_OUTPUTFILE].flag = true;
-    pcdconv_option[PCDCONV_OUTPUTFILE].arg  = dstfile;
+    pcdconv_option[PCDCONV_OUTPUTFILE].arg  = destfile;
   }
 
   if( !pcdconv_option[PCDCONV_INPUTFILE].flag ){

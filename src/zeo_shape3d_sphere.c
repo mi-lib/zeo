@@ -107,6 +107,8 @@ zSphere3D *zSphere3DFit(zSphere3D *sphere, zVec3DData *data)
 
  TERMINATE:
   zMatFree( c );
+  zVecFree( e );
+  zVecFree( d );
   return sphere;
 }
 

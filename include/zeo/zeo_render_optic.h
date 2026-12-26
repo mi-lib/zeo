@@ -24,6 +24,9 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zOpticalInfo ){
   double ior;          /*!< \brief index of refraction (1 for no refraction) */
 #ifdef __cplusplus
   zOpticalInfo();
+  zOpticalInfo(const zOpticalInfo &) = delete;
+  zOpticalInfo(zOpticalInfo &&src) noexcept;
+  zOpticalInfo &operator=(const zOpticalInfo &) = delete;
   ~zOpticalInfo();
   zOpticalInfo *init();
   void destroy();
@@ -39,11 +42,11 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zOpticalInfo ){
   double setTransmission(double transmission);
   double setIOR(double ior);
   double setShininess(double shininess);
-  double shininess();
-  zOpticalInfo *copy(zOpticalInfo *dest);
-  zOpticalInfo *copy(zOpticalInfo &dest);
-  zOpticalInfo *clone(zOpticalInfo *dest);
-  zOpticalInfo *clone(zOpticalInfo &dest);
+  double shininess() const;
+  zOpticalInfo *copy(zOpticalInfo *dest) const;
+  zOpticalInfo *copy(zOpticalInfo &dest) const;
+  zOpticalInfo *clone(zOpticalInfo *dest) const;
+  zOpticalInfo *clone(zOpticalInfo &dest) const;
   zOpticalInfo *multiply(const zOpticalInfo *oi1, const zOpticalInfo *oi2);
   zOpticalInfo *blend(const zOpticalInfo *oi1, const zOpticalInfo *oi2, double ratio);
 #endif /* __cplusplus */
@@ -216,11 +219,27 @@ __END_DECLS
 
 #ifdef __cplusplus
 inline zOpticalInfo::zOpticalInfo(){ this->init(); }
+inline zOpticalInfo::zOpticalInfo(zOpticalInfo &&src) noexcept {
+  zOpticalInfoCopy( &src, this );
+  zNameSetPtr( this, zNamePtr(&src) );
+  zOpticalInfoInit( &src );
+}
 inline zOpticalInfo::~zOpticalInfo(){ this->destroy(); }
 inline zOpticalInfo *zOpticalInfo::init(){ zOpticalInfoInit( this ); return this; }
 inline void zOpticalInfo::destroy(){ zOpticalInfoDestroy( this ); }
-inline zOpticalInfo *zOpticalInfo::create(float ar, float ag, float ab, float dr, float dg, float db, float sr, float sg, float sb, double roughness, double opacity, char *name){ return zOpticalInfoCreate( this, ar, ag, ab, dr, dg, db, sr, sg, sb, roughness, opacity, name ); }
-inline zOpticalInfo *zOpticalInfo::create(float red, float green, float blue, char *name){ return zOpticalInfoCreateSimple( this, red, green, blue, name ); }
+/* The previous name is released after the operation, since the arguments might refer to it. */
+inline zOpticalInfo *zOpticalInfo::create(float ar, float ag, float ab, float dr, float dg, float db, float sr, float sg, float sb, double roughness, double opacity, char *name){
+  char *name_prev = zNamePtr(this);
+  zOpticalInfoCreate( this, ar, ag, ab, dr, dg, db, sr, sg, sb, roughness, opacity, name );
+  free( name_prev );
+  return this;
+}
+inline zOpticalInfo *zOpticalInfo::create(float red, float green, float blue, char *name){
+  char *name_prev = zNamePtr(this);
+  zOpticalInfoCreateSimple( this, red, green, blue, name );
+  free( name_prev );
+  return this;
+}
 inline zOpticalInfo *zOpticalInfo::create(float red, float green, float blue){ return this->create( red, green, blue, NULL ); }
 inline zRGB *zOpticalInfo::setAmbient(float red, float green, float blue){ return zOpticalInfoSetAmbient( this, red, green, blue ); }
 inline zRGB *zOpticalInfo::setDiffuse(float red, float green, float blue){ return zOpticalInfoSetDiffuse( this, red, green, blue ); }
@@ -231,13 +250,25 @@ inline double zOpticalInfo::setOpacity(double opacity){ return zOpticalInfoSetOp
 inline double zOpticalInfo::setTransmission(double transmission){ return zOpticalInfoSetTransmission( this, transmission ); }
 inline double zOpticalInfo::setIOR(double ior){ return zOpticalInfoSetIOR( this, ior ); }
 inline double zOpticalInfo::setShininess(double shininess){ zOpticalInfoSetShininess( this, shininess ); return this->shininess(); }
-inline double zOpticalInfo::shininess(){ return zOpticalInfoShininess( this ); }
-inline zOpticalInfo *zOpticalInfo::copy(zOpticalInfo *dest){ return zOpticalInfoCopy( this, dest ); }
-inline zOpticalInfo *zOpticalInfo::copy(zOpticalInfo &dest){ return zOpticalInfoCopy( this, &dest ); }
-inline zOpticalInfo *zOpticalInfo::clone(zOpticalInfo *dest){ return zOpticalInfoClone( this, dest ); }
-inline zOpticalInfo *zOpticalInfo::clone(zOpticalInfo &dest){ return zOpticalInfoClone( this, &dest ); }
+inline double zOpticalInfo::shininess() const { return zOpticalInfoShininess( this ); }
+inline zOpticalInfo *zOpticalInfo::copy(zOpticalInfo *dest) const { return zOpticalInfoCopy( this, dest ); }
+inline zOpticalInfo *zOpticalInfo::copy(zOpticalInfo &dest) const { return zOpticalInfoCopy( this, &dest ); }
+inline zOpticalInfo *zOpticalInfo::clone(zOpticalInfo *dest) const {
+  char *name_prev = zNamePtr(dest);
+  if( dest == this ) return dest;
+  if( !zOpticalInfoClone( this, dest ) ){
+    zNameSetPtr( dest, name_prev );
+    return NULL;
+  }
+  free( name_prev );
+  return dest;
+}
+inline zOpticalInfo *zOpticalInfo::clone(zOpticalInfo &dest) const { return clone( &dest ); }
 inline zOpticalInfo *zOpticalInfo::multiply(const zOpticalInfo *oi1, const zOpticalInfo *oi2){ return zOpticalInfoMul( oi1, oi2, this ); }
-inline zOpticalInfo *zOpticalInfo::blend(const zOpticalInfo *oi1, const zOpticalInfo *oi2, double ratio){ return zOpticalInfoBlend( oi1, oi2, ratio, this, NULL ); }
+inline zOpticalInfo *zOpticalInfo::blend(const zOpticalInfo *oi1, const zOpticalInfo *oi2, double ratio){
+  zNameFree( this );
+  return zOpticalInfoBlend( oi1, oi2, ratio, this, NULL );
+}
 #endif /* __cplusplus */
 
 #endif /* __ZEO_RENDER_OPTIC_H__ */

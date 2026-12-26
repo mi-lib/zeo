@@ -25,19 +25,29 @@ ZDEF_UNION( __ZEO_CLASS_EXPORT, zEP ){
   zEP &create(double w, double x, double y, double z);
   zEP &createAA(double theta, const zVec3D *axis);
   zEP &ident();
-  zEP &copy(const zEP &src);
-  bool isIdent();
-  zVec3D &toAA(zVec3D &aa);
+  zEP &copy(zEP &dest) const;
+  bool isIdent() const;
+  zVec3D &toAA(zVec3D &aa) const;
   zEP &fromAA(const zVec3D &aa);
-  zMat3D &toMat3D(zMat3D &m);
+  zMat3D &toMat3D(zMat3D &m) const;
   zEP &fromMat3D(const zMat3D &m);
-  zVec3D &rot(const zVec3D &from, zVec3D &to);
+  zVec3D &rot(const zVec3D &from, zVec3D &to) const;
   zEP &sub(const zEP &e);
   zEP &rev();
   zEP &mul(double k);
   zEP &cat(double k, const zEP &e);
-  double norm();
+  double norm() const;
   zEP &normalize(double tol=0);
+  zVec3D toAA() const;
+  zMat3D toMat3D() const;
+  zVec3D rot(const zVec3D &v) const;
+  zEP &operator+=(const zEP &ep);
+  zEP &operator-=(const zEP &ep);
+  zEP &operator*=(double k);
+  zEP &add(const zEP &ep);
+  double innerProd(const zEP &ep) const;
+  zEP cascade(const zEP &ep) const;
+  zEP interDiv(const zEP &ep, double t) const;
 #endif /* __cplusplus */
 };
 
@@ -244,19 +254,29 @@ inline zEP::zEP(const zEP &_ep){ _zEPCopy( &_ep, this ); }
 inline zEP &zEP::create(double w, double x, double y, double z){ return *zEPCreate( this, w, x, y, z ); }
 inline zEP &zEP::createAA(double theta, const zVec3D *axis){ return *zEPCreateAA( this, theta, axis ); }
 inline zEP &zEP::ident(){ return *zEPIdent( this ); }
-inline zEP &zEP::copy(const zEP &src){ zEPCopy( &src, this ); return *this; }
-inline bool zEP::isIdent(){ return zEPIsIdent( this ); }
-inline zVec3D &zEP::toAA(zVec3D &aa){ return *zEP2AA( this, &aa ); }
+inline zEP &zEP::copy(zEP &dest) const { zEPCopy( this, &dest ); return dest; }
+inline bool zEP::isIdent() const { return zEPIsIdent( this ); }
+inline zVec3D &zEP::toAA(zVec3D &aa) const { return *zEP2AA( this, &aa ); }
 inline zEP &zEP::fromAA(const zVec3D &aa){ return *zAA2EP( &aa, this ); }
-inline zMat3D &zEP::toMat3D(zMat3D &m){ return *zMat3DFromEP( &m, this ); }
+inline zMat3D &zEP::toMat3D(zMat3D &m) const { return *zMat3DFromEP( &m, this ); }
 inline zEP &zEP::fromMat3D(const zMat3D &m){ return *zMat3DToEP( &m, this ); }
-inline zVec3D &zEP::rot(const zVec3D &from, zVec3D &to){ return *zEPRotVec3D( this, &from, &to ); }
+inline zVec3D &zEP::rot(const zVec3D &from, zVec3D &to) const { return *zEPRotVec3D( this, &from, &to ); }
 inline zEP &zEP::sub(const zEP &e){ return *zEPSubDRC( this, &e ); }
 inline zEP &zEP::rev(){ return *zEPRevDRC( this ); }
 inline zEP &zEP::mul(double k){ return *zEPMulDRC( this, k ); }
 inline zEP &zEP::cat(double k, const zEP &e){ return *zEPCatDRC( this, k, &e ); }
-inline double zEP::norm(){ return zEPNorm( this ); }
+inline double zEP::norm() const { return zEPNorm( this ); }
 inline zEP &zEP::normalize(double tol){ zEPNormalize( this, tol ); return *this; }
+inline zVec3D zEP::toAA() const { zVec3D aa; zEP2AA( this, &aa ); return aa; }
+inline zMat3D zEP::toMat3D() const { zMat3D m; zMat3DFromEP( &m, this ); return m; }
+inline zVec3D zEP::rot(const zVec3D &v) const { zVec3D rv; zEPRotVec3D( this, &v, &rv ); return rv; }
+inline zEP &zEP::operator+=(const zEP &ep){ return add( ep ); }
+inline zEP &zEP::operator-=(const zEP &ep){ return sub( ep ); }
+inline zEP &zEP::operator*=(double k){ return mul( k ); }
+inline zEP &zEP::add(const zEP &ep){ return *zEPAddDRC( this, &ep ); }
+inline double zEP::innerProd(const zEP &ep) const { return zEPInnerProd( this, &ep ); }
+inline zEP zEP::cascade(const zEP &ep) const { zEP ret; zEPCascade( this, &ep, &ret ); return ret; }
+inline zEP zEP::interDiv(const zEP &ep, double t) const { zEP ret; zEPInterDiv( this, &ep, t, &ret ); return ret; }
 
 inline zEP operator+(const zEP &ep1, const zEP &ep2){ zEP ret; zEPAdd( &ep1, &ep2, &ret ); return ret; }
 inline zEP operator-(const zEP &ep1, const zEP &ep2){ zEP ret; zEPSub( &ep1, &ep2, &ret ); return ret; }

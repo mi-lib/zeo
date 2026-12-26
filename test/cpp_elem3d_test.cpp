@@ -98,8 +98,8 @@ void assert_tri3d(void)
   if( tri.vert(0) || tri.vert(1) || tri.vert(2) || !zVec3DIsTiny( &tri.norm ) || tri.init() != &tri ) result = false;
   if( tri.create( &v1, &v2, &v3 ) != &tri || tri.vert(1) != &v2 || tri.vertNext(2) != &v1 || !vec_is_near( tri.norm, { 0, 0, 1 } ) ) result = false;
   if( flipped.createFlip( &v1, &v2, &v3 ) != &flipped || !vec_is_near( flipped.norm, { 0, 0, -1 } ) ) result = false;
-  if( flipped.flip( tri ) != &flipped || !vec_is_near( flipped.norm, { 0, 0, -1 } ) ) result = false;
-  if( flipped.flip() != &flipped || !vec_is_near( flipped.norm, { 0, 0, 1 } ) || flipped.flip( &tri ) != &flipped ) result = false;
+  if( tri.flip( flipped ) != &flipped || !vec_is_near( flipped.norm, { 0, 0, -1 } ) ) result = false;
+  if( flipped.flip() != &flipped || !vec_is_near( flipped.norm, { 0, 0, 1 } ) || tri.flip( &flipped ) != &flipped || !vec_is_near( tri.norm, { 0, 0, 1 } ) ) result = false;
   if( !zIsTiny( tri.area() - 6 ) || tri.isDegenerate() || !tri.isDegenerate( 3 ) || tri.calcNorm() != &tri.norm ) result = false;
   zAssert( C++::zTri3D (construction), result );
   zAssert( C++::zTri3D (centers), vec_is_near( tri.barycenter(), { 4.0/3, 1, 0 } ) && vec_is_near( tri.circumcenter(), { 2, 1.5, 0 } ) &&
@@ -135,6 +135,86 @@ void assert_tri3d(void)
   zAssert( C++::zTri3D (cone), result );
 }
 
+void assert_aabox3d(void)
+{
+  zVec3D p, cp;
+  double d, dmin, dmax;
+  bool result = true;
+
+  zAABox3D src, dest;
+  if( src.create( { 1, 2, 3 }, 2, 4, 6 ) != &src || !vec_is_near( src.min, { 0, 0, 0 } ) || !vec_is_near( src.max, { 2, 4, 6 } ) ) result = false;
+  if( src.expand( 2, dest ) != &dest || !vec_is_near( dest.min, { -1, -2, -3 } ) || !vec_is_near( dest.max, { 3, 6, 9 } ) ||
+      !vec_is_near( src.max, { 2, 4, 6 } ) || src.expand( 1, &dest ) != &dest || !( src == dest ) ||
+      dest.expand( 2 ) != &dest || dest.expand( 0.5, dest ) != &dest || !vec_is_near( dest.max, src.max ) ) result = false;
+  if( dest.enlarge( { 5, 0, 0 } ) != &dest || dest.xMax() != 5 || dest.merge( src, src ) != &dest || !( src == dest ) ) result = false;
+  for( int i=0; i<N; i++ ){
+    vec_gen_rand( p );
+    d = src.closest( p, &cp );
+    if( d != src.closest( &p, &cp ) || !zIsTol( zVec3DDist( &p, &cp ) - d, 1e-9 ) || src.distanceFromPoint( p ) != src.distanceFromPoint( &p ) ||
+        src.signedDistanceFromPoint( p ) != src.signedDistanceFromPoint( &p ) || src.pointIsInside( p, 1 ) != src.pointIsInside( &p, 1 ) ) result = false;
+  }
+  zPlane3D plane;
+  src.distRangeFromPlane( plane, &dmin, &dmax );
+  if( dmin != 0 || dmax != 6 ) result = false;
+  zAssert( C++::zAABox3D, result );
+
+  zBox3D box = src.toBox3D(), box2;
+  zAssert( C++::zAABox3D::toBox3D, vec_is_near( *box.center(), { 1, 2, 3 } ) && box.depth() == 2 && box.width() == 4 && box.height() == 6 &&
+    src.toBox3D( &box2 ) == &box2 && box2.toAABox3D() == src );
+}
+
+void assert_box3d(void)
+{
+  zVec3D p, pm, cp;
+  zFrame3D frame;
+  bool result = true;
+
+  zBox3D src, dest;
+  if( src.create( { 1, 2, 3 }, { 1, 1, 0 }, { -1, 1, 0 }, { 0, 0, 1 }, 2, 4, 6 ) != &src || !vec_is_near( *src.center(), { 1, 2, 3 } ) ||
+      !vec_is_near( *src.axis( zX ), { sqrt(0.5), sqrt(0.5), 0 } ) ) result = false;
+  zFrame3DFromPosZYX( &frame, 1, 2, 3, 0.4, 0.5, 0.6 );
+  for( int i=0; i<N; i++ ){
+    vec_gen_rand( p );
+    pm.create( p.c.x, -p.c.y, p.c.z );
+    if( src.mirror( dest ) != &dest || !zIsTol( dest.signedDistanceFromPoint( pm ) - src.signedDistanceFromPoint( p ), 1e-9 ) ||
+        zVec3DGrassmannProd( dest.axis( zX ), dest.axis( zY ), dest.axis( zZ ) ) < 0 ) result = false;
+    pm.create( -p.c.x, p.c.y, p.c.z );
+    if( src.mirror( &dest, zX ) != &dest || !zIsTol( dest.signedDistanceFromPoint( &pm ) - src.signedDistanceFromPoint( &p ), 1e-9 ) ) result = false;
+    if( src.xform( frame, dest ) != &dest || dest.xformInv( frame, dest ) != &dest ||
+        !zIsTol( dest.closest( p, &cp ) - src.distanceFromPoint( p ), 1e-9 ) || dest.pointIsInside( p, 1 ) != dest.pointIsInside( &p, 1 ) ) result = false;
+  }
+  if( dest.create( { 1, 2, 3 }, 1, 1, 1 ) != &dest || dest.volume() != 1 || dest.init() != &dest || dest.volume() != 0 ) result = false;
+  zAssert( C++::zBox3D, result );
+}
+
+void assert_sphere3d(void)
+{
+  zVec3D p, pm, cp;
+  zFrame3D frame;
+  double d;
+  bool result;
+
+  zSphere3D src, dest;
+  result = src.from2( { 0, 0, 0 }, { 2, 0, 0 } ) == &src && vec_is_near( src.center, { 1, 0, 0 } ) && zIsTiny( src.radius - 1 ) &&
+    src.from3( { 0, 0, 0 }, { 4, 0, 0 }, { 0, 3, 0 } ) == &src && vec_is_near( src.center, { 2, 1.5, 0 } ) && zIsTiny( src.radius - 2.5 ) &&
+    src.from4( { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } ) == &src && vec_is_near( src.center, { 0, 0, 0 } ) && zIsTiny( src.radius - 1 ) &&
+    !src.from3( { 0, 0, 0 }, { 1, 0, 0 }, { 2, 0, 0 } ) && zIsTiny( src.radius - 1 );
+  zAssert( C++::zSphere3D::from2 + from3 + from4, result );
+
+  result = src.create( { 1, 2, 3 }, 4 ) == &src;
+  zFrame3DFromPosZYX( &frame, 1, 2, 3, 0.4, 0.5, 0.6 );
+  for( int i=0; i<N; i++ ){
+    vec_gen_rand( p );
+    pm.create( p.c.x, -p.c.y, p.c.z );
+    d = src.signedDistanceFromPoint( p );
+    if( !zIsTol( zVec3DDist( &p, &src.center ) - 4 - d, 1e-9 ) || !zIsTol( src.closest( p, &cp ) - zMax( d, 0 ), 1e-9 ) ||
+        !zIsTol( src.distanceFromPoint( p ) - zMax( d, 0 ), 1e-9 ) || src.pointIsInside( p, 0 ) != ( d < 0 ) ) result = false;
+    if( src.mirror( dest ) != &dest || !zIsTol( dest.signedDistanceFromPoint( pm ) - d, 1e-9 ) || src.mirror( &dest, zY ) != &dest ) result = false;
+    if( src.xform( frame, dest ) != &dest || dest.xformInv( frame, dest ) != &dest || !vec_is_near( dest.center, src.center ) ) result = false;
+  }
+  zAssert( C++::zSphere3D, result );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
@@ -142,5 +222,8 @@ int main(int argc, char *argv[])
   assert_edge3d();
   assert_plane3d();
   assert_tri3d();
+  assert_aabox3d();
+  assert_box3d();
+  assert_sphere3d();
   return 0;
 }

@@ -25,19 +25,19 @@ void ph2pcd_usage(const char *arg)
 bool ph2pcd_cmdarg(int argc, char *argv[])
 {
   zStrAddrList arglist;
-  char *srcfile, *dstfile;
+  char *srcfile, *destfile;
 
   if( argc <= 1 ) ph2pcd_usage( argv[0] );
   zOptionRead( ph2pcd_option, argv+1, &arglist );
   if( ph2pcd_option[PH2PCD_HELP].flag ) ph2pcd_usage( argv[0] );
-  zStrListGetPtr( &arglist, 2, &srcfile, &dstfile );
+  zStrListGetPtr( &arglist, 2, &srcfile, &destfile );
   if( srcfile ){
     ph2pcd_option[PH2PCD_INPUTFILE].flag = true;
     ph2pcd_option[PH2PCD_INPUTFILE].arg  = srcfile;
   }
-  if( dstfile ){
+  if( destfile ){
     ph2pcd_option[PH2PCD_OUTPUTFILE].flag = true;
-    ph2pcd_option[PH2PCD_OUTPUTFILE].arg  = dstfile;
+    ph2pcd_option[PH2PCD_OUTPUTFILE].arg  = destfile;
   }
   zStrAddrListDestroy( &arglist );
   return true;

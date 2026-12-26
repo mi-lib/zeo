@@ -33,8 +33,9 @@ ZEDA_DEF_ARRAY2_CLASS( zNURBS3DCPNet, zNURBS3DCPCell );
  *
  * zNURBS3D is a 3D NURBS that represents curve and surface.
  *
- * In C++, a NURBS can be moved, but cannot be copied. Use clone() to duplicate it. alloc(), clone(),
- * mirror(), createRevolution(), createTorus() and fromZTK() destroy the previous contents if they succeed, and keep them otherwise.
+ * In C++, a NURBS can be moved, but cannot be copied. Use clone() to duplicate it. alloc(),
+ * createRevolution(), createTorus() and fromZTK() destroy the previous contents if they succeed, and
+ * keep them otherwise. clone() and mirror() do the same with the contents of the given destination.
  * toPH() destroys the previous contents of the given polyhedron.
  * The methods that take an index of the axis, two indices or two parameters are for surfaces, and
  * those of the same names without them are for curves, which correspond to zNURBS3D1*.
@@ -53,14 +54,14 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zNURBS3D ){
   zNURBS3D *alloc(int size1, int size2, int order1, int order2);
   zNURBS3D *alloc(int size, int _order);
   void destroy();
-  zNURBS3D *clone(const zNURBS3D *src);
-  zNURBS3D *clone(const zNURBS3D &src);
-  zNURBS3D *mirror(const zNURBS3D *src, zAxis axis = zY);
-  zNURBS3D *mirror(const zNURBS3D &src, zAxis axis = zY);
-  zNURBS3D *xform(const zNURBS3D *src, const zFrame3D *frame);
-  zNURBS3D *xform(const zNURBS3D &src, const zFrame3D &frame);
-  zNURBS3D *xformInv(const zNURBS3D *src, const zFrame3D *frame);
-  zNURBS3D *xformInv(const zNURBS3D &src, const zFrame3D &frame);
+  zNURBS3D *clone(zNURBS3D *dest) const;
+  zNURBS3D *clone(zNURBS3D &dest) const;
+  zNURBS3D *mirror(zNURBS3D *dest, zAxis axis = zY) const;
+  zNURBS3D *mirror(zNURBS3D &dest, zAxis axis = zY) const;
+  zNURBS3D *xform(const zFrame3D *frame, zNURBS3D *dest) const;
+  zNURBS3D *xform(const zFrame3D &frame, zNURBS3D &dest) const;
+  zNURBS3D *xformInv(const zFrame3D *frame, zNURBS3D *dest) const;
+  zNURBS3D *xformInv(const zFrame3D &frame, zNURBS3D &dest) const;
   int order(int i) const;
   int order() const;
   int knotNum(int i) const;
@@ -119,7 +120,7 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zNURBS3D ){
   zNURBS3D *fromZTK(ZTK *ztk);
   void fprintZTK(FILE *fp = stdout) const;
  private:
-  zNURBS3D *move(zNURBS3D &src); /* replace the contents with those of another NURBS */
+  zNURBS3D *moveto(zNURBS3D &dest) noexcept; /* replace the contents of another NURBS */
 #endif /* __cplusplus */
 };
 
@@ -408,34 +409,34 @@ __END_DECLS
 #ifdef __cplusplus
 /* C++ methods */
 inline zNURBS3D::zNURBS3D(){ zNURBS3DInit( this ); }
-inline zNURBS3D::zNURBS3D(zNURBS3D &&src) noexcept : zNURBS3D(){ move( src ); }
-inline zNURBS3D &zNURBS3D::operator=(zNURBS3D &&src) noexcept { return *move( src ); }
+inline zNURBS3D::zNURBS3D(zNURBS3D &&src) noexcept : zNURBS3D(){ src.moveto( *this ); }
+inline zNURBS3D &zNURBS3D::operator=(zNURBS3D &&src) noexcept { return *src.moveto( *this ); }
 inline zNURBS3D::~zNURBS3D(){ zNURBS3DDestroy( this ); }
-inline zNURBS3D *zNURBS3D::move(zNURBS3D &src){
-  if( &src == this ) return this;
-  zNURBS3DDestroy( this );
+inline zNURBS3D *zNURBS3D::moveto(zNURBS3D &dest) noexcept {
+  if( &dest == this ) return &dest;
+  zNURBS3DDestroy( &dest );
   for( int i=0; i<2; i++ ){
-    param[i] = src.param[i];
-    cpnet.capacity[i] = src.cpnet.capacity[i];
-    cpnet.size[i] = src.cpnet.size[i];
+    dest.param[i] = param[i];
+    dest.cpnet.capacity[i] = cpnet.capacity[i];
+    dest.cpnet.size[i] = cpnet.size[i];
   }
-  cpnet.mode = src.cpnet.mode;
-  cpnet.buf = src.cpnet.buf;
-  zNURBS3DInit( &src );
-  return this;
+  dest.cpnet.mode = cpnet.mode;
+  dest.cpnet.buf = cpnet.buf;
+  zNURBS3DInit( this );
+  return &dest;
 }
 inline zNURBS3D *zNURBS3D::init(){ return zNURBS3DInit( this ); }
-inline zNURBS3D *zNURBS3D::alloc(int size1, int size2, int order1, int order2){ zNURBS3D nurbs; return zNURBS3DAlloc( &nurbs, size1, size2, order1, order2 ) ? move( nurbs ) : NULL; }
-inline zNURBS3D *zNURBS3D::alloc(int size, int _order){ zNURBS3D nurbs; return zNURBS3D1Alloc( &nurbs, size, _order ) ? move( nurbs ) : NULL; }
+inline zNURBS3D *zNURBS3D::alloc(int size1, int size2, int order1, int order2){ zNURBS3D nurbs; return zNURBS3DAlloc( &nurbs, size1, size2, order1, order2 ) ? nurbs.moveto( *this ) : NULL; }
+inline zNURBS3D *zNURBS3D::alloc(int size, int _order){ zNURBS3D nurbs; return zNURBS3D1Alloc( &nurbs, size, _order ) ? nurbs.moveto( *this ) : NULL; }
 inline void zNURBS3D::destroy(){ zNURBS3DDestroy( this ); }
-inline zNURBS3D *zNURBS3D::clone(const zNURBS3D *src){ zNURBS3D nurbs; return zNURBS3DClone( src, &nurbs ) ? move( nurbs ) : NULL; }
-inline zNURBS3D *zNURBS3D::clone(const zNURBS3D &src){ zNURBS3D nurbs; return zNURBS3DClone( &src, &nurbs ) ? move( nurbs ) : NULL; }
-inline zNURBS3D *zNURBS3D::mirror(const zNURBS3D *src, zAxis axis){ zNURBS3D nurbs; return zNURBS3DMirror( src, &nurbs, axis ) ? move( nurbs ) : NULL; }
-inline zNURBS3D *zNURBS3D::mirror(const zNURBS3D &src, zAxis axis){ zNURBS3D nurbs; return zNURBS3DMirror( &src, &nurbs, axis ) ? move( nurbs ) : NULL; }
-inline zNURBS3D *zNURBS3D::xform(const zNURBS3D *src, const zFrame3D *frame){ return zNURBS3DXform( src, frame, this ); }
-inline zNURBS3D *zNURBS3D::xform(const zNURBS3D &src, const zFrame3D &frame){ return zNURBS3DXform( &src, &frame, this ); }
-inline zNURBS3D *zNURBS3D::xformInv(const zNURBS3D *src, const zFrame3D *frame){ return zNURBS3DXformInv( src, frame, this ); }
-inline zNURBS3D *zNURBS3D::xformInv(const zNURBS3D &src, const zFrame3D &frame){ return zNURBS3DXformInv( &src, &frame, this ); }
+inline zNURBS3D *zNURBS3D::clone(zNURBS3D *dest) const { zNURBS3D nurbs; return zNURBS3DClone( this, &nurbs ) ? nurbs.moveto( *dest ) : NULL; }
+inline zNURBS3D *zNURBS3D::clone(zNURBS3D &dest) const { return clone( &dest ); }
+inline zNURBS3D *zNURBS3D::mirror(zNURBS3D *dest, zAxis axis) const { zNURBS3D nurbs; return zNURBS3DMirror( this, &nurbs, axis ) ? nurbs.moveto( *dest ) : NULL; }
+inline zNURBS3D *zNURBS3D::mirror(zNURBS3D &dest, zAxis axis) const { return mirror( &dest, axis ); }
+inline zNURBS3D *zNURBS3D::xform(const zFrame3D *frame, zNURBS3D *dest) const { return zNURBS3DXform( this, frame, dest ); }
+inline zNURBS3D *zNURBS3D::xform(const zFrame3D &frame, zNURBS3D &dest) const { return zNURBS3DXform( this, &frame, &dest ); }
+inline zNURBS3D *zNURBS3D::xformInv(const zFrame3D *frame, zNURBS3D *dest) const { return zNURBS3DXformInv( this, frame, dest ); }
+inline zNURBS3D *zNURBS3D::xformInv(const zFrame3D &frame, zNURBS3D &dest) const { return zNURBS3DXformInv( this, &frame, &dest ); }
 inline int zNURBS3D::order(int i) const { return zNURBS3DOrder( this, i ); }
 inline int zNURBS3D::order() const { return zNURBS3DOrder( this, 1 ); }
 inline int zNURBS3D::knotNum(int i) const { return zNURBS3DKnotNum( this, i ); }
@@ -486,12 +487,12 @@ inline double zNURBS3D::signedDistanceFromPoint(const zVec3D *point) const { ret
 inline double zNURBS3D::signedDistanceFromPoint(const zVec3D &point) const { return zNURBS3DSignedDistFromPoint( this, &point ); }
 inline bool zNURBS3D::pointIsInside(const zVec3D *point, double margin) const { return zNURBS3DPointIsInside( this, point, margin ); }
 inline bool zNURBS3D::pointIsInside(const zVec3D &point, double margin) const { return zNURBS3DPointIsInside( this, &point, margin ); }
-inline zNURBS3D *zNURBS3D::createRevolution(const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, const double r[], const double z[], const double w[], int n, int _order, const double knot[]){ zNURBS3D nurbs; return zNURBS3DCreateRevolution( &nurbs, center, ax, ay, az, r, z, w, n, _order, knot ) ? move( nurbs ) : NULL; }
-inline zNURBS3D *zNURBS3D::createRevolution(const zVec3D &center, const zVec3D &ax, const zVec3D &ay, const zVec3D &az, const double r[], const double z[], const double w[], int n, int _order, const double knot[]){ zNURBS3D nurbs; return zNURBS3DCreateRevolution( &nurbs, &center, &ax, &ay, &az, r, z, w, n, _order, knot ) ? move( nurbs ) : NULL; }
-inline zNURBS3D *zNURBS3D::createTorus(const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, double rring, double rsection){ zNURBS3D nurbs; return zNURBS3DCreateTorus( &nurbs, center, ax, ay, az, rring, rsection ) ? move( nurbs ) : NULL; }
-inline zNURBS3D *zNURBS3D::createTorus(const zVec3D &center, const zVec3D &ax, const zVec3D &ay, const zVec3D &az, double rring, double rsection){ zNURBS3D nurbs; return zNURBS3DCreateTorus( &nurbs, &center, &ax, &ay, &az, rring, rsection ) ? move( nurbs ) : NULL; }
+inline zNURBS3D *zNURBS3D::createRevolution(const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, const double r[], const double z[], const double w[], int n, int _order, const double knot[]){ zNURBS3D nurbs; return zNURBS3DCreateRevolution( &nurbs, center, ax, ay, az, r, z, w, n, _order, knot ) ? nurbs.moveto( *this ) : NULL; }
+inline zNURBS3D *zNURBS3D::createRevolution(const zVec3D &center, const zVec3D &ax, const zVec3D &ay, const zVec3D &az, const double r[], const double z[], const double w[], int n, int _order, const double knot[]){ zNURBS3D nurbs; return zNURBS3DCreateRevolution( &nurbs, &center, &ax, &ay, &az, r, z, w, n, _order, knot ) ? nurbs.moveto( *this ) : NULL; }
+inline zNURBS3D *zNURBS3D::createTorus(const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, double rring, double rsection){ zNURBS3D nurbs; return zNURBS3DCreateTorus( &nurbs, center, ax, ay, az, rring, rsection ) ? nurbs.moveto( *this ) : NULL; }
+inline zNURBS3D *zNURBS3D::createTorus(const zVec3D &center, const zVec3D &ax, const zVec3D &ay, const zVec3D &az, double rring, double rsection){ zNURBS3D nurbs; return zNURBS3DCreateTorus( &nurbs, &center, &ax, &ay, &az, rring, rsection ) ? nurbs.moveto( *this ) : NULL; }
 inline zPH3D *zNURBS3D::toPH(zPH3D *ph) const { zPH3DDestroy( ph ); return zNURBS3DToPH( this, ph ); }
-inline zNURBS3D *zNURBS3D::fromZTK(ZTK *ztk){ zNURBS3D nurbs; return zNURBS3DFromZTK( &nurbs, ztk ) ? move( nurbs ) : NULL; }
+inline zNURBS3D *zNURBS3D::fromZTK(ZTK *ztk){ zNURBS3D nurbs; return zNURBS3DFromZTK( &nurbs, ztk ) ? nurbs.moveto( *this ) : NULL; }
 inline void zNURBS3D::fprintZTK(FILE *fp) const { zNURBS3DFPrintZTK( fp, this ); }
 #endif /* __cplusplus */
 

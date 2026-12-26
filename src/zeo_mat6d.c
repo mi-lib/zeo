@@ -8,7 +8,7 @@
 #include <zeo/zeo_mat6d.h>
 
 /* create a 6x6 matrix. */
-zMat6D *zMat6DCreate(zMat6D *m, zMat3D *m1, zMat3D *m2, zMat3D *m3, zMat3D *m4)
+zMat6D *zMat6DCreate(zMat6D *m, const zMat3D *m1, const zMat3D *m2, const zMat3D *m3, const zMat3D *m4)
 {
   _zMat6DCreate( m, m1, m2, m3, m4 );
   return m;

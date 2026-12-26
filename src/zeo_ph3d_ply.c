@@ -611,7 +611,7 @@ zPH3D *zPH3DReadFilePLY(zPH3D *ph, const char *filename)
   return NULL;
 }
 
-static void _zPH3DFWritePLYHeader(FILE *fp, zPH3D *ph, const char *format)
+static void _zPH3DFWritePLYHeader(FILE *fp, const zPH3D *ph, const char *format)
 {
   fprintf( fp, "ply\n" );
   fprintf( fp, "format %s 1.0\n", format );
@@ -624,7 +624,7 @@ static void _zPH3DFWritePLYHeader(FILE *fp, zPH3D *ph, const char *format)
   fprintf( fp, "end_header\n" );
 }
 
-static void _zPH3DFWritePLYDataASCII(FILE *fp, zPH3D *ph)
+static void _zPH3DFWritePLYDataASCII(FILE *fp, const zPH3D *ph)
 {
   int i;
 
@@ -637,7 +637,7 @@ static void _zPH3DFWritePLYDataASCII(FILE *fp, zPH3D *ph)
       (int)( zPH3DFaceVert(ph,i,2)-zPH3DVertBuf(ph) ) );
 }
 
-static void _zPH3DFWritePLYDataBin(FILE *fp, zPH3D *ph)
+static void _zPH3DFWritePLYDataBin(FILE *fp, const zPH3D *ph)
 {
   int i;
 
@@ -655,7 +655,7 @@ static void _zPH3DFWritePLYDataBin(FILE *fp, zPH3D *ph)
 }
 
 /* write a 3D polyhedron in PLY format (ASCII) */
-bool zPH3DWriteFilePLY_ASCII(zPH3D *ph, const char *filename)
+bool zPH3DWriteFilePLY_ASCII(const zPH3D *ph, const char *filename)
 {
   FILE *fp;
 
@@ -670,7 +670,7 @@ bool zPH3DWriteFilePLY_ASCII(zPH3D *ph, const char *filename)
 }
 
 /* write a 3D polyhedron in PLY format (binary) */
-bool zPH3DWriteFilePLY_Bin(zPH3D *ph, const char *filename)
+bool zPH3DWriteFilePLY_Bin(const zPH3D *ph, const char *filename)
 {
   FILE *fp;
 

@@ -35,19 +35,19 @@ void phconv_usage(char *arg)
 bool phconv_cmdarg(int argc, char *argv[])
 {
   zStrAddrList arglist;
-  char *srcfile, *dstfile;
+  char *srcfile, *destfile;
 
   if( argc <= 1 ) phconv_usage( argv[0] );
   zOptionRead( phconv_option, argv+1, &arglist );
   if( phconv_option[PHCONV_HELP].flag ) phconv_usage( argv[0] );
-  zStrListGetPtr( &arglist, 2, &srcfile, &dstfile );
+  zStrListGetPtr( &arglist, 2, &srcfile, &destfile );
   if( srcfile ){
     phconv_option[PHCONV_INPUTFILE].flag = true;
     phconv_option[PHCONV_INPUTFILE].arg  = srcfile;
   }
-  if( dstfile ){
+  if( destfile ){
     phconv_option[PHCONV_OUTPUTFILE].flag = true;
-    phconv_option[PHCONV_OUTPUTFILE].arg  = dstfile;
+    phconv_option[PHCONV_OUTPUTFILE].arg  = destfile;
   }
 
   if( !phconv_option[PHCONV_INPUTFILE].flag ){

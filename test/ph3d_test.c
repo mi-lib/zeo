@@ -569,6 +569,49 @@ void assert_ph3d_read_stl(void)
   zAssert( zPH3DReadFileSTL (invalid facets), result_invalid && result_empty );
 }
 
+/* write and read a binary STL file, and check the name of the shape. */
+bool check_stl_bin(const char *name, char *namebuf, size_t bufsize, const char *ans)
+{
+  FILE *fp;
+  zPH3D ph, ph_in;
+  zVec3D bottom[3], vert;
+  bool result = false;
+
+  zVec3DCreate( &bottom[0], 0, 0, 0 );
+  zVec3DCreate( &bottom[1], 1, 0, 0 );
+  zVec3DCreate( &bottom[2], 0, 1, 0 );
+  zVec3DCreate( &vert, 0, 0, 1 );
+  zPH3DCreatePyramid( &ph, bottom, 3, &vert );
+  if( ( fp = fopen( STL_TEST_FILE, "wb" ) ) ){
+    zPH3DFWriteSTL_Bin( fp, &ph, name );
+    fclose( fp );
+    if( zPH3DReadFileSTL( &ph_in, STL_TEST_FILE, namebuf, bufsize ) ){
+      result = zPH3DVertNum(&ph_in) == 4 && zPH3DFaceNum(&ph_in) == 4 && strcmp( namebuf, ans ) == 0;
+      zPH3DDestroy( &ph_in );
+    }
+    remove( STL_TEST_FILE );
+  }
+  zPH3DDestroy( &ph );
+  return result;
+}
+
+void assert_ph3d_stl_bin(void)
+{
+  char name[101], ans[81], buf[BUFSIZ], *smallbuf;
+  bool result_small = false;
+
+  memset( name, 'a', 100 ); name[100] = '\0';
+  memset( ans, 'a', 80 ); ans[80] = '\0';
+  zAssert( zPH3DFWriteSTL_Bin + zPH3DReadFileSTL,
+    check_stl_bin( "test", buf, BUFSIZ, "test" ) && check_stl_bin( "", buf, BUFSIZ, "" ) );
+  zAssert( zPH3DFWriteSTL_Bin + zPH3DReadFileSTL (long name), check_stl_bin( name, buf, BUFSIZ, ans ) );
+  if( ( smallbuf = zAlloc( char, 8 ) ) ){
+    result_small = check_stl_bin( "tetrahedron", smallbuf, 8, "tetrahe" );
+    zFree( smallbuf );
+  }
+  zAssert( zPH3DReadFileSTL (small buffer), result_small );
+}
+
 #ifdef __ZEO_USE_DAE
 #define DAE_TEST_FILE "ph3d_test.dae"
 
@@ -709,6 +752,7 @@ int main(int argc, char *argv[])
   assert_ph3d_inertia();
   assert_ph3d_read_ply();
   assert_ph3d_read_stl();
+  assert_ph3d_stl_bin();
 #ifdef __ZEO_USE_DAE
   assert_ph3d_read_dae();
 #endif /* __ZEO_USE_DAE */

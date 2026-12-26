@@ -13,7 +13,7 @@ void box_create(zPH3D &ph, double xmin, double ymin, double zmin, double xmax, d
   shape.createBox( box );
   shape.toPH();
   ph.destroy();
-  ph.clone( zShape3DPH(&shape) );
+  zShape3DPH(&shape)->clone( ph );
 }
 
 /* an L-shaped non-convex polyhedron with volume 3 */

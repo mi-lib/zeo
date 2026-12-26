@@ -178,10 +178,10 @@ __ZEO_EXPORT zShape3D *zShape3DEllipsCreateAlign(zShape3D *shape, const zVec3D *
 __END_DECLS
 
 #ifdef __cplusplus
-inline zShape3D *zShape3D::createEllips(const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, double rx, double ry, double rz, int div){ zShape3D shape; return zShape3DEllipsCreate( &shape, center, ax, ay, az, rx, ry, rz, div ) ? move( shape ) : NULL; }
-inline zShape3D *zShape3D::createEllips(const zVec3D &center, const zVec3D &ax, const zVec3D &ay, const zVec3D &az, double rx, double ry, double rz, int div){ zShape3D shape; return zShape3DEllipsCreate( &shape, &center, &ax, &ay, &az, rx, ry, rz, div ) ? move( shape ) : NULL; }
-inline zShape3D *zShape3D::createEllips(const zVec3D *center, double rx, double ry, double rz, int div){ zShape3D shape; return zShape3DEllipsCreateAlign( &shape, center, rx, ry, rz, div ) ? move( shape ) : NULL; }
-inline zShape3D *zShape3D::createEllips(const zVec3D &center, double rx, double ry, double rz, int div){ zShape3D shape; return zShape3DEllipsCreateAlign( &shape, &center, rx, ry, rz, div ) ? move( shape ) : NULL; }
+inline zShape3D *zShape3D::createEllips(const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, double rx, double ry, double rz, int div){ zShape3D shape; return zShape3DEllipsCreate( &shape, center, ax, ay, az, rx, ry, rz, div ) ? shape.moveto( *this ) : NULL; }
+inline zShape3D *zShape3D::createEllips(const zVec3D &center, const zVec3D &ax, const zVec3D &ay, const zVec3D &az, double rx, double ry, double rz, int div){ zShape3D shape; return zShape3DEllipsCreate( &shape, &center, &ax, &ay, &az, rx, ry, rz, div ) ? shape.moveto( *this ) : NULL; }
+inline zShape3D *zShape3D::createEllips(const zVec3D *center, double rx, double ry, double rz, int div){ zShape3D shape; return zShape3DEllipsCreateAlign( &shape, center, rx, ry, rz, div ) ? shape.moveto( *this ) : NULL; }
+inline zShape3D *zShape3D::createEllips(const zVec3D &center, double rx, double ry, double rz, int div){ zShape3D shape; return zShape3DEllipsCreateAlign( &shape, &center, rx, ry, rz, div ) ? shape.moveto( *this ) : NULL; }
 #endif /* __cplusplus */
 
 #endif /* __ZEO_SHAPE3D_ELLIPS_H__ */

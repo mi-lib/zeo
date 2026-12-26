@@ -313,8 +313,8 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zTri3D ){
   ZEO_ELEM_TRIXD_DEF_CLASS_METHOD( 3D )
   zTri3D();
   zTri3D *createFlip(const zVec3D *vert1, const zVec3D *vert2, const zVec3D *vert3);
-  zTri3D *flip(const zTri3D *src);
-  zTri3D *flip(const zTri3D &src);
+  zTri3D *flip(zTri3D *dest) const;
+  zTri3D *flip(zTri3D &dest) const;
   zTri3D *flip();
   zVec3D *calcNorm();
   bool isDegenerate(double tol = zTOL) const;
@@ -575,8 +575,8 @@ __END_DECLS
 ZEO_ELEM_TRIXD_DEF_METHOD( 3D )
 inline zTri3D::zTri3D() : v{NULL,NULL,NULL} {}
 inline zTri3D *zTri3D::createFlip(const zVec3D *vert1, const zVec3D *vert2, const zVec3D *vert3){ return zTri3DCreateFlip( this, vert1, vert2, vert3 ); }
-inline zTri3D *zTri3D::flip(const zTri3D *src){ return zTri3DFlip( src, this ); }
-inline zTri3D *zTri3D::flip(const zTri3D &src){ return zTri3DFlip( &src, this ); }
+inline zTri3D *zTri3D::flip(zTri3D *dest) const { return zTri3DFlip( this, dest ); }
+inline zTri3D *zTri3D::flip(zTri3D &dest) const { return zTri3DFlip( this, &dest ); }
 inline zTri3D *zTri3D::flip(){ return zTri3DFlipDRC( this ); }
 inline zVec3D *zTri3D::calcNorm(){ return zTri3DCalcNorm( this ); }
 inline bool zTri3D::isDegenerate(double tol) const { return zTri3DIsDegenerate( this, tol ); }

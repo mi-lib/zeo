@@ -57,7 +57,7 @@ __ZEO_EXPORT zShape3D *zShape3DPHAlloc(zShape3D *shape, int num_vert, int num_fa
 __END_DECLS
 
 #ifdef __cplusplus
-inline zShape3D *zShape3D::allocPH(int num_vert, int num_face){ zShape3D shape; return zShape3DPHAlloc( &shape, num_vert, num_face ) ? move( shape ) : NULL; }
+inline zShape3D *zShape3D::allocPH(int num_vert, int num_face){ zShape3D shape; return zShape3DPHAlloc( &shape, num_vert, num_face ) ? shape.moveto( *this ) : NULL; }
 #endif /* __cplusplus */
 
 #endif /* __ZEO_SHAPE3D_PH_H__ */

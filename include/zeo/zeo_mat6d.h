@@ -24,9 +24,32 @@ ZDEF_UNION( __ZEO_CLASS_EXPORT, zMat6D ){
     zMat3D ll, la, al, aa;
   } c;            /*!< \brief 2x2 block matrices */
 #ifdef __cplusplus
-  zMat6D(){}
-  zMat6D(const zMat3D &m11, const zMat3D &m12, const zMat3D &m21, const zMat3D &m22) : m{m11, m12, m21, m22} {}
+  zMat6D();
+  zMat6D(const zMat3D &m11, const zMat3D &m12, const zMat3D &m21, const zMat3D &m22);
+  zMat6D(const zMat6D &mat);
   ~zMat6D(){}
+  zMat6D &operator=(const zMat6D &mat);
+  zMat6D &create(const zMat3D &m11, const zMat3D &m12, const zMat3D &m21, const zMat3D &m22);
+  zMat6D &copy(zMat6D &dest) const;
+  zMat6D &zero();
+  zMat3D &mat3D(int row, int col);
+  const zMat3D &mat3D(int row, int col) const;
+  zMat6D &putMat3D(int row, int col, const zMat3D &mat);
+  zVec6D row(int i) const;
+  zVec6D col(int i) const;
+  zMat6D transpose() const;
+  zMat6D &operator+=(const zMat6D &mat);
+  zMat6D &operator-=(const zMat6D &mat);
+  zMat6D &operator*=(double k);
+  zMat6D &operator/=(double k);
+  zMat6D &add(const zMat6D &mat);
+  zMat6D &sub(const zMat6D &mat);
+  zMat6D &mul(double k);
+  zMat6D &div(double k);
+  zMat6D &createDyad(const zVec6D &v1, const zVec6D &v2);
+  zVec6D mulT(const zVec6D &v) const;
+  zMat6D mulT(const zMat6D &mat) const;
+  void fprint(FILE *fp = stdout) const;
 #endif /* __cplusplus */
 };
 
@@ -44,7 +67,7 @@ __BEGIN_DECLS
   zMat3DCopy( m3, &(m)->c.la );\
   zMat3DCopy( m4, &(m)->c.aa );\
 } while(0)
-__ZEO_EXPORT zMat6D *zMat6DCreate(zMat6D *m, zMat3D *m1, zMat3D *m2, zMat3D *m3, zMat3D *m4);
+__ZEO_EXPORT zMat6D *zMat6DCreate(zMat6D *m, const zMat3D *m1, const zMat3D *m2, const zMat3D *m3, const zMat3D *m4);
 /*! \brief copy a 6x6 matrix to another */
 #define _zMat6DCopy(src,dest) zCopy( zMat6D, src, dest )
 __ZEO_EXPORT zMat6D *zMat6DCopy(const zMat6D *src, zMat6D *dest);
@@ -69,9 +92,9 @@ __ZEO_EXPORT zMat6D *zMat6DZero(zMat6D *m);
 __ZEO_EXPORT zMat6D *zMat6DT(const zMat6D *m, zMat6D *mout);
 
 /*! \brief abstract row vector from a 6D matrix. */
-zVec6D *zMat6DRow(const zMat6D *m, int i, zVec6D *v);
+__ZEO_EXPORT zVec6D *zMat6DRow(const zMat6D *m, int i, zVec6D *v);
 /*! \brief abstract column vector from a 6D matrix. */
-zVec6D *zMat6DCol(const zMat6D *m, int i, zVec6D *v);
+__ZEO_EXPORT zVec6D *zMat6DCol(const zMat6D *m, int i, zVec6D *v);
 
 /*! \brief add two 6x6 matrices.
  * \a m = \a m1 + \a m2
@@ -188,5 +211,41 @@ __ZEO_EXPORT void zMat6DFPrint(FILE *fp, const zMat6D *m);
 #define zMat6DPrint(m) zMat6DFPrint( stdout, (m) )
 
 __END_DECLS
+
+#ifdef __cplusplus
+inline zMat6D::zMat6D(){ zMat6DZero( this ); }
+inline zMat6D::zMat6D(const zMat3D &m11, const zMat3D &m12, const zMat3D &m21, const zMat3D &m22){ create( m11, m12, m21, m22 ); }
+inline zMat6D::zMat6D(const zMat6D &mat){ zMat6DCopy( &mat, this ); }
+inline zMat6D &zMat6D::operator=(const zMat6D &mat){ return &mat == this ? *this : mat.copy( *this ); }
+inline zMat6D &zMat6D::create(const zMat3D &m11, const zMat3D &m12, const zMat3D &m21, const zMat3D &m22){ zMat6DCreate( this, &m11, &m12, &m21, &m22 ); return *this; }
+inline zMat6D &zMat6D::copy(zMat6D &dest) const { if( &dest != this ) zMat6DCopy( this, &dest ); return dest; }
+inline zMat6D &zMat6D::zero(){ zMat6DZero( this ); return *this; }
+inline zMat3D &zMat6D::mat3D(int row, int col){ return e[col][row]; }
+inline const zMat3D &zMat6D::mat3D(int row, int col) const { return e[col][row]; }
+inline zMat6D &zMat6D::putMat3D(int row, int col, const zMat3D &mat){ zMat6DPutMat3D( this, row, col, &mat ); return *this; }
+inline zVec6D zMat6D::row(int i) const { zVec6D v; zMat6DRow( this, i, &v ); return v; }
+inline zVec6D zMat6D::col(int i) const { zVec6D v; zMat6DCol( this, i, &v ); return v; }
+inline zMat6D zMat6D::transpose() const { zMat6D ret; zMat6DT( this, &ret ); return ret; }
+inline zMat6D &zMat6D::operator+=(const zMat6D &mat){ return add( mat ); }
+inline zMat6D &zMat6D::operator-=(const zMat6D &mat){ return sub( mat ); }
+inline zMat6D &zMat6D::operator*=(double k){ return mul( k ); }
+inline zMat6D &zMat6D::operator/=(double k){ return div( k ); }
+inline zMat6D &zMat6D::add(const zMat6D &mat){ zMat6DAddDRC( this, &mat ); return *this; }
+inline zMat6D &zMat6D::sub(const zMat6D &mat){ zMat6DSubDRC( this, &mat ); return *this; }
+inline zMat6D &zMat6D::mul(double k){ zMat6DMulDRC( this, k ); return *this; }
+inline zMat6D &zMat6D::div(double k){ zMat6DDivDRC( this, k ); return *this; }
+inline zMat6D &zMat6D::createDyad(const zVec6D &v1, const zVec6D &v2){ zMat6DDyad( this, &v1, &v2 ); return *this; }
+inline zVec6D zMat6D::mulT(const zVec6D &v) const { zVec6D ret; zMulMat6DTVec6D( this, &v, &ret ); return ret; }
+inline zMat6D zMat6D::mulT(const zMat6D &mat) const { zMat6D ret; zMulMat6DTMat6D( this, &mat, &ret ); return ret; }
+inline void zMat6D::fprint(FILE *fp) const { zMat6DFPrint( fp, this ); }
+
+inline zMat6D operator+(const zMat6D &m1, const zMat6D &m2){ zMat6D ret; zMat6DAdd( &m1, &m2, &ret ); return ret; }
+inline zMat6D operator-(const zMat6D &m1, const zMat6D &m2){ zMat6D ret; zMat6DSub( &m1, &m2, &ret ); return ret; }
+inline zMat6D operator*(const zMat6D &m, double k){ zMat6D ret; zMat6DMul( &m, k, &ret ); return ret; }
+inline zMat6D operator*(double k, const zMat6D &m){ zMat6D ret; zMat6DMul( &m, k, &ret ); return ret; }
+inline zVec6D operator*(const zMat6D &m, const zVec6D &v){ zVec6D ret; zMulMat6DVec6D( &m, &v, &ret ); return ret; }
+inline zMat6D operator*(const zMat6D &m1, const zMat6D &m2){ zMat6D ret; zMulMat6DMat6D( &m1, &m2, &ret ); return ret; }
+inline zMat6D operator/(const zMat6D &m, double k){ zMat6D ret; zMat6DDiv( &m, k, &ret ); return ret; }
+#endif /* __cplusplus */
 
 #endif /* __ZEO_MAT6D_H__ */

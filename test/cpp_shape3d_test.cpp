@@ -114,13 +114,13 @@ void assert_clone_mirror(void)
   for( int i=0; i<SHAPE_NUM; i++ ){
     create_shape( src, i );
     zNameSet( &src, "src" );
-    if( dest.clone( src, NULL ) != &dest || dest.clone( &src, NULL ) != &dest || dest.com != src.com || dest.body == src.body ||
+    if( src.clone( dest, NULL ) != &dest || src.clone( &dest, NULL ) != &dest || dest.com != src.com || dest.body == src.body ||
         strcmp( zName(&dest), "src" ) != 0 || dest.distanceFromPoint( p ) != src.distanceFromPoint( p ) ) result1 = false;
     if( dest.clone( dest, NULL ) != &dest || dest.com != src.com ) result1 = false;
     if( i == 8 ) continue;
     zNameFree( &dest );
     zNameSet( &dest, "dest" );
-    if( dest.mirror( src ) != &dest || dest.mirror( &src, zY ) != &dest || dest.com != src.com || strcmp( zName(&dest), "dest" ) != 0 ||
+    if( src.mirror( dest ) != &dest || src.mirror( &dest, zY ) != &dest || dest.com != src.com || strcmp( zName(&dest), "dest" ) != 0 ||
         !zIsTol( dest.distanceFromPoint( pm ) - src.distanceFromPoint( p ), 1e-9 ) ) result2 = false;
     if( dest.mirror( dest ) != &dest || !zIsTol( dest.distanceFromPoint( p ) - src.distanceFromPoint( p ), 1e-9 ) ) result2 = false;
   }
@@ -140,9 +140,9 @@ void assert_xform(void)
   zXform3D( &frame, &p, &q );
   for( int i=0; i<SHAPE_NUM; i++ ){
     create_shape( src, i );
-    dest.clone( src, NULL );
-    inv.clone( src, NULL );
-    if( dest.xform( src, frame ) != &dest || dest.xform( &src, &frame ) != &dest || inv.xformInv( dest, frame ) != &inv ||
+    src.clone( dest, NULL );
+    src.clone( inv, NULL );
+    if( src.xform( frame, dest ) != &dest || src.xform( &frame, &dest ) != &dest || dest.xformInv( frame, inv ) != &inv ||
         !zIsTol( dest.distanceFromPoint( q ) - src.distanceFromPoint( p ), 1e-6 ) ||
         !zIsTol( inv.distanceFromPoint( p ) - src.distanceFromPoint( p ), 1e-6 ) ) result = false;
   }

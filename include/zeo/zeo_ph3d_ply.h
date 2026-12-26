@@ -19,10 +19,10 @@ __BEGIN_DECLS
 __ZEO_EXPORT zPH3D *zPH3DReadFilePLY(zPH3D *ph, const char *filename);
 
 /*! \brief write a 3D polyhedron in PLY format (ASCII) */
-__ZEO_EXPORT bool zPH3DWriteFilePLY_ASCII(zPH3D *ph, const char *filename);
+__ZEO_EXPORT bool zPH3DWriteFilePLY_ASCII(const zPH3D *ph, const char *filename);
 
 /*! \brief write a 3D polyhedron in PLY format (binary) */
-__ZEO_EXPORT bool zPH3DWriteFilePLY_Bin(zPH3D *ph, const char *filename);
+__ZEO_EXPORT bool zPH3DWriteFilePLY_Bin(const zPH3D *ph, const char *filename);
 
 #define zPH3DWriteFilePLY zPH3DWriteFilePLY_ASCII
 

@@ -25,16 +25,30 @@ ZDEF_UNION( __ZEO_CLASS_EXPORT, zVec6D ){
   ~zVec6D(){}
   zVec6D &create(double x, double y, double z, double xa, double ya, double za);
   zVec6D &create(const zVec3D &vl, const zVec3D &va);
-  zVec6D &copy(const zVec6D &src);
+  zVec6D &copy(zVec6D &dest) const;
   zVec6D &zero();
-  bool isEqual(const zVec6D &v);
-  bool isTol(double tol);
-  zVec6D operator-();
-  zVec6D add(const zVec6D &v);
-  zVec6D sub(const zVec6D &v);
-  zVec6D rev();
-  zVec6D mul(double k);
-  zVec6D div(double k);
+  bool isEqual(const zVec6D &v) const;
+  bool isTol(double tol) const;
+  zVec6D operator-() const;
+  zVec6D &add(const zVec6D &v);
+  zVec6D &sub(const zVec6D &v);
+  zVec6D &rev();
+  zVec6D &mul(double k);
+  zVec6D &div(double k);
+  zVec3D &lin();
+  const zVec3D &lin() const;
+  zVec3D &ang();
+  const zVec3D &ang() const;
+  zVec6D &setLin(const zVec3D &v);
+  zVec6D &setAng(const zVec3D &v);
+  zVec6D &operator+=(const zVec6D &v);
+  zVec6D &operator-=(const zVec6D &v);
+  zVec6D &operator*=(double k);
+  zVec6D &operator/=(double k);
+  zVec6D &cat(double k, const zVec6D &v);
+  double innerProd(const zVec6D &v) const;
+  zVec6D &linShift(const zVec3D &pos);
+  zVec6D &angShift(const zVec3D &pos);
   /*! \brief 6D zero vector and unit vectors */
   static const zVec6D zvec6Dzero;
   static const zVec6D zvec6Dlinx;
@@ -378,16 +392,30 @@ inline zVec6D::zVec6D(double x, double y, double z, double xa, double ya, double
 inline zVec6D::zVec6D(const zVec6D &vec){ _zVec6DCopy( &vec, this ); }
 inline zVec6D &zVec6D::create(double x, double y, double z, double xa, double ya, double za){ _zVec6DCreate( this, x, y, z, xa, ya, za ); return *this; }
 inline zVec6D &zVec6D::create(const zVec3D &vl, const zVec3D &va){ _zVec6DFromVec3D( this, &vl, &va ); return *this; }
-inline zVec6D &zVec6D::copy(const zVec6D &src){ zVec6DCopy( &src, this ); return *this; }
+inline zVec6D &zVec6D::copy(zVec6D &dest) const { zVec6DCopy( this, &dest ); return dest; }
 inline zVec6D &zVec6D::zero(){ _zVec6DZero( this ); return *this; }
-inline bool zVec6D::isEqual(const zVec6D &v){ return _zVec6DEqual( this, &v ); }
-inline bool zVec6D::isTol(double tol=zTOL){ return _zVec6DIsTol( this, tol ); }
-inline zVec6D zVec6D::operator-(){ zVec6D ret; _zVec6DRev( this, &ret ); return ret; }
-inline zVec6D zVec6D::add(const zVec6D &v){ _zVec6DAddDRC( this, &v ); return *this; }
-inline zVec6D zVec6D::sub(const zVec6D &v){ _zVec6DSubDRC( this, &v ); return *this; }
-inline zVec6D zVec6D::rev(){ _zVec6DRevDRC( this ); return *this; }
-inline zVec6D zVec6D::mul(double k){ _zVec6DMulDRC( this, k ); return *this; }
-inline zVec6D zVec6D::div(double k){ zVec6DDivDRC( this, k ); return *this; }
+inline bool zVec6D::isEqual(const zVec6D &v) const { return _zVec6DEqual( this, &v ); }
+inline bool zVec6D::isTol(double tol=zTOL) const { return _zVec6DIsTol( this, tol ); }
+inline zVec6D zVec6D::operator-() const { zVec6D ret; _zVec6DRev( this, &ret ); return ret; }
+inline zVec6D &zVec6D::add(const zVec6D &v){ _zVec6DAddDRC( this, &v ); return *this; }
+inline zVec6D &zVec6D::sub(const zVec6D &v){ _zVec6DSubDRC( this, &v ); return *this; }
+inline zVec6D &zVec6D::rev(){ _zVec6DRevDRC( this ); return *this; }
+inline zVec6D &zVec6D::mul(double k){ _zVec6DMulDRC( this, k ); return *this; }
+inline zVec6D &zVec6D::div(double k){ zVec6DDivDRC( this, k ); return *this; }
+inline zVec3D &zVec6D::lin(){ return *zVec6DLin( this ); }
+inline const zVec3D &zVec6D::lin() const { return *zVec6DLin( this ); }
+inline zVec3D &zVec6D::ang(){ return *zVec6DAng( this ); }
+inline const zVec3D &zVec6D::ang() const { return *zVec6DAng( this ); }
+inline zVec6D &zVec6D::setLin(const zVec3D &v){ zVec6DSetLin( this, &v ); return *this; }
+inline zVec6D &zVec6D::setAng(const zVec3D &v){ zVec6DSetAng( this, &v ); return *this; }
+inline zVec6D &zVec6D::operator+=(const zVec6D &v){ return add( v ); }
+inline zVec6D &zVec6D::operator-=(const zVec6D &v){ return sub( v ); }
+inline zVec6D &zVec6D::operator*=(double k){ return mul( k ); }
+inline zVec6D &zVec6D::operator/=(double k){ return div( k ); }
+inline zVec6D &zVec6D::cat(double k, const zVec6D &v){ zVec6DCatDRC( this, k, &v ); return *this; }
+inline double zVec6D::innerProd(const zVec6D &v) const { return zVec6DInnerProd( this, &v ); }
+inline zVec6D &zVec6D::linShift(const zVec3D &pos){ zVec6DLinShiftDRC( this, &pos ); return *this; }
+inline zVec6D &zVec6D::angShift(const zVec3D &pos){ zVec6DAngShiftDRC( this, &pos ); return *this; }
 
 inline zVec6D operator+(const zVec6D &v1, const zVec6D &v2){ zVec6D ret; _zVec6DAdd( &v1, &v2, &ret ); return ret; }
 inline zVec6D operator-(const zVec6D &v1, const zVec6D &v2){ zVec6D ret; _zVec6DSub( &v1, &v2, &ret ); return ret; }

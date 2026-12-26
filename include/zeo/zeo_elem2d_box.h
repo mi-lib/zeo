@@ -18,29 +18,37 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zAABox2D ){
 #ifdef __cplusplus
  public:
   zAABox2D() : min{*ZVEC2DZERO}, max{*ZVEC2DZERO} {}
-  double xMin();
-  double yMin();
-  double xMax();
-  double yMax();
-  double depth();
-  double width();
-  zVec2D center();
+  double xMin() const;
+  double yMin() const;
+  double xMax() const;
+  double yMax() const;
+  double depth() const;
+  double width() const;
+  zVec2D center() const;
   zAABox2D *init();
   zAABox2D *create(double _xmin, double _ymin, double _xmax, double _ymax);
   zAABox2D *create(const zVec2D *center, double _depth, double _width);
+  zAABox2D *create(const zVec2D &center, double _depth, double _width);
   zAABox2D *create(double _depth, double _width);
   zAABox2D *merge(const zAABox2D *box1, const zAABox2D *box2);
-  zAABox2D *expand(const zAABox2D *src, double magnitude);
+  zAABox2D *merge(const zAABox2D &box1, const zAABox2D &box2);
+  zAABox2D *expand(double magnitude, zAABox2D *dest) const;
+  zAABox2D *expand(double magnitude, zAABox2D &dest) const;
   zAABox2D *expand(double magnitude);
-  double closest(const zVec2D *point, zVec2D *closestpoint);
-  double distanceFromPoint(const zVec2D *point);
-  double signedDistanceFromPoint(const zVec2D *point);
-  bool pointIsInside(const zVec2D *point, double margin = zTOL);
-  double area();
-  zVec2D vert(int i);
+  double closest(const zVec2D *point, zVec2D *closestpoint) const;
+  double closest(const zVec2D &point, zVec2D *closestpoint) const;
+  double distanceFromPoint(const zVec2D *point) const;
+  double distanceFromPoint(const zVec2D &point) const;
+  double signedDistanceFromPoint(const zVec2D *point) const;
+  double signedDistanceFromPoint(const zVec2D &point) const;
+  bool pointIsInside(const zVec2D *point, double margin = zTOL) const;
+  bool pointIsInside(const zVec2D &point, double margin = zTOL) const;
+  double area() const;
+  zVec2D vert(int i) const;
   zAABox2D *enlarge(const zVec2D *v);
-  void fprint(FILE *fp = stdout);
-  void fprintValue(FILE *fp = stdout);
+  zAABox2D *enlarge(const zVec2D &v);
+  void fprint(FILE *fp = stdout) const;
+  void fprintValue(FILE *fp = stdout) const;
 #endif /* __cplusplus */
 };
 
@@ -69,7 +77,7 @@ __ZEO_EXPORT zAABox2D *zAABox2DCreateFromSize(zAABox2D *box, const zVec2D *cente
 __ZEO_EXPORT bool zAABox2DEqual(const zAABox2D *box1, const zAABox2D *box2);
 
 /*! \brief copy a 2D axis-aligned box. */
-__ZEO_EXPORT zAABox2D *zAABox2DCopy(const zAABox2D *src, zAABox2D *dst);
+__ZEO_EXPORT zAABox2D *zAABox2DCopy(const zAABox2D *src, zAABox2D *dest);
 
 /*! \brief merge two 2D axis-aligned boxes. */
 __ZEO_EXPORT zAABox2D *zAABox2DMerge(zAABox2D *box, const zAABox2D *b1, const zAABox2D *b2);
@@ -111,29 +119,37 @@ __ZEO_EXPORT void zAABox2DValueFPrint(FILE *fp, const zAABox2D *box);
 __END_DECLS
 
 #ifdef __cplusplus
-inline double zAABox2D::xMin(){ return zAABox2DXMin( this ); }
-inline double zAABox2D::yMin(){ return zAABox2DYMin( this ); }
-inline double zAABox2D::xMax(){ return zAABox2DXMax( this ); }
-inline double zAABox2D::yMax(){ return zAABox2DYMax( this ); }
-inline double zAABox2D::depth(){ return zAABox2DDepth( this ); }
-inline double zAABox2D::width(){ return zAABox2DWidth( this ); }
-inline zVec2D zAABox2D::center(){ zVec2D c; zAABox2DCenter( this, &c ); return c; }
+inline double zAABox2D::xMin() const { return zAABox2DXMin( this ); }
+inline double zAABox2D::yMin() const { return zAABox2DYMin( this ); }
+inline double zAABox2D::xMax() const { return zAABox2DXMax( this ); }
+inline double zAABox2D::yMax() const { return zAABox2DYMax( this ); }
+inline double zAABox2D::depth() const { return zAABox2DDepth( this ); }
+inline double zAABox2D::width() const { return zAABox2DWidth( this ); }
+inline zVec2D zAABox2D::center() const { zVec2D c; zAABox2DCenter( this, &c ); return c; }
 inline zAABox2D *zAABox2D::init(){ return zAABox2DInit( this ); }
 inline zAABox2D *zAABox2D::create(double _xmin, double _ymin, double _xmax, double _ymax){ return zAABox2DCreate( this, _xmin, _ymin, _xmax, _ymax ); }
 inline zAABox2D *zAABox2D::create(const zVec2D *center, double _depth, double _width){ return zAABox2DCreateFromSize( this, center, _depth, _width ); }
+inline zAABox2D *zAABox2D::create(const zVec2D &center, double _depth, double _width){ return zAABox2DCreateFromSize( this, &center, _depth, _width ); }
 inline zAABox2D *zAABox2D::create(double _depth, double _width){ return zAABox2DCreateFromSize( this, ZVEC2DZERO, _depth, _width ); }
 inline zAABox2D *zAABox2D::merge(const zAABox2D *box1, const zAABox2D *box2){ return zAABox2DMerge( this, box1, box2 ); }
-inline zAABox2D *zAABox2D::expand(const zAABox2D *src, double magnitude){ return zAABox2DExpand( src, magnitude, this ); }
+inline zAABox2D *zAABox2D::merge(const zAABox2D &box1, const zAABox2D &box2){ return zAABox2DMerge( this, &box1, &box2 ); }
+inline zAABox2D *zAABox2D::expand(double magnitude, zAABox2D *dest) const { return zAABox2DExpand( this, magnitude, dest ); }
+inline zAABox2D *zAABox2D::expand(double magnitude, zAABox2D &dest) const { return zAABox2DExpand( this, magnitude, &dest ); }
 inline zAABox2D *zAABox2D::expand(double magnitude){ return zAABox2DExpandDRC( this, magnitude ); }
-inline double zAABox2D::closest(const zVec2D *point, zVec2D *closestpoint){ return zAABox2DClosest( this, point, closestpoint ); }
-inline double zAABox2D::distanceFromPoint(const zVec2D *point){ return zAABox2DDistFromPoint( this, point ); }
-inline double zAABox2D::signedDistanceFromPoint(const zVec2D *point){ return zAABox2DSignedDistFromPoint( this, point ); }
-inline bool zAABox2D::pointIsInside(const zVec2D *point, double margin){ return zAABox2DPointIsInside( this, point, margin ); }
-inline double zAABox2D::area(){ return zAABox2DArea( this ); }
-inline zVec2D zAABox2D::vert(int i){ zVec2D v; zAABox2DVert( this, i, &v ); return v; }
+inline double zAABox2D::closest(const zVec2D *point, zVec2D *closestpoint) const { return zAABox2DClosest( this, point, closestpoint ); }
+inline double zAABox2D::closest(const zVec2D &point, zVec2D *closestpoint) const { return zAABox2DClosest( this, &point, closestpoint ); }
+inline double zAABox2D::distanceFromPoint(const zVec2D *point) const { return zAABox2DDistFromPoint( this, point ); }
+inline double zAABox2D::distanceFromPoint(const zVec2D &point) const { return zAABox2DDistFromPoint( this, &point ); }
+inline double zAABox2D::signedDistanceFromPoint(const zVec2D *point) const { return zAABox2DSignedDistFromPoint( this, point ); }
+inline double zAABox2D::signedDistanceFromPoint(const zVec2D &point) const { return zAABox2DSignedDistFromPoint( this, &point ); }
+inline bool zAABox2D::pointIsInside(const zVec2D *point, double margin) const { return zAABox2DPointIsInside( this, point, margin ); }
+inline bool zAABox2D::pointIsInside(const zVec2D &point, double margin) const { return zAABox2DPointIsInside( this, &point, margin ); }
+inline double zAABox2D::area() const { return zAABox2DArea( this ); }
+inline zVec2D zAABox2D::vert(int i) const { zVec2D v; zAABox2DVert( this, i, &v ); return v; }
 inline zAABox2D *zAABox2D::enlarge(const zVec2D *v){ return zAABox2DEnlarge( this, v ); }
-inline void zAABox2D::fprint(FILE *fp){ return zAABox2DFPrint( fp, this ); }
-inline void zAABox2D::fprintValue(FILE *fp){ return zAABox2DValueFPrint( fp, this ); }
+inline zAABox2D *zAABox2D::enlarge(const zVec2D &v){ return zAABox2DEnlarge( this, &v ); }
+inline void zAABox2D::fprint(FILE *fp) const { return zAABox2DFPrint( fp, this ); }
+inline void zAABox2D::fprintValue(FILE *fp) const { return zAABox2DValueFPrint( fp, this ); }
 inline bool operator==(const zAABox2D &box1, const zAABox2D &box2){ return zAABox2DEqual( &box1, &box2 ); }
 #endif /* __cpluspls */
 

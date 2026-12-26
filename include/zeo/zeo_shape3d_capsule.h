@@ -174,8 +174,8 @@ __ZEO_EXPORT zShape3D *zShape3DCapsuleCreate(zShape3D *shape, const zVec3D *cent
 __END_DECLS
 
 #ifdef __cplusplus
-inline zShape3D *zShape3D::createCapsule(const zVec3D *center1, const zVec3D *center2, double radius, int div){ zShape3D shape; return zShape3DCapsuleCreate( &shape, center1, center2, radius, div ) ? move( shape ) : NULL; }
-inline zShape3D *zShape3D::createCapsule(const zVec3D &center1, const zVec3D &center2, double radius, int div){ zShape3D shape; return zShape3DCapsuleCreate( &shape, &center1, &center2, radius, div ) ? move( shape ) : NULL; }
+inline zShape3D *zShape3D::createCapsule(const zVec3D *center1, const zVec3D *center2, double radius, int div){ zShape3D shape; return zShape3DCapsuleCreate( &shape, center1, center2, radius, div ) ? shape.moveto( *this ) : NULL; }
+inline zShape3D *zShape3D::createCapsule(const zVec3D &center1, const zVec3D &center2, double radius, int div){ zShape3D shape; return zShape3DCapsuleCreate( &shape, &center1, &center2, radius, div ) ? shape.moveto( *this ) : NULL; }
 #endif /* __cplusplus */
 
 #endif /* __ZEO_SHAPE3D_CAPSULE_H__ */

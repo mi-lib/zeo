@@ -175,8 +175,8 @@ __ZEO_EXPORT zShape3D *zShape3DConeCreate(zShape3D *shape, const zVec3D *center,
 __END_DECLS
 
 #ifdef __cplusplus
-inline zShape3D *zShape3D::createCone(const zVec3D *center, const zVec3D *vert, double radius, int div){ zShape3D shape; return zShape3DConeCreate( &shape, center, vert, radius, div ) ? move( shape ) : NULL; }
-inline zShape3D *zShape3D::createCone(const zVec3D &center, const zVec3D &vert, double radius, int div){ zShape3D shape; return zShape3DConeCreate( &shape, &center, &vert, radius, div ) ? move( shape ) : NULL; }
+inline zShape3D *zShape3D::createCone(const zVec3D *center, const zVec3D *vert, double radius, int div){ zShape3D shape; return zShape3DConeCreate( &shape, center, vert, radius, div ) ? shape.moveto( *this ) : NULL; }
+inline zShape3D *zShape3D::createCone(const zVec3D &center, const zVec3D &vert, double radius, int div){ zShape3D shape; return zShape3DConeCreate( &shape, &center, &vert, radius, div ) ? shape.moveto( *this ) : NULL; }
 #endif /* __cplusplus */
 
 #endif /* __ZEO_SHAPE3D_CONE_H__ */

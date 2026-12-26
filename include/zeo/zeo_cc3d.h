@@ -327,10 +327,10 @@ inline zCC3D::zCC3D(const zAABox3D &_universe) : zCC3D(){
 inline zCC3D::zCC3D(zCC3D &&src) noexcept : zCC3D(){
   zAABox3DCopy( &src.universe, &universe );
   tol = src.tol;
-  zArrayMove( &src.vert, &vert );
-  zArrayMove( &src.he, &he );
-  zArrayMove( &src.face, &face );
-  zArrayMove( &src.cell, &cell );
+  zArrayMoveTo( &src.vert, &vert );
+  zArrayMoveTo( &src.he, &he );
+  zArrayMoveTo( &src.face, &face );
+  zArrayMoveTo( &src.cell, &cell );
   _stamp = src._stamp;
   _tag = src._tag;
   _plane = src._plane;

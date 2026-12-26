@@ -12,6 +12,10 @@
 /*! \brief default number of division in conversion from smooth curves to polygonal models. */
 #define ZEO_ELEM_DEFAULT_DIV 32
 
+#ifdef __cplusplus
+ZDECL_STRUCT( zVec3DData );
+#endif /* __cplusplus */
+
 /*! \struct zSphere3D
  * \brief 3D sphere class.
  */
@@ -23,17 +27,34 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zSphere3D ){
  public:
   zSphere3D() : center{*ZVEC3DZERO}, radius{0}, div{ZEO_ELEM_DEFAULT_DIV} {}
   zSphere3D *create(const zVec3D *_center, double _radius, int _div = 0);
+  zSphere3D *create(const zVec3D &_center, double _radius, int _div = 0);
   zSphere3D *create(double _radius, int _div = 0);
   zSphere3D *init();
-  zSphere3D *xform(const zFrame3D *frame, zSphere3D *dest);
-  zSphere3D *xformInv(const zFrame3D *frame, zSphere3D *dest);
-  double closest(const zVec3D *point, zVec3D *closestpoint);
-  double signedDistanceFromPoint(const zVec3D *point);
-  double distanceFromPoint(const zVec3D *point);
-  bool pointIsInside(const zVec3D *point, double margin = zTOL);
-  double volume();
-  zMat3D *baryInertiaMass(double mass, zMat3D *inertia);
-  zMat3D *baryInertia(double density, zMat3D *inertia);
+  zSphere3D *from2(const zVec3D *point1, const zVec3D *point2);
+  zSphere3D *from2(const zVec3D &point1, const zVec3D &point2);
+  zSphere3D *from3(const zVec3D *point1, const zVec3D *point2, const zVec3D *point3);
+  zSphere3D *from3(const zVec3D &point1, const zVec3D &point2, const zVec3D &point3);
+  zSphere3D *from4(const zVec3D *point1, const zVec3D *point2, const zVec3D *point3, const zVec3D *point4);
+  zSphere3D *from4(const zVec3D &point1, const zVec3D &point2, const zVec3D &point3, const zVec3D &point4);
+  zSphere3D *fit(zVec3DData *data);
+  zSphere3D *fit(zVec3DData &data);
+  zSphere3D *mirror(zSphere3D *dest, zAxis axis = zY) const;
+  zSphere3D *mirror(zSphere3D &dest, zAxis axis = zY) const;
+  zSphere3D *xform(const zFrame3D *frame, zSphere3D *dest) const;
+  zSphere3D *xform(const zFrame3D &frame, zSphere3D &dest) const;
+  zSphere3D *xformInv(const zFrame3D *frame, zSphere3D *dest) const;
+  zSphere3D *xformInv(const zFrame3D &frame, zSphere3D &dest) const;
+  double closest(const zVec3D *point, zVec3D *closestpoint) const;
+  double closest(const zVec3D &point, zVec3D *closestpoint) const;
+  double signedDistanceFromPoint(const zVec3D *point) const;
+  double signedDistanceFromPoint(const zVec3D &point) const;
+  double distanceFromPoint(const zVec3D *point) const;
+  double distanceFromPoint(const zVec3D &point) const;
+  bool pointIsInside(const zVec3D *point, double margin = zTOL) const;
+  bool pointIsInside(const zVec3D &point, double margin = zTOL) const;
+  double volume() const;
+  zMat3D *baryInertiaMass(double mass, zMat3D *inertia) const;
+  zMat3D *baryInertia(double density, zMat3D *inertia) const;
 #endif /* __cplusplus */
 };
 
@@ -142,17 +163,32 @@ __END_DECLS
 
 #ifdef __cplusplus
 inline zSphere3D *zSphere3D::create(const zVec3D *_center, double _radius, int _div){ return zSphere3DCreate( this, _center, _radius, _div ); }
+inline zSphere3D *zSphere3D::create(const zVec3D &_center, double _radius, int _div){ return zSphere3DCreate( this, &_center, _radius, _div ); }
 inline zSphere3D *zSphere3D::create(double _radius, int _div){ return zSphere3DCreate( this, ZVEC3DZERO, _radius, _div ); }
 inline zSphere3D *zSphere3D::init(){ return zSphere3DInit( this ); }
-inline zSphere3D *zSphere3D::xform(const zFrame3D *frame, zSphere3D *dest){ return zSphere3DXform( this, frame, dest ); }
-inline zSphere3D *zSphere3D::xformInv(const zFrame3D *frame, zSphere3D *dest){ return zSphere3DXformInv( this, frame, dest ); }
-inline double zSphere3D::closest(const zVec3D *point, zVec3D *closestpoint){ return zSphere3DClosest( this, point, closestpoint ); }
-inline double zSphere3D::signedDistanceFromPoint(const zVec3D *point){ return zSphere3DSignedDistFromPoint( this, point ); }
-inline double zSphere3D::distanceFromPoint(const zVec3D *point){ return zSphere3DDistFromPoint( this, point ); }
-inline bool zSphere3D::pointIsInside(const zVec3D *point, double margin){ return zSphere3DPointIsInside( this, point, margin ); }
-inline double zSphere3D::volume(){ return zSphere3DVolume( this ); }
-inline zMat3D *zSphere3D::baryInertiaMass(double mass, zMat3D *inertia){ return zSphere3DBaryInertiaMass( this, mass, inertia ); }
-inline zMat3D *zSphere3D::baryInertia(double density, zMat3D *inertia){ return zSphere3DBaryInertia( this, density, inertia ); }
+inline zSphere3D *zSphere3D::from2(const zVec3D *point1, const zVec3D *point2){ return zSphere3DFrom2( this, point1, point2 ); }
+inline zSphere3D *zSphere3D::from2(const zVec3D &point1, const zVec3D &point2){ return zSphere3DFrom2( this, &point1, &point2 ); }
+inline zSphere3D *zSphere3D::from3(const zVec3D *point1, const zVec3D *point2, const zVec3D *point3){ return zSphere3DFrom3( this, point1, point2, point3 ); }
+inline zSphere3D *zSphere3D::from3(const zVec3D &point1, const zVec3D &point2, const zVec3D &point3){ return zSphere3DFrom3( this, &point1, &point2, &point3 ); }
+inline zSphere3D *zSphere3D::from4(const zVec3D *point1, const zVec3D *point2, const zVec3D *point3, const zVec3D *point4){ return zSphere3DFrom4( this, point1, point2, point3, point4 ); }
+inline zSphere3D *zSphere3D::from4(const zVec3D &point1, const zVec3D &point2, const zVec3D &point3, const zVec3D &point4){ return zSphere3DFrom4( this, &point1, &point2, &point3, &point4 ); }
+inline zSphere3D *zSphere3D::mirror(zSphere3D *dest, zAxis axis) const { return zSphere3DMirror( this, dest, axis ); }
+inline zSphere3D *zSphere3D::mirror(zSphere3D &dest, zAxis axis) const { return zSphere3DMirror( this, &dest, axis ); }
+inline zSphere3D *zSphere3D::xform(const zFrame3D *frame, zSphere3D *dest) const { return zSphere3DXform( this, frame, dest ); }
+inline zSphere3D *zSphere3D::xform(const zFrame3D &frame, zSphere3D &dest) const { return zSphere3DXform( this, &frame, &dest ); }
+inline zSphere3D *zSphere3D::xformInv(const zFrame3D *frame, zSphere3D *dest) const { return zSphere3DXformInv( this, frame, dest ); }
+inline zSphere3D *zSphere3D::xformInv(const zFrame3D &frame, zSphere3D &dest) const { return zSphere3DXformInv( this, &frame, &dest ); }
+inline double zSphere3D::closest(const zVec3D *point, zVec3D *closestpoint) const { return zSphere3DClosest( this, point, closestpoint ); }
+inline double zSphere3D::closest(const zVec3D &point, zVec3D *closestpoint) const { return zSphere3DClosest( this, &point, closestpoint ); }
+inline double zSphere3D::signedDistanceFromPoint(const zVec3D *point) const { return zSphere3DSignedDistFromPoint( this, point ); }
+inline double zSphere3D::signedDistanceFromPoint(const zVec3D &point) const { return zSphere3DSignedDistFromPoint( this, &point ); }
+inline double zSphere3D::distanceFromPoint(const zVec3D *point) const { return zSphere3DDistFromPoint( this, point ); }
+inline double zSphere3D::distanceFromPoint(const zVec3D &point) const { return zSphere3DDistFromPoint( this, &point ); }
+inline bool zSphere3D::pointIsInside(const zVec3D *point, double margin) const { return zSphere3DPointIsInside( this, point, margin ); }
+inline bool zSphere3D::pointIsInside(const zVec3D &point, double margin) const { return zSphere3DPointIsInside( this, &point, margin ); }
+inline double zSphere3D::volume() const { return zSphere3DVolume( this ); }
+inline zMat3D *zSphere3D::baryInertiaMass(double mass, zMat3D *inertia) const { return zSphere3DBaryInertiaMass( this, mass, inertia ); }
+inline zMat3D *zSphere3D::baryInertia(double density, zMat3D *inertia) const { return zSphere3DBaryInertia( this, density, inertia ); }
 #endif /* __cplusplus */
 
 #endif /* __ZEO_ELEM3D_SPHERE_H__ */

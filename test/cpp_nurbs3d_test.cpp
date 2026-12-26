@@ -26,7 +26,7 @@ void assert_class(void)
 {
   zNURBS3D src, org;
   create_surface( src );
-  org.clone( src );
+  src.clone( org );
   zVec3D *cp = src.cp( 0, 0 );
   zNURBS3D moved( std::move( src ) );
   bool result = moved.cp(0,0) == cp && equal( moved, org ) && src.cpNum(0) == 0 && !src.param[0].knot && !src.cpnet.buf;
@@ -49,17 +49,17 @@ void assert_create(void)
   zEchoOn();
   zAssert( C++::zNURBS3D::alloc, result );
 
-  result = dest.clone( src ) == &dest && dest.clone( &src ) == &dest && equal( src, dest ) && dest.clone( dest ) == &dest && equal( src, dest );
+  result = src.clone( dest ) == &dest && src.clone( &dest ) == &dest && equal( src, dest ) && dest.clone( dest ) == &dest && equal( src, dest );
   zAssert( C++::zNURBS3D::clone, result );
 
-  result = dest.mirror( src, zX ) == &dest && dest.cp(0,0)->e[zX] == -src.cp(4,0)->e[zX] &&
-    dest.mirror( dest, zX ) == &dest && equal( src, dest ) && dest.mirror( &src ) == &dest && dest.cp(0,1)->e[zY] == -src.cp(4,1)->e[zY];
+  result = src.mirror( dest, zX ) == &dest && dest.cp(0,0)->e[zX] == -src.cp(4,0)->e[zX] &&
+    dest.mirror( dest, zX ) == &dest && equal( src, dest ) && src.mirror( &dest ) == &dest && dest.cp(0,1)->e[zY] == -src.cp(4,1)->e[zY];
   zAssert( C++::zNURBS3D::mirror, result );
 
   zFrame3D f;
   zFrame3DFromPosZYX( &f, 1, 2, 3, 0.4, 0.5, 0.6 );
-  result = dest.xform( src, f ) == &dest && !equal( src, dest ) && dest.xformInv( dest, f ) == &dest && equal( src, dest ) &&
-    dest.xform( &src, &f ) == &dest && dest.xformInv( &dest, &f ) == &dest && equal( src, dest );
+  result = src.xform( f, dest ) == &dest && !equal( src, dest ) && dest.xformInv( f, dest ) == &dest && equal( src, dest ) &&
+    src.xform( &f, &dest ) == &dest && dest.xformInv( &f, &dest ) == &dest && equal( src, dest );
   zAssert( C++::zNURBS3D::xform + xformInv, result );
 }
 

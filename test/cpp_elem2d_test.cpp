@@ -131,6 +131,26 @@ void assert_ellips2d(void)
   zAssert( C++::zEllips2D, result );
 }
 
+void assert_aabox2d(void)
+{
+  zVec2D p, cp;
+  double d;
+  bool result = true;
+
+  zAABox2D src, dest;
+  if( src.create( { 1, 2 }, 2, 4 ) != &src || !vec_is_near( src.min, { 0, 0 } ) || !vec_is_near( src.max, { 2, 4 } ) ) result = false;
+  if( src.expand( 2, dest ) != &dest || !vec_is_near( dest.min, { -1, -2 } ) || !vec_is_near( dest.max, { 3, 6 } ) ||
+      !vec_is_near( src.max, { 2, 4 } ) || src.expand( 1, &dest ) != &dest || !( src == dest ) ) result = false;
+  if( dest.enlarge( { 5, 0 } ) != &dest || dest.xMax() != 5 || dest.merge( src, src ) != &dest || !( src == dest ) ) result = false;
+  for( int i=0; i<N; i++ ){
+    vec_gen_rand( p );
+    d = src.closest( p, &cp );
+    if( d != src.closest( &p, &cp ) || !zIsTol( zVec2DDist( &p, &cp ) - d, 1e-9 ) || src.distanceFromPoint( p ) != src.distanceFromPoint( &p ) ||
+        src.signedDistanceFromPoint( p ) != src.signedDistanceFromPoint( &p ) || src.pointIsInside( p, 1 ) != src.pointIsInside( &p, 1 ) ) result = false;
+  }
+  zAssert( C++::zAABox2D, result );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
@@ -139,5 +159,6 @@ int main(int argc, char *argv[])
   assert_tri2d();
   assert_disk2d();
   assert_ellips2d();
+  assert_aabox2d();
   return 0;
 }

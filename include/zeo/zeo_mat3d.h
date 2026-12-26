@@ -33,22 +33,23 @@ ZDEF_UNION( __ZEO_CLASS_EXPORT, zMat3D ){
   zMat3D(const zMat3D &mat);
   ~zMat3D(){}
   zVec3D &vec(zAxis axis);
+  const zVec3D &vec(zAxis axis) const;
   zMat3D &create(double a11, double a12, double a13, double a21, double a22, double a23, double a31, double a32, double a33);
   zMat3D &create(const zVec3D &v1, const zVec3D &v2, const zVec3D &v3);
-  zMat3D &copy(const zMat3D &m);
+  zMat3D &copy(zMat3D &dest) const;
   zMat3D &zero();
   zMat3D &ident();
-  bool isEqual(const zMat3D &m);
-  bool isIdent();
-  bool isTol(double tol);
-  zVec3D &row(int i, zVec3D &v);
-  zVec3D &col(int i, zVec3D &v);
-  zVec3D row(int i);
-  zVec3D col(int i);
-  zMat3D &transpose(zMat3D &m);
-  zMat3D transpose();
+  bool isEqual(const zMat3D &m) const;
+  bool isIdent() const;
+  bool isTol(double tol) const;
+  zVec3D &row(int i, zVec3D &v) const;
+  zVec3D &col(int i, zVec3D &v) const;
+  zVec3D row(int i) const;
+  zVec3D col(int i) const;
+  zMat3D &transpose(zMat3D &m) const;
+  zMat3D transpose() const;
   zMat3D &transposeDirect();
-  zMat3D operator-();
+  zMat3D operator-() const;
   zMat3D &operator+=(const zMat3D &m);
   zMat3D &operator-=(const zMat3D &m);
   zMat3D &operator*=(double k);
@@ -58,16 +59,16 @@ ZDEF_UNION( __ZEO_CLASS_EXPORT, zMat3D ){
   zMat3D &createTripleprod(const zVec3D &v1, const zVec3D &v2);
   zMat3D &createDoubleOuterprod(const zVec3D &v);
   zMat3D &orthonormalize(zAxis axis1, zAxis axis2);
-  double squareNorm();
-  double norm();
-  double det();
-  zMat3D &inv(zMat3D &m);
-  zMat3D inv();
-  zVec3D mulT(const zVec3D &v);
-  zVec3D mulInv(const zVec3D &v);
-  zMat3D mulT(const zMat3D &m);
-  zMat3D mulInv(const zMat3D &m);
-  zVec6D mulT(const zVec6D &v);
+  double squareNorm() const;
+  double norm() const;
+  double det() const;
+  zMat3D &inv(zMat3D &m) const;
+  zMat3D inv() const;
+  zVec3D mulT(const zVec3D &v) const;
+  zVec3D mulInv(const zVec3D &v) const;
+  zMat3D mulT(const zMat3D &m) const;
+  zMat3D mulInv(const zMat3D &m) const;
+  zVec6D mulT(const zVec6D &v) const;
   zMat3D &rotRoll(double angle);
   zMat3D &rotPitch(double angle);
   zMat3D &rotYaw(double angle);
@@ -77,6 +78,24 @@ ZDEF_UNION( __ZEO_CLASS_EXPORT, zMat3D ){
   zMat3D &rot(const zMat3D &r);
   zMat3D &rotInv(const zMat3D &r);
   zMat3D &rot(const zVec3D &aa);
+  zMat3D &cat(double k, const zMat3D &m);
+  zMat3D &addDyad(const zVec3D &v1, const zVec3D &v2);
+  zMat3D &subDyad(const zVec3D &v1, const zVec3D &v2);
+  zMat3D &symmetrize();
+  bool isSymmetric() const;
+  bool isOrthonormal() const;
+  bool isRightHand() const;
+  zMat3D adj() const;
+  zVec3D toZYX() const;
+  zVec3D toZYZ() const;
+  zVec3D toAA() const;
+  zVec3D error(const zMat3D &m) const;
+  zMat3D &rotCat(const zVec3D &omega, double dt);
+  double eigPower(zVec3D &eigvec, int iter = 0) const;
+  double eigPowerInv(zVec3D &eigvec, int iter = 0) const;
+  bool symEig(zVec3D &eigval, zMat3D &eigbase) const;
+  zVec3D symEigMin() const;
+  int svd(zMat3D &u, zVec3D &sv, zMat3D &v) const;
   /*! \brief 3D zero matrix and identity matrix */
   static const zMat3D zmat3Dzero;
   static const zMat3D zmat3Dident;
@@ -975,6 +994,7 @@ inline zMat3D::zMat3D(double a11, double a12, double a13, double a21, double a22
 inline zMat3D::zMat3D(const zVec3D &v1, const zVec3D &v2, const zVec3D &v3){ _zVec3DCopy( &v1, &this->v[0] ); _zVec3DCopy( &v2, &this->v[1] ); _zVec3DCopy( &v3, &this->v[2] ); }
 inline zMat3D::zMat3D(const zMat3D &mat){ _zMat3DCopy( &mat, this ); }
 inline zVec3D &zMat3D::vec(zAxis axis){ return *zMat3DVec( this, axis ); }
+inline const zVec3D &zMat3D::vec(zAxis axis) const { return *zMat3DVec( this, axis ); }
 inline zMat3D &zMat3D::create(double a11, double a12, double a13, double a21, double a22, double a23, double a31, double a32, double a33){
   _zMat3DCreate( this, a11, a12, a13, a21, a22, a23, a31, a32, a33 );
   return *this;
@@ -985,20 +1005,20 @@ inline zMat3D &zMat3D::create(const zVec3D &v1, const zVec3D &v2, const zVec3D &
   _zVec3DCopy( &v3, &this->v[2] );
   return *this;
 }
-inline zMat3D &zMat3D::copy(const zMat3D &m){ zMat3DCopy( &m, this ); return *this; }
+inline zMat3D &zMat3D::copy(zMat3D &dest) const { zMat3DCopy( this, &dest ); return dest; }
 inline zMat3D &zMat3D::zero(){ zMat3DZero( this ); return *this; }
 inline zMat3D &zMat3D::ident(){ zMat3DIdent( this ); return *this; }
-inline bool zMat3D::isEqual(const zMat3D &m){ return _zMat3DEqual( this, &m ); }
-inline bool zMat3D::isIdent(){ return _zMat3DIsIdent( this ); }
-inline bool zMat3D::isTol(double tol=zTOL){ return _zMat3DIsTol( this, tol ); }
-inline zVec3D &zMat3D::row(int i, zVec3D &v){ _zMat3DRow( this, i, &v ); return v; }
-inline zVec3D &zMat3D::col(int i, zVec3D &v){ zMat3DCol( this, i, &v ); return v; }
-inline zVec3D zMat3D::row(int i){ zVec3D v; _zMat3DRow( this, i, &v ); return v; }
-inline zVec3D zMat3D::col(int i){ return *zMat3DVec( this, i ); }
-inline zMat3D &zMat3D::transpose(zMat3D &m){ _zMat3DT( this, &m ); return m; }
-inline zMat3D zMat3D::transpose(){ zMat3D m; _zMat3DT( this, &m ); return m; }
+inline bool zMat3D::isEqual(const zMat3D &m) const { return _zMat3DEqual( this, &m ); }
+inline bool zMat3D::isIdent() const { return _zMat3DIsIdent( this ); }
+inline bool zMat3D::isTol(double tol=zTOL) const { return _zMat3DIsTol( this, tol ); }
+inline zVec3D &zMat3D::row(int i, zVec3D &v) const { _zMat3DRow( this, i, &v ); return v; }
+inline zVec3D &zMat3D::col(int i, zVec3D &v) const { zMat3DCol( this, i, &v ); return v; }
+inline zVec3D zMat3D::row(int i) const { zVec3D v; _zMat3DRow( this, i, &v ); return v; }
+inline zVec3D zMat3D::col(int i) const { return *zMat3DVec( this, i ); }
+inline zMat3D &zMat3D::transpose(zMat3D &m) const { _zMat3DT( this, &m ); return m; }
+inline zMat3D zMat3D::transpose() const { zMat3D m; _zMat3DT( this, &m ); return m; }
 inline zMat3D &zMat3D::transposeDirect(){ _zMat3DTDRC( this ); return *this; }
-inline zMat3D zMat3D::operator-(){ zMat3D ret; _zMat3DRev( this, &ret ); return ret; }
+inline zMat3D zMat3D::operator-() const { zMat3D ret; _zMat3DRev( this, &ret ); return ret; }
 inline zMat3D &zMat3D::operator+=(const zMat3D &m){ _zMat3DAddDRC( this, &m ); return *this; }
 inline zMat3D &zMat3D::operator-=(const zMat3D &m){ _zMat3DSubDRC( this, &m ); return *this; }
 inline zMat3D &zMat3D::operator*=(double k){ _zMat3DMulDRC( this, k ); return *this; }
@@ -1008,16 +1028,16 @@ inline zMat3D &zMat3D::createOuterprod(const zVec3D &v){ _zVec3DOuterProdToMat3D
 inline zMat3D &zMat3D::createTripleprod(const zVec3D &v1, const zVec3D &v2){ _zVec3DTripleProdToMat3D( &v1, &v2, this ); return *this; }
 inline zMat3D &zMat3D::createDoubleOuterprod(const zVec3D &v){ _zVec3DDoubleOuterProdToMat3D( &v, this ); return *this; }
 inline zMat3D &zMat3D::orthonormalize(zAxis axis1, zAxis axis2){ zMat3DOrthonormalizeDRC( this, axis1, axis2 ); return *this; }
-inline double zMat3D::squareNorm(){ return _zMat3DSqrNorm( this ); }
-inline double zMat3D::norm(){ return _zMat3DNorm( this ); }
-inline double zMat3D::det(){ return _zMat3DDet( this ); }
-inline zMat3D &zMat3D::inv(zMat3D &m){ zMat3DInv( this, &m ); return m; }
-inline zMat3D zMat3D::inv(){ zMat3D m; zMat3DInv( this, &m ); return m; }
-inline zVec3D zMat3D::mulT(const zVec3D &v){ zVec3D mv; _zMulMat3DTVec3D( this, &v, &mv ); return mv; }
-inline zVec3D zMat3D::mulInv(const zVec3D &v){ zVec3D mv; zMulInvMat3DVec3D( this, &v, &mv ); return mv; }
-inline zMat3D zMat3D::mulT(const zMat3D &m){ zMat3D mm; zMulMat3DTMat3D( this, &m, &mm ); return mm; }
-inline zMat3D zMat3D::mulInv(const zMat3D &m){ zMat3D mm; zMulInvMat3DMat3D( this, &m, &mm ); return mm; }
-inline zVec6D zMat3D::mulT(const zVec6D &v){ zVec6D mv; zMulMat3DVec6D( this, &v, &mv ); return mv; }
+inline double zMat3D::squareNorm() const { return _zMat3DSqrNorm( this ); }
+inline double zMat3D::norm() const { return _zMat3DNorm( this ); }
+inline double zMat3D::det() const { return _zMat3DDet( this ); }
+inline zMat3D &zMat3D::inv(zMat3D &m) const { zMat3DInv( this, &m ); return m; }
+inline zMat3D zMat3D::inv() const { zMat3D m; zMat3DInv( this, &m ); return m; }
+inline zVec3D zMat3D::mulT(const zVec3D &v) const { zVec3D mv; _zMulMat3DTVec3D( this, &v, &mv ); return mv; }
+inline zVec3D zMat3D::mulInv(const zVec3D &v) const { zVec3D mv; zMulInvMat3DVec3D( this, &v, &mv ); return mv; }
+inline zMat3D zMat3D::mulT(const zMat3D &m) const { zMat3D mm; zMulMat3DTMat3D( this, &m, &mm ); return mm; }
+inline zMat3D zMat3D::mulInv(const zMat3D &m) const { zMat3D mm; zMulInvMat3DMat3D( this, &m, &mm ); return mm; }
+inline zVec6D zMat3D::mulT(const zVec6D &v) const { zVec6D mv; zMulMat3DTVec6D( this, &v, &mv ); return mv; }
 inline zMat3D &zMat3D::rotRoll(double angle){ return *zMat3DRotRollDRC( this, angle ); }
 inline zMat3D &zMat3D::rotPitch(double angle){ return *zMat3DRotPitchDRC( this, angle ); }
 inline zMat3D &zMat3D::rotYaw(double angle){ return *zMat3DRotYawDRC( this, angle ); }
@@ -1027,6 +1047,24 @@ inline zMat3D &zMat3D::createFromAA(const zVec3D &aa){ return *zMat3DFromAA( thi
 inline zMat3D &zMat3D::rot(const zMat3D &r){ return *zRotMat3DDRC( &r, this ); }
 inline zMat3D &zMat3D::rotInv(const zMat3D &r){ return *zRotMat3DInvDRC( &r, this ); }
 inline zMat3D &zMat3D::rot(const zVec3D &aa){ return *zMat3DRotDRC( this, &aa ); }
+inline zMat3D &zMat3D::cat(double k, const zMat3D &m){ zMat3DCatDRC( this, k, &m ); return *this; }
+inline zMat3D &zMat3D::addDyad(const zVec3D &v1, const zVec3D &v2){ zMat3DAddDyad( this, &v1, &v2 ); return *this; }
+inline zMat3D &zMat3D::subDyad(const zVec3D &v1, const zVec3D &v2){ zMat3DSubDyad( this, &v1, &v2 ); return *this; }
+inline zMat3D &zMat3D::symmetrize(){ zMat3DSymmetrizeDRC( this ); return *this; }
+inline bool zMat3D::isSymmetric() const { return zMat3DIsSymmetric( this ); }
+inline bool zMat3D::isOrthonormal() const { return zMat3DIsOrthonormal( this ); }
+inline bool zMat3D::isRightHand() const { return zMat3DIsRightHand( this ); }
+inline zMat3D zMat3D::adj() const { zMat3D m; zMat3DAdj( this, &m ); return m; }
+inline zVec3D zMat3D::toZYX() const { zVec3D angle; zMat3DToZYX( this, &angle ); return angle; }
+inline zVec3D zMat3D::toZYZ() const { zVec3D angle; zMat3DToZYZ( this, &angle ); return angle; }
+inline zVec3D zMat3D::toAA() const { zVec3D aa; zMat3DToAA( this, &aa ); return aa; }
+inline zVec3D zMat3D::error(const zMat3D &m) const { zVec3D err; zMat3DError( this, &m, &err ); return err; }
+inline zMat3D &zMat3D::rotCat(const zVec3D &omega, double dt){ const zMat3D m( *this ); zMat3DRotCat( &m, &omega, dt, this ); return *this; }
+inline double zMat3D::eigPower(zVec3D &eigvec, int iter) const { return zMat3DEigPower( this, &eigvec, iter ); }
+inline double zMat3D::eigPowerInv(zVec3D &eigvec, int iter) const { return zMat3DEigPowerInv( this, &eigvec, iter ); }
+inline bool zMat3D::symEig(zVec3D &eigval, zMat3D &eigbase) const { return zMat3DSymEig( this, &eigval, &eigbase ); }
+inline zVec3D zMat3D::symEigMin() const { zVec3D eig; zMat3DSymEigMin( this, &eig ); return eig; }
+inline int zMat3D::svd(zMat3D &u, zVec3D &sv, zMat3D &v) const { return zMat3DSVD( this, &u, &sv, &v ); }
 
 inline zMat3D operator+(const zMat3D &m1, const zMat3D &m2){ zMat3D ret; _zMat3DAdd( &m1, &m2, &ret ); return ret; }
 inline zMat3D operator-(const zMat3D &m1, const zMat3D &m2){ zMat3D ret; _zMat3DSub( &m1, &m2, &ret ); return ret; }

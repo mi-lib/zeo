@@ -61,8 +61,10 @@ __ZEO_EXPORT zShape3D *zShape3DSphereCreate(zShape3D *shape, const zVec3D *cente
 __END_DECLS
 
 #ifdef __cplusplus
-inline zShape3D *zShape3D::createSphere(const zVec3D *center, double radius, int div){ zShape3D shape; return zShape3DSphereCreate( &shape, center, radius, div ) ? move( shape ) : NULL; }
-inline zShape3D *zShape3D::createSphere(const zVec3D &center, double radius, int div){ zShape3D shape; return zShape3DSphereCreate( &shape, &center, radius, div ) ? move( shape ) : NULL; }
+inline zSphere3D *zSphere3D::fit(zVec3DData *data){ return zSphere3DFit( this, data ); }
+inline zSphere3D *zSphere3D::fit(zVec3DData &data){ return zSphere3DFit( this, &data ); }
+inline zShape3D *zShape3D::createSphere(const zVec3D *center, double radius, int div){ zShape3D shape; return zShape3DSphereCreate( &shape, center, radius, div ) ? shape.moveto( *this ) : NULL; }
+inline zShape3D *zShape3D::createSphere(const zVec3D &center, double radius, int div){ zShape3D shape; return zShape3DSphereCreate( &shape, &center, radius, div ) ? shape.moveto( *this ) : NULL; }
 #endif /* __cplusplus */
 
 #endif /* __ZEO_SHAPE3D_SPHERE_H__ */

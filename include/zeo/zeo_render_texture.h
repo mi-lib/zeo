@@ -22,8 +22,8 @@ enum{
  * and the destructor destroys the texture. It throws std::invalid_argument if \a nc or \a nt is not
  * positive, and std::bad_alloc if it fails to allocate memory. A texture cannot be copied, while it can
  * be moved and cloned. The methods return the same with the corresponding functions, where alloc() frees
- * the previous coordinates and faces in advance, clone() and fromZTK() destroy the previous texture in
- * advance, and init() does not free anything.
+ * the previous coordinates and faces in advance, fromZTK() destroys the previous texture in advance,
+ * clone() destroys that of the given destination in advance, and init() does not free anything.
  * \note
  * An array of textures does not destroy the textures in it. See zMultiShape3DDestroy().
  */
@@ -48,8 +48,8 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zTexture ){
   zTexture *init();
   zTexture *alloc(int nc, int nt);
   void destroy();
-  zTexture *clone(const zTexture *org);
-  zTexture *clone(const zTexture &org);
+  zTexture *clone(zTexture *dest) const;
+  zTexture *clone(zTexture &dest) const;
   int coordNum() const;
   int faceNum() const;
   zVec2D *setCoord(int i, double u, double v);
@@ -170,8 +170,8 @@ inline zTexture::zTexture(zTexture &&src) noexcept : zTexture(){
   id_bump = src.id_bump;
   type = src.type;
   filename = src.filename;
-  zArrayMove( &src.coord, &coord );
-  zArrayMove( &src.face, &face );
+  zArrayMoveTo( &src.coord, &coord );
+  zArrayMoveTo( &src.face, &face );
   width = src.width;
   height = src.height;
   depth = src.depth;
@@ -185,12 +185,12 @@ inline zTexture *zTexture::alloc(int nc, int nt){
   return zTextureAlloc( this, nc, nt );
 }
 inline void zTexture::destroy(){ zTextureDestroy( this ); }
-inline zTexture *zTexture::clone(const zTexture *org){
-  if( org == this ) return this;
-  zTextureDestroy( this );
-  return zTextureClone( org, this );
+inline zTexture *zTexture::clone(zTexture *dest) const {
+  if( dest == this ) return dest;
+  zTextureDestroy( dest );
+  return zTextureClone( this, dest );
 }
-inline zTexture *zTexture::clone(const zTexture &org){ return clone( &org ); }
+inline zTexture *zTexture::clone(zTexture &dest) const { return clone( &dest ); }
 inline int zTexture::coordNum() const { return zTextureCoordNum( this ); }
 inline int zTexture::faceNum() const { return zTextureFaceNum( this ); }
 inline zVec2D *zTexture::setCoord(int i, double u, double v){ return zTextureSetCoord( this, i, u, v ); }

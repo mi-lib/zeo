@@ -24,12 +24,12 @@ ZDEF_UNION( __ZEO_CLASS_EXPORT, zVec3D ){
   ~zVec3D(){}
   zVec3D &create(double x, double y, double z);
   zVec3D &createPolar(double r, double theta, double phi);
-  zVec3D &copy(const zVec3D &src);
+  zVec3D &copy(zVec3D &dest) const;
   zVec3D &zero();
-  bool isEqual(const zVec3D &v);
-  bool isTol(double tol);
-  bool isNan();
-  zVec3D operator-();
+  bool isEqual(const zVec3D &v) const;
+  bool isTol(double tol) const;
+  bool isNan() const;
+  zVec3D operator-() const;
   zVec3D &operator+=(const zVec3D &v);
   zVec3D &operator-=(const zVec3D &v);
   zVec3D &operator*=(double k);
@@ -44,9 +44,25 @@ ZDEF_UNION( __ZEO_CLASS_EXPORT, zVec3D ){
   zVec3D &amp(const zVec3D &v);
   zVec3D &dem(const zVec3D &v);
   zVec3D &cat(double k, const zVec3D &v);
-  double sqrNorm();
-  double norm();
+  double sqrNorm() const;
+  double norm() const;
   zVec3D &normalize();
+  double innerProd(const zVec3D &v) const;
+  zVec3D outerProd(const zVec3D &v) const;
+  double outerProdNorm(const zVec3D &v) const;
+  double grassmannProd(const zVec3D &v1, const zVec3D &v2) const;
+  zVec3D tripleProd(const zVec3D &v1, const zVec3D &v2) const;
+  double sqrDist(const zVec3D &v) const;
+  double dist(const zVec3D &v) const;
+  zVec3D interDiv(const zVec3D &v, double ratio) const;
+  zVec3D mid(const zVec3D &v) const;
+  double angle(const zVec3D &v) const;
+  double angle(const zVec3D &v, const zVec3D &n) const;
+  zVec3D proj(const zVec3D &n) const;
+  zVec3D orthogonalize(const zVec3D &n) const;
+  zVec3D orthonormal() const;
+  bool orthoSpace(zVec3D &v1, zVec3D &v2) const;
+  zVec3D &rot(const zVec3D &aa);
   /*! \brief 3D zero vector and unit vectors */
   static const zVec3D zvec3Dzero;
   static const zVec3D zvec3Dx;
@@ -686,12 +702,12 @@ inline zVec3D::zVec3D(double _x, double _y, double _z){ _zVec3DCreate( this, _x,
 inline zVec3D::zVec3D(const zVec3D &vec){ _zVec3DCopy( &vec, this ); }
 inline zVec3D &zVec3D::create(double x, double y, double z){ _zVec3DCreate( this, x, y, z ); return *this; }
 inline zVec3D &zVec3D::createPolar(double r, double theta, double phi){ zVec3DCreatePolar( this, r, theta, phi ); return *this; }
-inline zVec3D &zVec3D::copy(const zVec3D &src){ zVec3DCopy( &src, this ); return *this; }
+inline zVec3D &zVec3D::copy(zVec3D &dest) const { zVec3DCopy( this, &dest ); return dest; }
 inline zVec3D &zVec3D::zero(){ _zVec3DZero( this ); return *this; }
-inline bool zVec3D::isEqual(const zVec3D &v){ return _zVec3DEqual( this, &v ); }
-inline bool zVec3D::isTol(double tol=zTOL){ return _zVec3DIsTol( this, tol ); }
-inline bool zVec3D::isNan(){ return zVec3DIsNan( this ); }
-inline zVec3D zVec3D::operator-(){ zVec3D ret; _zVec3DRev( this, &ret ); return ret; }
+inline bool zVec3D::isEqual(const zVec3D &v) const { return _zVec3DEqual( this, &v ); }
+inline bool zVec3D::isTol(double tol=zTOL) const { return _zVec3DIsTol( this, tol ); }
+inline bool zVec3D::isNan() const { return zVec3DIsNan( this ); }
+inline zVec3D zVec3D::operator-() const { zVec3D ret; _zVec3DRev( this, &ret ); return ret; }
 inline zVec3D &zVec3D::operator+=(const zVec3D &v){ _zVec3DAddDRC( this, &v ); return *this; }
 inline zVec3D &zVec3D::operator-=(const zVec3D &v){ _zVec3DSubDRC( this, &v ); return *this; }
 inline zVec3D &zVec3D::operator*=(double k){ _zVec3DMulDRC( this, k ); return *this; }
@@ -706,9 +722,25 @@ inline zVec3D &zVec3D::div(double k){ zVec3DDivDRC( this, k ); return *this; }
 inline zVec3D &zVec3D::amp(const zVec3D &v){ _zVec3DAmpDRC( this, &v ); return *this; }
 inline zVec3D &zVec3D::dem(const zVec3D &v){ _zVec3DDemDRC( this, &v ); return *this; }
 inline zVec3D &zVec3D::cat(double k, const zVec3D &v){ _zVec3DCatDRC( this, k, &v ); return *this; }
-inline double zVec3D::sqrNorm(){ return _zVec3DSqrNorm( this ); }
-inline double zVec3D::norm(){ return sqrt( sqrNorm() ); }
+inline double zVec3D::sqrNorm() const { return _zVec3DSqrNorm( this ); }
+inline double zVec3D::norm() const { return sqrt( sqrNorm() ); }
 inline zVec3D &zVec3D::normalize(){ zVec3DNormalizeNCDRC( this ); return *this; }
+inline double zVec3D::innerProd(const zVec3D &v) const { return _zVec3DInnerProd( this, &v ); }
+inline zVec3D zVec3D::outerProd(const zVec3D &v) const { zVec3D ret; _zVec3DOuterProd( this, &v, &ret ); return ret; }
+inline double zVec3D::outerProdNorm(const zVec3D &v) const { return zVec3DOuterProdNorm( this, &v ); }
+inline double zVec3D::grassmannProd(const zVec3D &v1, const zVec3D &v2) const { return zVec3DGrassmannProd( this, &v1, &v2 ); }
+inline zVec3D zVec3D::tripleProd(const zVec3D &v1, const zVec3D &v2) const { zVec3D ret; zVec3DTripleProd( this, &v1, &v2, &ret ); return ret; }
+inline double zVec3D::sqrDist(const zVec3D &v) const { return zVec3DSqrDist( this, &v ); }
+inline double zVec3D::dist(const zVec3D &v) const { return zVec3DDist( this, &v ); }
+inline zVec3D zVec3D::interDiv(const zVec3D &v, double ratio) const { zVec3D ret; zVec3DInterDiv( this, &v, ratio, &ret ); return ret; }
+inline zVec3D zVec3D::mid(const zVec3D &v) const { zVec3D ret; zVec3DMid( this, &v, &ret ); return ret; }
+inline double zVec3D::angle(const zVec3D &v) const { return zVec3DAngle( this, &v, NULL ); }
+inline double zVec3D::angle(const zVec3D &v, const zVec3D &n) const { return zVec3DAngle( this, &v, &n ); }
+inline zVec3D zVec3D::proj(const zVec3D &n) const { zVec3D ret; zVec3DProj( this, &n, &ret ); return ret; }
+inline zVec3D zVec3D::orthogonalize(const zVec3D &n) const { zVec3D ret; zVec3DOrthogonalize( this, &n, &ret ); return ret; }
+inline zVec3D zVec3D::orthonormal() const { zVec3D ret; zVec3DOrthonormal( this, &ret ); return ret; }
+inline bool zVec3D::orthoSpace(zVec3D &v1, zVec3D &v2) const { return zVec3DOrthoSpace( this, &v1, &v2 ); }
+inline zVec3D &zVec3D::rot(const zVec3D &aa){ const zVec3D v( *this ), r( aa ); zVec3DRot( &v, &r, this ); return *this; }
 
 inline zVec3D operator+(const zVec3D &v1, const zVec3D &v2){ zVec3D ret; _zVec3DAdd( &v1, &v2, &ret ); return ret; }
 inline zVec3D operator-(const zVec3D &v1, const zVec3D &v2){ zVec3D ret; _zVec3DSub( &v1, &v2, &ret ); return ret; }

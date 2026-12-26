@@ -94,7 +94,7 @@ void assert_texture_clone()
   {
     zTexture org( COORD_NUM, FACE_NUM );
     texture_set( org );
-    cln.clone( org );
+    org.clone( cln );
   } /* org is destroyed */
   zAssert( C++::zTexture::clone, texture_check( cln ) );
   zAssert( C++::zTexture::clone (itself), cln.clone( cln ) == &cln && texture_check( cln ) );

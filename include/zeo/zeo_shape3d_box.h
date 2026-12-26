@@ -61,12 +61,12 @@ __ZEO_EXPORT zShape3D *zShape3DBoxCreateFromAABox(zShape3D *shape, const zAABox3
 __END_DECLS
 
 #ifdef __cplusplus
-inline zShape3D *zShape3D::createBox(const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, double depth, double width, double height){ zShape3D shape; return zShape3DBoxCreate( &shape, center, ax, ay, az, depth, width, height ) ? move( shape ) : NULL; }
-inline zShape3D *zShape3D::createBox(const zVec3D &center, const zVec3D &ax, const zVec3D &ay, const zVec3D &az, double depth, double width, double height){ zShape3D shape; return zShape3DBoxCreate( &shape, &center, &ax, &ay, &az, depth, width, height ) ? move( shape ) : NULL; }
-inline zShape3D *zShape3D::createBox(const zVec3D *center, double depth, double width, double height){ zShape3D shape; return zShape3DBoxCreateAlign( &shape, center, depth, width, height ) ? move( shape ) : NULL; }
-inline zShape3D *zShape3D::createBox(const zVec3D &center, double depth, double width, double height){ zShape3D shape; return zShape3DBoxCreateAlign( &shape, &center, depth, width, height ) ? move( shape ) : NULL; }
-inline zShape3D *zShape3D::createBox(const zAABox3D *aabox){ zShape3D shape; return zShape3DBoxCreateFromAABox( &shape, aabox ) ? move( shape ) : NULL; }
-inline zShape3D *zShape3D::createBox(const zAABox3D &aabox){ zShape3D shape; return zShape3DBoxCreateFromAABox( &shape, &aabox ) ? move( shape ) : NULL; }
+inline zShape3D *zShape3D::createBox(const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, double depth, double width, double height){ zShape3D shape; return zShape3DBoxCreate( &shape, center, ax, ay, az, depth, width, height ) ? shape.moveto( *this ) : NULL; }
+inline zShape3D *zShape3D::createBox(const zVec3D &center, const zVec3D &ax, const zVec3D &ay, const zVec3D &az, double depth, double width, double height){ zShape3D shape; return zShape3DBoxCreate( &shape, &center, &ax, &ay, &az, depth, width, height ) ? shape.moveto( *this ) : NULL; }
+inline zShape3D *zShape3D::createBox(const zVec3D *center, double depth, double width, double height){ zShape3D shape; return zShape3DBoxCreateAlign( &shape, center, depth, width, height ) ? shape.moveto( *this ) : NULL; }
+inline zShape3D *zShape3D::createBox(const zVec3D &center, double depth, double width, double height){ zShape3D shape; return zShape3DBoxCreateAlign( &shape, &center, depth, width, height ) ? shape.moveto( *this ) : NULL; }
+inline zShape3D *zShape3D::createBox(const zAABox3D *aabox){ zShape3D shape; return zShape3DBoxCreateFromAABox( &shape, aabox ) ? shape.moveto( *this ) : NULL; }
+inline zShape3D *zShape3D::createBox(const zAABox3D &aabox){ zShape3D shape; return zShape3DBoxCreateFromAABox( &shape, &aabox ) ? shape.moveto( *this ) : NULL; }
 #endif /* __cplusplus */
 
 #endif /* __ZEO_SHAPE3D_BOX_H__ */
