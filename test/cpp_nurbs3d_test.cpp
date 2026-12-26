@@ -1,0 +1,165 @@
+#include <zeo/zeo_nurbs3d_shape.h>
+#include <type_traits>
+
+#define TEST_FILE "cpp_nurbs3d_test.ztk"
+
+void create_surface(zNURBS3D &nurbs)
+{
+  nurbs.alloc( 5, 6, 2, 3 );
+  for( int i=0; i<nurbs.cpNum(0); i++ )
+    for( int j=0; j<nurbs.cpNum(1); j++ ){
+      nurbs.setCP( i, j, zVec3D{ (double)i, (double)j, zRandF(-1,1) } );
+      nurbs.setWeight( i, j, zRandF(0.5,2) );
+    }
+}
+
+bool equal(const zNURBS3D &n1, const zNURBS3D &n2)
+{
+  if( n1.cpNum(0) != n2.cpNum(0) || n1.cpNum(1) != n2.cpNum(1) || n1.order(0) != n2.order(0) || n1.order(1) != n2.order(1) ) return false;
+  for( int i=0; i<n1.cpNum(0); i++ )
+    for( int j=0; j<n1.cpNum(1); j++ )
+      if( zVec3DDist( n1.cp(i,j), n2.cp(i,j) ) > 1.0e-9 || fabs( n1.weight(i,j) - n2.weight(i,j) ) > 1.0e-9 ) return false;
+  return true;
+}
+
+void assert_class(void)
+{
+  zNURBS3D src, org;
+  create_surface( src );
+  org.clone( src );
+  zVec3D *cp = src.cp( 0, 0 );
+  zNURBS3D moved( std::move( src ) );
+  bool result = moved.cp(0,0) == cp && equal( moved, org ) && src.cpNum(0) == 0 && !src.param[0].knot && !src.cpnet.buf;
+  zNURBS3D dest;
+  create_surface( dest );
+  dest = std::move( moved );
+  zAssert( C++::zNURBS3D (copy/move), result && dest.cp(0,0) == cp && equal( dest, org ) && moved.cpNum(0) == 0 &&
+    !std::is_copy_constructible<zNURBS3D>::value && !std::is_copy_assignable<zNURBS3D>::value &&
+    std::is_nothrow_move_constructible<zNURBS3D>::value && std::is_nothrow_move_assignable<zNURBS3D>::value );
+}
+
+void assert_create(void)
+{
+  zNURBS3D src, dest;
+
+  create_surface( src );
+  create_surface( src ); /* allocated again */
+  zEchoOff();
+  bool result = !src.alloc( 2, 2, 3, 3 ) && src.cpNum(0) == 5; /* the contents are kept if it fails */
+  zEchoOn();
+  zAssert( C++::zNURBS3D::alloc, result );
+
+  result = dest.clone( src ) == &dest && dest.clone( &src ) == &dest && equal( src, dest ) && dest.clone( dest ) == &dest && equal( src, dest );
+  zAssert( C++::zNURBS3D::clone, result );
+
+  result = dest.mirror( src, zX ) == &dest && dest.cp(0,0)->e[zX] == -src.cp(4,0)->e[zX] &&
+    dest.mirror( dest, zX ) == &dest && equal( src, dest ) && dest.mirror( &src ) == &dest && dest.cp(0,1)->e[zY] == -src.cp(4,1)->e[zY];
+  zAssert( C++::zNURBS3D::mirror, result );
+
+  zFrame3D f;
+  zFrame3DFromPosZYX( &f, 1, 2, 3, 0.4, 0.5, 0.6 );
+  result = dest.xform( src, f ) == &dest && !equal( src, dest ) && dest.xformInv( dest, f ) == &dest && equal( src, dest ) &&
+    dest.xform( &src, &f ) == &dest && dest.xformInv( &dest, &f ) == &dest && equal( src, dest );
+  zAssert( C++::zNURBS3D::xform + xformInv, result );
+}
+
+void assert_property(void)
+{
+  zNURBS3D surface, curve;
+
+  create_surface( surface );
+  surface.setSlice( 10, 20 );
+  surface.setKnot( 0, 3, 1.25 );
+  surface.knotScale( 1, 2, 4 );
+  bool result = surface.order(0) == 2 && surface.order(1) == 3 && surface.knotNum(0) == 8 && surface.knotNum(1) == 10 &&
+    surface.slice(0) == 10 && surface.slice(1) == 20 && surface.knot(0,3) == 1.25 &&
+    surface.knotS(1) == 2 && surface.knotE(1) == 4 && surface.knotSlice(1,10) == 3;
+  surface.knotNormalize( 1 );
+  zAssert( C++::zNURBS3D (properties of surface), result && surface.knotS(1) == 0 && surface.knotE(1) == 1 );
+
+  result = curve.alloc( 5, 2 ) == &curve && curve.cpNum() == 5 && curve.cpNum(0) == 1 && curve.order() == 2 && curve.knotNum() == 8;
+  for( int j=0; j<5; j++ ) curve.setCP( j, zVec3D{ (double)j, (double)(j*j), 0 } );
+  curve.setCP( 4, ZVEC3DX );
+  curve.setWeight( 2, 3 );
+  curve.setKnot( 3, 1.25 );
+  curve.setSlice( 50 );
+  result = result && curve.cp(3)->e[zY] == 9 && curve.weight(2) == 3 && curve.weight(1) == 1 && curve.knot(3) == 1.25 && curve.slice() == 50;
+  curve.knotNormalize();
+  result = result && curve.knotS() == 0 && curve.knotE() == 1;
+  curve.knotScale( 1, 3 );
+  result = result && curve.knotS() == 1 && curve.knotE() == 3 && curve.knotSlice(25) == 2;
+  zVec3D p, t, d{ -2, -9, 0 };
+  zVec3DNormalizeDRC( &d, 0 );
+  zAssert( C++::zNURBS3D (curve), result && curve.vec( curve.knotS(), &p ) == &p && zVec3DDist( &p, curve.cp(0) ) < zTOL &&
+    curve.vecTan( curve.knotE(), &p, &t ) == &p && zVec3DDist( &p, ZVEC3DX ) < zTOL && zVec3DDist( &t, &d ) < 1.0e-9 );
+}
+
+void assert_geometry(void)
+{
+  zNURBS3D nurbs;
+  zSphere3D sphere;
+  const zVec3D center{ 1, 2, 3 }, in{ 1.5, 2, 3 }, out{ 4, 2, 3 }, cp_ans{ 2, 2, 3 };
+  zVec3D p, q, n, t1, t2, cp;
+  double u, v;
+
+  zSphere3DCreate( &sphere, &center, 1, 0 );
+  zNURBS3DSphere( &nurbs, &sphere );
+  zAssert( C++::zNURBS3D::vec, nurbs.vec( 0.1, 0.3, &p ) == &p && fabs( zVec3DDist( &p, &center ) - 1 ) < 1.0e-9 );
+  bool result = nurbs.vecTSpace( 0.1, 0.3, &q, &n, &t1, &t2 ) == &q && zVec3DDist( &p, &q ) < 1.0e-9;
+  zVec3DSub( &p, &center, &q );
+  result = result && zVec3DDist( &n, &q ) < 1.0e-9;
+  result = result && nurbs.vecNorm( 0.1, 0.3, &p, &q ) == &p && zVec3DDist( &n, &q ) < zTOL;
+  result = result && nurbs.vecTan( 0.1, 0.3, &p, &q, &cp ) == &p && zVec3DDist( &t1, &q ) < zTOL && zVec3DDist( &t2, &cp ) < zTOL;
+  zAssert( C++::zNURBS3D::vecTSpace + vecNorm + vecTan, result );
+  result = fabs( nurbs.closest( out, &cp, &u, &v ) - 2 ) < 1.0e-6 && zVec3DDist( &cp, &cp_ans ) < 1.0e-6 &&
+    nurbs.vec( u, v, &p ) && zVec3DDist( &p, &cp ) < zTOL && fabs( nurbs.closest( &out, &cp ) - 2 ) < 1.0e-6;
+  zAssert( C++::zNURBS3D::closest, result );
+  zAssert( C++::zNURBS3D (distance), fabs( nurbs.distanceFromPoint( in ) - 0.5 ) < 1.0e-6 && nurbs.distanceFromPoint( &in ) == nurbs.distanceFromPoint( in ) &&
+    fabs( nurbs.signedDistanceFromPoint( in ) + 0.5 ) < 1.0e-6 && nurbs.signedDistanceFromPoint( &out ) > 0 &&
+    nurbs.pointIsInside( in ) && !nurbs.pointIsInside( &out ) && nurbs.pointIsInside( out, 2.1 ) );
+  zPH3D ph;
+  nurbs.setSlice( 40, 20 );
+  result = nurbs.toPH( &ph ) == &ph && nurbs.toPH( &ph ) == &ph; /* the previous polyhedron is destroyed */
+  zAssert( C++::zNURBS3D::toPH, result && fabs( zPH3DVolume(&ph) / zSphere3DVolume(&sphere) - 1 ) < 0.03 );
+}
+
+void assert_ztk(void)
+{
+  zNURBS3D src, dest;
+  ZTK ztk;
+  FILE *fp;
+
+  create_surface( src );
+  create_surface( dest );
+  fp = fopen( TEST_FILE, "w" );
+  fprintf( fp, "[nurbs]\n" );
+  src.fprintZTK( fp );
+  fclose( fp );
+  ZTKInit( &ztk );
+  ZTKParse( &ztk, TEST_FILE );
+  ZTKTagRewind( &ztk );
+  zAssert( C++::zNURBS3D::fprintZTK + fromZTK, dest.fromZTK( &ztk ) == &dest && equal( src, dest ) );
+  ZTKDestroy( &ztk );
+  remove( TEST_FILE );
+}
+
+void assert_empty(void)
+{
+  const zNURBS3D nurbs;
+  const zVec3D p{ 0, 0, 0 };
+  zVec3D cp;
+
+  zAssert( C++::zNURBS3D (empty), nurbs.cpNum(0) == 0 && nurbs.cpNum() == 0 && !nurbs.vec( 0, 0, &cp ) && nurbs.closest( p, &cp ) == HUGE_VAL && !nurbs.pointIsInside( p ) );
+}
+
+int main(void)
+{
+  zRandInit();
+  assert_class();
+  assert_create();
+  assert_property();
+  assert_geometry();
+  assert_ztk();
+  assert_empty();
+  return 0;
+}

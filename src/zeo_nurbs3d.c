@@ -6,19 +6,25 @@
 
 #include <zeo/zeo_nurbs3d.h>
 
+/* check if a NURBS curve / surface is empty. */
+static bool _zNURBS3DIsEmpty(const zNURBS3D *nurbs)
+{
+  return !nurbs->param[0].knot || !nurbs->param[1].knot || !zArray2Buf(&nurbs->cpnet);
+}
+
 /* allocate a NURBS curve / surface. */
 bool zNURBS3DAlloc(zNURBS3D *nurbs, int size1, int size2, int order1, int order2)
 {
   int i, j;
 
-  if( size1 <= order1 || size2 <= order2 ){
+  zNURBS3DInit( nurbs );
+  if( order1 < 0 || order2 < 0 || size1 <= order1 || size2 <= order2 ){
     ZRUNERROR( ZEO_ERR_NURBS_INVALID_ORDER );
     return false;
   }
   if( !zBSplineParamAlloc( &nurbs->param[0], order1, size1, 0 ) ||
       !zBSplineParamAlloc( &nurbs->param[1], order2, size2, 0 ) ){
-    zBSplineParamFree( &nurbs->param[0] );
-    zBSplineParamFree( &nurbs->param[1] );
+    zNURBS3DDestroy( nurbs );
     return false;
   }
   zArray2Alloc( &nurbs->cpnet, zNURBS3DCPCell, size1, size2 );
@@ -79,15 +85,28 @@ zNURBS3D *zNURBS3DClone(const zNURBS3D *src, zNURBS3D *dest)
   return zNURBS3DCopy( src, dest );
 }
 
-/* mirror a NURBS curve / surface about specified axis. */
+/* mirror a NURBS curve / surface about specified axis.
+ * The direction of the first parameter is reversed, since otherwise the normal vectors are directed to
+ * the opposite side. A curve is not affected by it, since it has only one control point in the axis. */
 zNURBS3D *zNURBS3DMirror(const zNURBS3D *src, zNURBS3D *dest, zAxis axis)
 {
-  int i, j;
+  int i, j, n;
 
-  if( !zNURBS3DCopy( src, dest ) ) return NULL;
-  for( i=0; i<zNURBS3DCPNum(dest,0); i++ )
-    for( j=0; j<zNURBS3DCPNum(dest,1); j++ )
+  if( axis != zX && axis != zY && axis != zZ ){
+    ZRUNERROR( ZEO_ERR_INVALID_AXIS, axis );
+    return NULL;
+  }
+  if( !zNURBS3DClone( src, dest ) ) return NULL;
+  n = zNURBS3DKnotNum(src,0);
+  for( i=0; i<n; i++ )
+    zNURBS3DSetKnot( dest, 0, i, zNURBS3DKnot(src,0,0) + zNURBS3DKnot(src,0,n-1) - zNURBS3DKnot(src,0,n-1-i) );
+  n = zNURBS3DCPNum(src,0);
+  for( i=0; i<n; i++ )
+    for( j=0; j<zNURBS3DCPNum(src,1); j++ ){
+      zNURBS3DSetWeight( dest, i, j, zNURBS3DWeight(src,n-1-i,j) );
+      zNURBS3DSetCP( dest, i, j, zNURBS3DCP(src,n-1-i,j) );
       zNURBS3DCP(dest,i,j)->e[(int)axis] *= -1;
+    }
   return dest;
 }
 
@@ -122,6 +141,7 @@ zVec3D *zNURBS3DVec(const zNURBS3D *nurbs, double u, double v, zVec3D *p)
   double bu, bv, dv, den;
   zVec3D tmp;
 
+  if( _zNURBS3DIsEmpty( nurbs ) ) return NULL;
   su = zBSplineParamSeg( &nurbs->param[0], u );
   sv = zBSplineParamSeg( &nurbs->param[1], v );
   zVec3DZero( p );
@@ -145,6 +165,7 @@ static zVec3D *_zNURBS3DVecDiff(const zNURBS3D *nurbs, double u, double v, zVec3
   double bu, bv, dbu, dbv, dv, ddv, dubv, budv, den;
   zVec3D pv_tmp, dpv_tmp;
 
+  if( _zNURBS3DIsEmpty( nurbs ) ) return NULL;
   su = zBSplineParamSeg( &nurbs->param[0], u );
   sv = zBSplineParamSeg( &nurbs->param[1], v );
   zVec3DZero( p );
@@ -387,6 +408,7 @@ double zNURBS3DClosest(const zNURBS3D *nurbs, const zVec3D *p, zVec3D *nn, doubl
 
   if( !u ) u = &utmp;
   if( !v ) v = &vtmp;
+  if( _zNURBS3DIsEmpty( nurbs ) ) return HUGE_VAL;
   *u = 0.5 * ( zNURBS3DKnotS(nurbs,0) + zNURBS3DKnotE(nurbs,0) );
   *v = 0.5 * ( zNURBS3DKnotS(nurbs,1) + zNURBS3DKnotE(nurbs,1) );
   n = _zNURBS3DClosestInit( nurbs, p, ui, vi );
@@ -450,7 +472,7 @@ double zNURBS3DSignedDistFromPoint(const zNURBS3D *nurbs, const zVec3D *p)
   zVec3D cp, n, e;
   double u, v, d;
 
-  d = zNURBS3DClosest( nurbs, p, &cp, &u, &v );
+  if( ( d = zNURBS3DClosest( nurbs, p, &cp, &u, &v ) ) == HUGE_VAL ) return d;
   _zNURBS3DNorm( nurbs, u, v, &n );
   zVec3DSub( p, &cp, &e );
   return zVec3DInnerProd( &e, &n ) < 0 ? -d : d;
@@ -470,6 +492,11 @@ zPH3D *zNURBS3DToPH(const zNURBS3D *nurbs, zPH3D *ph)
   int i, j;
   double u, v;
 
+  zPH3DInit( ph );
+  if( _zNURBS3DIsEmpty( nurbs ) ){
+    ZRUNERROR( ZEO_ERR_NURBS_EMPTY );
+    return NULL;
+  }
   if( !zPH3DAlloc( ph,
       ( zNURBS3DSlice(nurbs,0)+1 ) * ( zNURBS3DSlice(nurbs,1)+1 ), zNURBS3DSlice(nurbs,0) * zNURBS3DSlice(nurbs,1)*2 ) )
     return NULL;
@@ -479,7 +506,11 @@ zPH3D *zNURBS3DToPH(const zNURBS3D *nurbs, zPH3D *ph)
     u = zNURBS3DKnotSlice( nurbs, 0, i );
     for( j=0; j<=zNURBS3DSlice(nurbs,1); j++ ){
       v = zNURBS3DKnotSlice( nurbs, 1, j );
-      if( zNURBS3DVec( nurbs, u, v, vert ) ) vert++;
+      if( !zNURBS3DVec( nurbs, u, v, vert++ ) ){
+        ZRUNERROR( ZEO_ERR_NURBS_INVALID_WEIGHT );
+        zPH3DDestroy( ph );
+        return NULL;
+      }
     }
   }
   face = zPH3DFaceBuf( ph );
@@ -541,12 +572,12 @@ static void *_zNURBS3DCPFromZTK(void *obj, int i, void *arg, ZTK *ztk){
 }
 
 static bool _zNURBS3DUKnotFPrint(FILE *fp, int i, const void *obj){
-  if( zVecSizeNC(((zNURBS3D*)obj)->param[0].knot) <= 0 ) return false;
+  if( zVecSize(((zNURBS3D*)obj)->param[0].knot) <= 0 ) return false;
   zVecFPrint( fp, ((zNURBS3D*)obj)->param[0].knot );
   return true;
 }
 static bool _zNURBS3DVKnotFPrint(FILE *fp, int i, const void *obj){
-  if( zVecSizeNC(((zNURBS3D*)obj)->param[1].knot) <= 0 ) return false;
+  if( zVecSize(((zNURBS3D*)obj)->param[1].knot) <= 0 ) return false;
   zVecFPrint( fp, ((zNURBS3D*)obj)->param[1].knot );
   return true;
 }
@@ -567,17 +598,36 @@ static const ZTKPrp __ztk_prp_nurbs[] = {
   { ZTK_KEY_ZEO_NURBS_SLICE, 1, _zNURBS3DSliceFromZTK, _zNURBS3DSliceFPrint },
 };
 
+/* determine the order of a 3D NURBS in an axis from the numbers of knots and control points.
+ * The order can be zero only if there is only one control point in the axis, namely, for a curve. */
+static bool _zNURBS3DFindOrder(zNURBS3D *nurbs, int i)
+{
+  int order;
+
+  order = zNURBS3DKnotNum(nurbs,i) - zNURBS3DCPNum(nurbs,i) - 1;
+  if( order >= zNURBS3DCPNum(nurbs,i) || order < ( zNURBS3DCPNum(nurbs,i) == 1 ? 0 : 1 ) ){
+    ZRUNERROR( ZEO_ERR_NURBS_INVALID_ORDER );
+    return false;
+  }
+  zNURBS3DOrder(nurbs,i) = order;
+  return true;
+}
+
 /* read a 3D NURBS from a ZTK format processor. */
 zNURBS3D *zNURBS3DFromZTK(zNURBS3D *nurbs, ZTK *ztk)
 {
   zNURBS3DInit( nurbs );
-  if( !_ZTKEvalKey( nurbs, NULL, ztk, __ztk_prp_nurbs ) ) return NULL;
-  if( ( zNURBS3DOrder(nurbs,0) = zNURBS3DKnotNum(nurbs,0) - zNURBS3DCPNum(nurbs,0) - 1 ) <= 0 ||
-      ( zNURBS3DOrder(nurbs,1) = zNURBS3DKnotNum(nurbs,1) - zNURBS3DCPNum(nurbs,1) - 1 ) <= 0 ){
-    ZRUNERROR( ZEO_ERR_NURBS_INVALID_ORDER );
-    return NULL;
+  zNURBS3DSetSlice( nurbs, ZM_BSPLINE_DEFAULT_SLICE, ZM_BSPLINE_DEFAULT_SLICE );
+  if( !_ZTKEvalKey( nurbs, NULL, ztk, __ztk_prp_nurbs ) ) goto ZNURBS3D_FROMZTK_ERROR;
+  if( _zNURBS3DIsEmpty( nurbs ) ){
+    ZRUNERROR( ZEO_ERR_NURBS_EMPTY );
+    goto ZNURBS3D_FROMZTK_ERROR;
   }
-  return nurbs;
+  if( _zNURBS3DFindOrder( nurbs, 0 ) && _zNURBS3DFindOrder( nurbs, 1 ) ) return nurbs;
+
+ ZNURBS3D_FROMZTK_ERROR:
+  zNURBS3DDestroy( nurbs );
+  return NULL;
 }
 
 /* print out a 3D NURBS to a file. */

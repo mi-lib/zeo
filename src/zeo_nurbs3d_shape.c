@@ -10,7 +10,7 @@
 static bool _zNURBS3DEllipsInitKnot(zNURBS3D *nurbs, int i)
 {
   if( zNURBS3DKnotNum(nurbs,i) != 12 ){
-    ZRUNERROR( ZEO_ERR_NURBS_ELLIPS_INVALID_KNOT_NUM, zNURBS3DKnotNum(nurbs,0) );
+    ZRUNERROR( ZEO_ERR_NURBS_ELLIPS_INVALID_KNOT_NUM, zNURBS3DKnotNum(nurbs,i) );
     return false;
   }
   zNURBS3DSetKnot( nurbs, i, 0, 0.0  );

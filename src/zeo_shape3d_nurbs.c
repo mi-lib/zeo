@@ -20,10 +20,14 @@ static void *_zShape3DNURBSAlloc(void){
 }
 static void *_zShape3DNURBSClone(const void *src){
   zNURBS3D *cln;
-  return ( cln = (zNURBS3D*)_zShape3DNURBSAlloc() ) ?  zNURBS3DClone( (const zNURBS3D*)src, cln ) : NULL; }
+  if( !( cln = (zNURBS3D*)_zShape3DNURBSAlloc() ) ) return NULL;
+  if( !zNURBS3DClone( (const zNURBS3D*)src, cln ) ) zFree( cln );
+  return cln; }
 static void *_zShape3DNURBSMirror(const void *src, zAxis axis){
   zNURBS3D *mrr;
-  return ( mrr = (zNURBS3D*)_zShape3DNURBSAlloc() ) ? zNURBS3DMirror( (const zNURBS3D*)src, mrr, axis ) : NULL; }
+  if( !( mrr = (zNURBS3D*)_zShape3DNURBSAlloc() ) ) return NULL;
+  if( !zNURBS3DMirror( (const zNURBS3D*)src, mrr, axis ) ) zFree( mrr );
+  return mrr; }
 static void _zShape3DNURBSDestroy(void *body){
   zNURBS3DDestroy( (zNURBS3D*)body ); }
 static void *_zShape3DNURBSXform(const void *src, const zFrame3D *f, void *dest){

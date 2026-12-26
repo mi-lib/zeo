@@ -45,6 +45,7 @@ int main(void)
   nurbs_fprint( fp, &dest );
   fclose( fp );
 
+  zNURBS3DDestroy( &dest );
   zNURBS3DMirror( &src, &dest, zX );
   fp = fopen( "mrr", "w" );
   nurbs_fprint( fp, &dest );
