@@ -295,7 +295,7 @@ void assert_to_nurbs(void)
         d = zShape3DSignedDistFromPoint( &shape, &p );
         err = fabs( zShape3DSignedDistFromPoint( &nurbs, &p ) - d );
         if( err > errmax ) errmax = err;
-        if( err > ( type == 7 ? 1.0e-3 : 1.0e-6 ) ){ /* zNURBS3DClosest() rarely stalls at the vertex of a cone */
+        if( err > 1.0e-6 ){
           eprintf( "type %d mirror %d: %.10g / %.10g\n", type, k % 2, zShape3DSignedDistFromPoint( &nurbs, &p ), d );
           count++;
         }

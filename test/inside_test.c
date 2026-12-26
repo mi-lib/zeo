@@ -619,8 +619,7 @@ void assert_nurbs3D_signed_dist(void)
       case 3: dref = zBox3DSignedDistFromPoint( &box, &p ); break;
       default: dref = zCyl3DSignedDistFromPoint( &cyl, &p );
       }
-      /* the points closest to creases are found with a less accuracy */
-      if( !zIsTol( d - dref, 1.0e-5 ) ) result_dist = false;
+      if( !zIsTol( d - dref, 1.0e-9 ) ) result_dist = false;
       if( !zEqual( fabs( d ), zNURBS3DClosest( &nurbs[k], &p, &cp, &u, &v ), zTOL ) ||
           !zEqual( fabs( d ), zNURBS3DDistFromPoint( &nurbs[k], &p ), zTOL ) ) result_dist = false;
       if( !zNURBS3DPointIsInside( &nurbs[k], &p, d + 1.0e-9 ) || zNURBS3DPointIsInside( &nurbs[k], &p, d - 1.0e-9 ) ) result_inside = false;
@@ -635,6 +634,90 @@ void assert_nurbs3D_signed_dist(void)
   zAssert( zNURBS3DDistFromPoint + zNURBS3DSignedDistFromPoint, result_dist );
   zAssert( zNURBS3DPointIsInside, result_inside );
   zAssert( zShape3DDistFromPoint + zShape3DSignedDistFromPoint (NURBS), result_shape );
+}
+
+/* the closest points on the side of a cone near the vertex are found, though the distance decreases only
+ * in a narrow range of directions from the vertex. The direction is on the seam in a half of the cases. */
+void assert_nurbs3D_closest_pole(void)
+{
+  zCone3D cone;
+  zNURBS3D nurbs;
+  zVec3D c, vert, p, d;
+  double t, s;
+  int i;
+  bool result = true;
+
+  zVec3DZero( &c );
+  zVec3DCreate( &vert, 0, 0, 2 );
+  zCone3DCreate( &cone, &c, &vert, 1, 0 );
+  zCone3DToNURBS( &cone, &nurbs );
+  for( i=0; i<N/10; i++ ){
+    t = i % 2 == 0 ? zRandF(-zPI,zPI) : zRandF(-0.02,0.02);
+    s = pow( 10, zRandF(-4,-1) );
+    zVec3DCreate( &p, s*cos(t), s*sin(t), 2-2*s ); /* a point on the side */
+    zVec3DCreate( &d, 2*cos(t), 2*sin(t), 1 ); /* normal vector */
+    zVec3DCatDRC( &p, zRandF(0.1,2), &d );
+    if( !zIsTol( zNURBS3DDistFromPoint( &nurbs, &p ) - zCone3DSignedDistFromPoint( &cone, &p ), 1.0e-9 ) ) result = false;
+  }
+  zNURBS3DDestroy( &nurbs );
+  zAssert( zNURBS3DClosest (around a pole), result );
+}
+
+/* the closest faces of coarse polyhedra are found on the NURBS surfaces converted from them, and the sides
+ * of points are correct even if the closest points are on sharp edges or vertices. */
+void assert_nurbs3D_ph(void)
+{
+  zBox3D box;
+  zSphere3D sphere;
+  zPH3D ph;
+  zNURBS3D nurbs;
+  zVec3D c, ax, ay, az, p, cp, loop[4];
+  double d;
+  int i, k;
+  bool result_dist = true, result_side = true;
+
+  zVec3DZero( &c );
+  for( k=0; k<30; k++ ){
+    zPH3DInit( &ph );
+    switch( k % 3 ){
+    case 0: /* a rotated box */
+      vec3D_rand( &p, 1 );
+      zVec3DNormalize( &p, 0, &ax );
+      zVec3DOrthoSpace( &ax, &ay, &az );
+      zVec3DNormalizeDRC( &ay, 0 );
+      zVec3DNormalizeDRC( &az, 0 );
+      zBox3DCreate( &box, &c, &ax, &ay, &az, zRandF(1,3), zRandF(1,3), zRandF(1,3) );
+      zBox3DToPH( &box, &ph );
+      break;
+    case 1: /* a ring */
+      zVec3DCreate( &loop[0], 1, 0, 0 );
+      zVec3DCreate( &loop[1], 3, 0, 0 );
+      zVec3DCreate( &loop[2], 3, 0, 2 );
+      zVec3DCreate( &loop[3], 1, 0, 2 );
+      zPH3DCreateTorus( &ph, loop, 4, 5, &c, ZVEC3DZ );
+      break;
+    default: /* a polyhedron with spikes and dents */
+      zSphere3DCreate( &sphere, &c, 1, 8 );
+      zSphere3DToPH( &sphere, &ph );
+      for( i=0; i<zPH3DVertNum(&ph); i++ )
+        zVec3DMulDRC( zPH3DVert(&ph,i), zRandF(0.4,3) );
+      for( i=0; i<zPH3DFaceNum(&ph); i++ )
+        zTri3DCalcNorm( zPH3DFace(&ph,i) );
+    }
+    zPH3DToNURBS( &ph, &nurbs );
+    for( i=0; i<100; i++ ){
+      vec3D_rand( &p, 3 );
+      if( i % 2 == 0 ) /* near a vertex */
+        zVec3DCat( zPH3DVert(&ph,zRandI(0,zPH3DVertNum(&ph)-1)), pow( 10, zRandF(-6,-1) ), &p, &p );
+      d = zPH3DSignedDistFromPoint( &ph, &p );
+      if( !zIsTol( zNURBS3DClosest( &nurbs, &p, &cp, NULL, NULL ) - fabs( d ), 1.0e-9 ) ) result_dist = false;
+      if( !zIsTol( zNURBS3DSignedDistFromPoint( &nurbs, &p ) - d, 1.0e-9 ) ) result_side = false;
+    }
+    zNURBS3DDestroy( &nurbs );
+    zPH3DDestroy( &ph );
+  }
+  zAssert( zNURBS3DClosest (polyhedra), result_dist );
+  zAssert( zNURBS3DSignedDistFromPoint (polyhedra), result_side );
 }
 
 /* the NURBS surfaces of a box and an elliptic cylinder are continuous across the knots. */
@@ -688,6 +771,8 @@ int main(void)
   assert_shape3D_signed_dist();
   assert_ph3D_boundary_closest();
   assert_nurbs3D_signed_dist();
+  assert_nurbs3D_closest_pole();
+  assert_nurbs3D_ph();
   assert_nurbs3D_closed();
   assert_capsule_dist();
   return 0;

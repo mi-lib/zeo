@@ -296,7 +296,10 @@ __ZEO_EXPORT zVec3D *zNURBS3DVecTSpace(const zNURBS3D *nurbs, double u, double v
  * stored.
  * \return
  * zNURBS3DClosest() returns the distance between \a p and \a cp. If \a nurbs is empty, it returns
- * HUGE_VAL and does not update \a cp.
+ * HUGE_VAL and does not update \a cp. If it fails to allocate memory, it also returns HUGE_VAL.
+ * \notes
+ * If the distance has multiple local minima close to each other in a patch between knots, or \a nurbs has
+ * negative weights, the closest one might be missed on rare occasions.
  */
 __ZEO_EXPORT double zNURBS3DClosest(const zNURBS3D *nurbs, const zVec3D *p, zVec3D *cp, double *u, double *v);
 

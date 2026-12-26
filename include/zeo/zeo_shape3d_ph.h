@@ -41,8 +41,6 @@ __ZEO_EXPORT zShape3DCom zeo_shape3d_ph_com;
  * into parts that do not share any vertices, or it fails to allocate memory, it returns the null pointer.
  * \notes
  * Vertices at the same position are distinguished from each other if they are stored separately.
- * zNURBS3DClosest() and other functions to compute the distance might fail to find the closest face,
- * since they start from a finite number of initial guesses. Use those of \a ph for accurate results.
  */
 __ZEO_EXPORT zNURBS3D *zPH3DToNURBS(const zPH3D *ph, zNURBS3D *nurbs);
 
