@@ -34,7 +34,7 @@ ZEDA_DEF_ARRAY2_CLASS( zNURBS3DCPNet, zNURBS3DCPCell );
  * zNURBS3D is a 3D NURBS that represents curve and surface.
  *
  * In C++, a NURBS can be moved, but cannot be copied. Use clone() to duplicate it. alloc(), clone(),
- * mirror() and fromZTK() destroy the previous contents if they succeed, and keep them otherwise.
+ * mirror(), createRevolution(), createTorus() and fromZTK() destroy the previous contents if they succeed, and keep them otherwise.
  * toPH() destroys the previous contents of the given polyhedron.
  * The methods that take an index of the axis, two indices or two parameters are for surfaces, and
  * those of the same names without them are for curves, which correspond to zNURBS3D1*.
@@ -111,6 +111,10 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zNURBS3D ){
   double signedDistanceFromPoint(const zVec3D &point) const;
   bool pointIsInside(const zVec3D *point, double margin = zTOL) const;
   bool pointIsInside(const zVec3D &point, double margin = zTOL) const;
+  zNURBS3D *createRevolution(const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, const double r[], const double z[], const double w[], int n, int _order, const double knot[] = NULL);
+  zNURBS3D *createRevolution(const zVec3D &center, const zVec3D &ax, const zVec3D &ay, const zVec3D &az, const double r[], const double z[], const double w[], int n, int _order, const double knot[] = NULL);
+  zNURBS3D *createTorus(const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, double rring, double rsection);
+  zNURBS3D *createTorus(const zVec3D &center, const zVec3D &ax, const zVec3D &ay, const zVec3D &az, double rring, double rsection);
   zPH3D *toPH(zPH3D *ph) const;
   zNURBS3D *fromZTK(ZTK *ztk);
   void fprintZTK(FILE *fp = stdout) const;
@@ -331,6 +335,10 @@ __ZEO_EXPORT bool zNURBS3DPointIsInside(const zNURBS3D *nurbs, const zVec3D *p, 
  * zNURBS3DToPH() converts a NURBS surface to a polyhedron.
  * The surface is divided by the number of slices in each axis
  * into triangles.
+ * Vertices at the same position, e.g., at poles and on seams of a
+ * closed surface, are merged, and triangles without area due to it
+ * are removed. Hence, the vertices are not on a grid, and a curve is
+ * converted to a polyhedron without faces.
  * \return
  * zNURBS3DToPH() returns a pointer \a ph if it succeeds to
  * convert the polyhedron. If \a nurbs is empty, the weights of the
@@ -338,6 +346,39 @@ __ZEO_EXPORT bool zNURBS3DPointIsInside(const zNURBS3D *nurbs, const zVec3D *p, 
  * the polyhedron, the null pointer is returned.
  */
 __ZEO_EXPORT zPH3D *zNURBS3DToPH(const zNURBS3D *nurbs, zPH3D *ph);
+
+/*! \brief create a NURBS surface of revolution.
+ *
+ * zNURBS3DCreateRevolution() creates a NURBS surface \a nurbs by revolving a profile, which is a NURBS
+ * curve of an order \a order with \a n control points in a plane that includes the axis of revolution.
+ * \a r, \a z and \a w are arrays of the radii, the heights and the weights of the control points,
+ * respectively. All the weights are 1 if the null pointer is given for \a w. \a knot is an array of
+ * \a n + \a order + 1 knots. The uniform knots set by zNURBS3DAlloc() are used if it is the null pointer.
+ *
+ * A point (r,z) on the profile is located by a revolution of angle t at
+ *  \a center + r ( \a ax cos t + \a ay sin t ) + z \a az
+ * \a ax, \a ay and \a az do not have to be unit vectors. The cross-sections are elliptic if the norms
+ * of \a ax and \a ay differ from each other.
+ * The first and the second parameters of \a nurbs are along the revolution and the profile, respectively.
+ * \return
+ * zNURBS3DCreateRevolution() returns a pointer \a nurbs if it succeeds. Otherwise, it returns the null
+ * pointer.
+ * \notes
+ * The normal vectors are directed outward if \a ax, \a ay and \a az are right-handed in this order and
+ * the profile goes upward (in the direction of \a az) on the outer side.
+ */
+__ZEO_EXPORT zNURBS3D *zNURBS3DCreateRevolution(zNURBS3D *nurbs, const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, const double r[], const double z[], const double w[], int n, int order, const double knot[]);
+
+/*! \brief create a NURBS surface that represents a torus.
+ *
+ * zNURBS3DCreateTorus() creates a closed NURBS surface \a nurbs that represents a torus. \a center is
+ * the center of the torus. \a ax, \a ay and \a az are orthonormal vectors, where \a az is along the
+ * axis of revolution. \a rring is the radius of the circle along which the center of the cross-section
+ * is revolved, and \a rsection is the radius of the cross-section.
+ * \return
+ * zNURBS3DCreateTorus() returns a pointer \a nurbs if it succeeds. Otherwise, it returns the null pointer.
+ */
+__ZEO_EXPORT zNURBS3D *zNURBS3DCreateTorus(zNURBS3D *nurbs, const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, double rring, double rsection);
 
 /* I/O */
 
@@ -442,6 +483,10 @@ inline double zNURBS3D::signedDistanceFromPoint(const zVec3D *point) const { ret
 inline double zNURBS3D::signedDistanceFromPoint(const zVec3D &point) const { return zNURBS3DSignedDistFromPoint( this, &point ); }
 inline bool zNURBS3D::pointIsInside(const zVec3D *point, double margin) const { return zNURBS3DPointIsInside( this, point, margin ); }
 inline bool zNURBS3D::pointIsInside(const zVec3D &point, double margin) const { return zNURBS3DPointIsInside( this, &point, margin ); }
+inline zNURBS3D *zNURBS3D::createRevolution(const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, const double r[], const double z[], const double w[], int n, int _order, const double knot[]){ zNURBS3D nurbs; return zNURBS3DCreateRevolution( &nurbs, center, ax, ay, az, r, z, w, n, _order, knot ) ? move( nurbs ) : NULL; }
+inline zNURBS3D *zNURBS3D::createRevolution(const zVec3D &center, const zVec3D &ax, const zVec3D &ay, const zVec3D &az, const double r[], const double z[], const double w[], int n, int _order, const double knot[]){ zNURBS3D nurbs; return zNURBS3DCreateRevolution( &nurbs, &center, &ax, &ay, &az, r, z, w, n, _order, knot ) ? move( nurbs ) : NULL; }
+inline zNURBS3D *zNURBS3D::createTorus(const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, double rring, double rsection){ zNURBS3D nurbs; return zNURBS3DCreateTorus( &nurbs, center, ax, ay, az, rring, rsection ) ? move( nurbs ) : NULL; }
+inline zNURBS3D *zNURBS3D::createTorus(const zVec3D &center, const zVec3D &ax, const zVec3D &ay, const zVec3D &az, double rring, double rsection){ zNURBS3D nurbs; return zNURBS3DCreateTorus( &nurbs, &center, &ax, &ay, &az, rring, rsection ) ? move( nurbs ) : NULL; }
 inline zPH3D *zNURBS3D::toPH(zPH3D *ph) const { zPH3DDestroy( ph ); return zNURBS3DToPH( this, ph ); }
 inline zNURBS3D *zNURBS3D::fromZTK(ZTK *ztk){ zNURBS3D nurbs; return zNURBS3DFromZTK( &nurbs, ztk ) ? move( nurbs ) : NULL; }
 inline void zNURBS3D::fprintZTK(FILE *fp) const { zNURBS3DFPrintZTK( fp, this ); }

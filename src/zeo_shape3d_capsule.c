@@ -6,10 +6,27 @@
 
 #include <zeo/zeo_shape3d.h>
 
+/* check if the centers of the both ends of a 3D capsule coincide, namely, if it is a sphere. */
+static bool _zCapsule3DIsSphere(const zCapsule3D *capsule)
+{
+  return zVec3DDist( zCapsule3DCenter(capsule,0), zCapsule3DCenter(capsule,1) ) <= zTOL;
+}
+
+/* convert a 3D capsule to a sphere. */
+static zSphere3D *_zCapsule3DToSphere3D(const zCapsule3D *capsule, zSphere3D *sphere)
+{
+  return zSphere3DCreate( sphere, zCapsule3DCenter(capsule,0), zCapsule3DRadius(capsule), zCapsule3DDiv(capsule) );
+}
+
 static void _zCapsule3DClosestPrep(const zCapsule3D *capsule, const zVec3D *point, zVec3D *axis, zVec3D *v, double *l, double *r, double *d)
 {
   zCapsule3DAxis( capsule, axis );
   _zVec3DSub( point, zCapsule3DCenter(capsule,0), v );
+  if( _zCapsule3DIsSphere( capsule ) ){
+    *l = *r = 0;
+    *d = -1; /* the closest point on the axis is regarded as the center of the bottom */
+    return;
+  }
   *l = zVec3DNormalizeDRC( axis, 0 );
   *r = zVec3DOuterProdNorm( v, axis );
   *d = zVec3DInnerProd( axis, v ) ;
@@ -116,6 +133,7 @@ zMat3D *zCapsule3DBaryInertia(const zCapsule3D *capsule, double density, zMat3D 
     ixx, 0, 0,
     0, ixx, 0,
     0, 0, izz );
+  if( _zCapsule3DIsSphere( capsule ) ) return zMat3DCopy( &i, inertia );
   /* rotate */
   zVec3DOrthonormalSpace( &att.b.z, &att.b.x, &att.b.y );
   return zRotMat3D( &att, &i, inertia );
@@ -128,12 +146,11 @@ zPH3D *zCapsule3DToPH(const zCapsule3D *capsule, zPH3D *ph)
   zTri3D *face;
   int i, j, j2, n, nh, n1, n2, n3, n4;
   double lat;
+  zSphere3D sphere;
 
+  if( _zCapsule3DIsSphere( capsule ) )
+    return zSphere3DToPH( _zCapsule3DToSphere3D( capsule, &sphere ), ph );
   zCapsule3DAxis( capsule, &d );
-  if( zVec3DIsTiny( &d ) ){
-    ZRUNERROR( ZEO_ERR_SHAPE_ZEROC );
-    return NULL;
-  }
   /* number of latitudinal divisions of each hemisphere, which is a quarter of the longitudinal
    * divisions rounded up */
   if( ( nh = ( zCapsule3DDiv(capsule) + 3 ) / 4 ) < 1 ) nh = 1;
@@ -193,6 +210,34 @@ zPH3D *zCapsule3DToPH(const zCapsule3D *capsule, zPH3D *ph)
   for( j=zCapsule3DDiv(capsule)+1, j2=2; j>1; j--, j2=j+1 )
     zTri3DCreate( &face[n++], &vert[zPH3DVertNum(ph)-1], &vert[zPH3DVertNum(ph)-j], &vert[zPH3DVertNum(ph)-j2] );
   return ph;
+}
+
+/* convert a capsule to a NURBS surface. */
+zNURBS3D *zCapsule3DToNURBS(const zCapsule3D *capsule, zNURBS3D *nurbs)
+{
+  const double knot[] = { 0, 0, 0, 1, 1, 2, 2, 3, 3, 3 };
+  double r[7], z[7], w[7], radius, h;
+  zSphere3D sphere;
+  zVec3D ax, ay, az;
+  int i;
+
+  radius = zCapsule3DRadius(capsule);
+  if( _zCapsule3DIsSphere( capsule ) )
+    return zSphere3DToNURBS( _zCapsule3DToSphere3D( capsule, &sphere ), nurbs );
+  zCapsule3DAxis( capsule, &az );
+  h = zVec3DNormalizeDRC( &az, 0 );
+  zVec3DOrthoSpace( &az, &ax, &ay );
+  /* a quarter arc, a line segment and a quarter arc */
+  for( i=0; i<7; i++ ){
+    r[i] = i == 0 || i == 6 ? 0 : radius;
+    w[i] = i == 1 || i == 5 ? 1.0/sqrt(2) : 1.0;
+  }
+  z[0] = z[1] = -radius;
+  z[2] = 0;
+  z[3] = 0.5 * h;
+  z[4] = h;
+  z[5] = z[6] = h + radius;
+  return zNURBS3DCreateRevolution( nurbs, zCapsule3DCenter(capsule,0), &ax, &ay, &az, r, z, w, 7, 2, knot );
 }
 
 /* parse ZTK format */
@@ -266,6 +311,8 @@ static zMat3D *_zShape3DCapsuleBaryInertia(const void *body, double density, zMa
   return zCapsule3DBaryInertia( (const zCapsule3D*)body, density, i ); }
 static zPH3D *_zShape3DCapsuleToPH(const void *body, zPH3D *ph){
   return zCapsule3DToPH( (const zCapsule3D*)body, ph ); }
+static zNURBS3D *_zShape3DCapsuleToNURBS(const void *body, zNURBS3D *nurbs){
+  return zCapsule3DToNURBS( (const zCapsule3D*)body, nurbs ); }
 static void *_zShape3DCapsuleFromZTK(void *body, ZTK *ztk){
   zCapsule3DInit( (zCapsule3D*)body );
   return _ZTKEvalKey( body, NULL, ztk, __ztk_prp_shape_capsule ); }
@@ -290,6 +337,7 @@ zShape3DCom zeo_shape3d_capsule_com = {
   _zShape3DCapsuleBaryInertiaMass,
   _zShape3DCapsuleBaryInertia,
   _zShape3DCapsuleToPH,
+  _zShape3DCapsuleToNURBS,
   _zShape3DCapsuleFromZTK,
   _zShape3DCapsuleFPrintZTK,
 };

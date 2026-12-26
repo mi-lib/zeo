@@ -46,6 +46,7 @@ zEllips3D *zEllips3DMirror(const zEllips3D *src, zEllips3D *dest, zAxis axis)
   zEllips3DAxis(dest,0)->e[(int)axis] *= -1;
   zEllips3DAxis(dest,1)->e[(int)axis] *= -1;
   zEllips3DAxis(dest,2)->e[(int)axis] *= -1;
+  zVec3DRevDRC( zEllips3DAxis(dest,2) ); /* to keep the axes right-handed */
   return dest;
 }
 
@@ -212,6 +213,23 @@ zPH3D* zEllips3DToPH(const zEllips3D *ellips, zPH3D *ph)
   return ph;
 }
 
+/* convert an ellipsoid to a NURBS surface. */
+zNURBS3D *zEllips3DToNURBS(const zEllips3D *ellips, zNURBS3D *nurbs)
+{
+  const double r[] = { 0, 1, 1, 1, 0 };
+  const double z[] = {-1,-1, 0, 1, 1 };
+  const double knot[] = { 0, 0, 0, 0.5, 0.5, 1, 1, 1 };
+  double w[5];
+  zVec3D ax, ay, az;
+  int i;
+
+  for( i=0; i<5; i++ ) w[i] = zIsEven(i) ? 1.0 : 1.0/sqrt(2);
+  zVec3DMul( zEllips3DAxis(ellips,zX), zEllips3DRadiusX(ellips), &ax );
+  zVec3DMul( zEllips3DAxis(ellips,zY), zEllips3DRadiusY(ellips), &ay );
+  zVec3DMul( zEllips3DAxis(ellips,zZ), zEllips3DRadiusZ(ellips), &az );
+  return zNURBS3DCreateRevolution( nurbs, zEllips3DCenter(ellips), &ax, &ay, &az, r, z, w, 5, 2, knot );
+}
+
 /* parse ZTK format */
 
 static zVec3D *_zEllips3DAxisFromZTK(zEllips3D *ellips, int i0, int i1, int i2, ZTK *ztk)
@@ -326,6 +344,8 @@ static zMat3D *_zShape3DEllipsBaryInertia(const void *body, double density, zMat
   return zEllips3DBaryInertia( (const zEllips3D*)body, density, i ); }
 static zPH3D *_zShape3DEllipsToPH(const void *body, zPH3D *ph){
   return zEllips3DToPH( (const zEllips3D*)body, ph ); }
+static zNURBS3D *_zShape3DEllipsToNURBS(const void *body, zNURBS3D *nurbs){
+  return zEllips3DToNURBS( (const zEllips3D*)body, nurbs ); }
 static void *_zShape3DEllipsFromZTK(void *body, ZTK *ztk){
   zEllips3DInit( (zEllips3D*)body );
   return _ZTKEvalKey( body, NULL, ztk, __ztk_prp_shape_ellips ); }
@@ -350,6 +370,7 @@ zShape3DCom zeo_shape3d_ellips_com = {
   _zShape3DEllipsBaryInertiaMass,
   _zShape3DEllipsBaryInertia,
   _zShape3DEllipsToPH,
+  _zShape3DEllipsToNURBS,
   _zShape3DEllipsFromZTK,
   _zShape3DEllipsFPrintZTK,
 };

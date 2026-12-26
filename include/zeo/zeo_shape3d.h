@@ -31,7 +31,8 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zShape3DCom ){
   zVec3D *(* _barycenter)(const void*,zVec3D*);
   zMat3D *(* _baryinertia_m)(const void*,double,zMat3D*);
   zMat3D *(* _baryinertia_d)(const void*,double,zMat3D*);
-  zPH3D *(* _toph)(const void*,zPH3D*);
+  zPH3D *(* _toPH)(const void*,zPH3D*);
+  zNURBS3D *(* _toNURBS)(const void*,zNURBS3D*);
   void *(* _fromZTK)(void*,ZTK*);
   void (* _fprintZTK)(FILE*,const void*);
 };
@@ -89,6 +90,7 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zShape3D ){
   zMat3D *inertia(double density, zMat3D *_inertia) const;
   zMat3D inertia(double density) const;
   zShape3D *toPH();
+  zShape3D *toNURBS();
   zVec3DOctree *putInOctree(zVec3DOctree *octree) const;
   zShape3D *readSTL(const char *filename);
   zShape3D *readPLY(const char *filename);
@@ -214,6 +216,19 @@ __ZEO_EXPORT zMat3D *zShape3DInertia(const zShape3D *shape, double density, zMat
  * zShape3DToPH() returns a pointer \a shape if it succeeds. Otherwise, it returns the null pointer.
  */
 __ZEO_EXPORT zShape3D *zShape3DToPH(zShape3D *shape);
+
+/*! \brief convert a shape to a NURBS surface.
+ *
+ * zShape3DToNURBS() directly converts a 3D shape \a shape to a NURBS surface. If the original type of
+ * \a shape is NURBS, nothing happens. A polyhedron can be converted only if all the faces are connected
+ * (see zPH3DToNURBS()).
+ * Note that this process is destructive, i.e., not invertible, and that the volume, the barycenter and
+ * the inertia tensor are not available for NURBS surfaces. Clone \a shape in advance if they are needed.
+ * \return
+ * zShape3DToNURBS() returns a pointer \a shape if it succeeds. Otherwise, it returns the null pointer
+ * without changing \a shape.
+ */
+__ZEO_EXPORT zShape3D *zShape3DToNURBS(zShape3D *shape);
 
 /*! \brief put a 3D shape in a 3D octree.
  *
@@ -408,6 +423,7 @@ inline zMat3D zShape3D::inertiaMass(double mass) const { zMat3D inertia; zShape3
 inline zMat3D *zShape3D::inertia(double density, zMat3D *_inertia) const { return zShape3DInertia( this, density, _inertia ); }
 inline zMat3D zShape3D::inertia(double density) const { zMat3D _inertia; zShape3DInertia( this, density, &_inertia ); return _inertia; }
 inline zShape3D *zShape3D::toPH(){ return zShape3DToPH( this ); }
+inline zShape3D *zShape3D::toNURBS(){ return zShape3DToNURBS( this ); }
 inline zVec3DOctree *zShape3D::putInOctree(zVec3DOctree *octree) const { return zShape3DPutInOctree( this, octree ); }
 inline zShape3D *zShape3D::readSTL(const char *filename){ destroyBody(); return zShape3DReadFileSTL( this, filename ); }
 inline zShape3D *zShape3D::readPLY(const char *filename){ destroyBody(); return zShape3DReadFilePLY( this, filename ); }

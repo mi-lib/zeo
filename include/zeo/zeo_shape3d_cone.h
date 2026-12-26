@@ -153,6 +153,15 @@ __ZEO_EXPORT zMat3D *zCone3DBaryInertia(const zCone3D *cone, double density, zMa
  */
 __ZEO_EXPORT zPH3D *zCone3DToPH(const zCone3D *cone, zPH3D *ph);
 
+/*! \brief convert a cone to a NURBS surface.
+ *
+ * zCone3DToNURBS() converts a cone \a cone to a closed NURBS surface \a nurbs, which exactly
+ * represents the original shape. \a nurbs is allocated inside.
+ * \return
+ * zCone3DToNURBS() returns a pointer \a nurbs if it succeeds. Otherwise, it returns the null pointer.
+ */
+__ZEO_EXPORT zNURBS3D *zCone3DToNURBS(const zCone3D *cone, zNURBS3D *nurbs);
+
 /*! \brief print a 3D cone out to a file in a ZTK format. */
 __ZEO_EXPORT void zCone3DFPrintZTK(FILE *fp, const zCone3D *cone);
 

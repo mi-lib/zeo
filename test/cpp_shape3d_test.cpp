@@ -194,6 +194,15 @@ void assert_file(void)
   zAssert( C++::zShape3D::writeZTK + readZTK + read, result );
 }
 
+void assert_to_nurbs(void)
+{
+  zShape3D shape;
+
+  shape.createCapsule( { 0, 0, 0 }, { 0, 0, 1 }, 0.5 );
+  zAssert( C++::zShape3D::toNURBS, shape.toNURBS() == &shape && shape.com == &zeo_shape3d_nurbs_com &&
+    fabs( shape.signedDistanceFromPoint( { 2, 0, 0.5 } ) - 1.5 ) < 1.0e-9 && shape.toPH() == &shape && shape.com == &zeo_shape3d_ph_com );
+}
+
 int main(int argc, char *argv[])
 {
   assert_class();
@@ -205,5 +214,6 @@ int main(int argc, char *argv[])
   assert_const_methods();
   assert_empty();
   assert_file();
+  assert_to_nurbs();
   return 0;
 }

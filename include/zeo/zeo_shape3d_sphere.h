@@ -31,6 +31,15 @@ __BEGIN_DECLS
 /* default longitudinal & latitudinal division number are the same. */
 __ZEO_EXPORT zPH3D *zSphere3DToPH(const zSphere3D *sphere, zPH3D *ph);
 
+/*! \brief convert a sphere to a NURBS surface.
+ *
+ * zSphere3DToNURBS() converts a sphere \a sphere to a closed NURBS surface \a nurbs, which exactly
+ * represents the original shape. \a nurbs is allocated inside.
+ * \return
+ * zSphere3DToNURBS() returns a pointer \a nurbs if it succeeds. Otherwise, it returns the null pointer.
+ */
+__ZEO_EXPORT zNURBS3D *zSphere3DToNURBS(const zSphere3D *sphere, zNURBS3D *nurbs);
+
 /*! \brief fit a sphere to point cloud.
  *
  * zSphere3DFit() fits a sphere to given point cloud \a data. The result is stored in \a sphere.

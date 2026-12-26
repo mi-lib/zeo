@@ -186,6 +186,279 @@ void assert_shape_empty(void)
   zAssert( zShape3D (empty shape), result );
 }
 
+/* create a shape of each type except polyhedron and NURBS */
+bool create_shape_for_nurbs(zShape3D *shape, int type)
+{
+  zVec3D c1, c2, ax, ay, az;
+
+  zVec3DCreate( &c1, zRandF(-1,1), zRandF(-1,1), zRandF(-1,1) );
+  zVec3DCreate( &c2, c1.c.x+zRandF(0.5,1), c1.c.y+zRandF(-1,1), c1.c.z+zRandF(-1,1) );
+  zVec3DSub( &c2, &c1, &az );
+  zVec3DOrthonormalSpace( &az, &ax, &ay );
+  switch( type ){
+  case 0: return zShape3DBoxCreate( shape, &c1, &ax, &ay, &az, 1, 2, 3 ) != NULL;
+  case 1: return zShape3DSphereCreate( shape, &c1, 1.2, 0 ) != NULL;
+  case 2: return zShape3DEllipsCreate( shape, &c1, &ax, &ay, &az, 1, 1.5, 2, 0 ) != NULL;
+  case 3: return zShape3DCylCreate( shape, &c1, &c2, 0.8, 0 ) != NULL;
+  case 4: return zShape3DCapsuleCreate( shape, &c1, &c2, 0.8, 0 ) != NULL;
+  case 5: return zShape3DCapsuleCreate( shape, &c1, &c1, 0.8, 0 ) != NULL; /* degenerate */
+  case 6: return zShape3DECylCreate( shape, &c1, &c2, 0.8, 1.2, &ax, 0 ) != NULL;
+  case 7: return zShape3DConeCreate( shape, &c1, &c2, 0.8, 0 ) != NULL;
+  default: return false;
+  }
+}
+
+/* mirrored shapes are converted to polyhedra without being turned inside out */
+void assert_mirror_to_ph(void)
+{
+  zShape3D src, dest;
+  zVec3D p, q;
+  double v;
+  int type, axis, i;
+  bool result_dist = true, result_ph = true;
+
+  for( type=0; type<8; type++ )
+    for( axis=zX; axis<=zZ; axis++ ){
+      zShape3DInit( &src );
+      zShape3DInit( &dest );
+      create_shape_for_nurbs( &src, type );
+      zShape3DMirror( &src, &dest, (zAxis)axis );
+      for( i=0; i<30; i++ ){
+        zVec3DCreate( &p, zRandF(-4,4), zRandF(-4,4), zRandF(-4,4) );
+        zVec3DCopy( &p, &q );
+        q.e[axis] *= -1;
+        if( fabs( zShape3DSignedDistFromPoint( &src, &p ) - zShape3DSignedDistFromPoint( &dest, &q ) ) > 1.0e-9 ) result_dist = false;
+      }
+      v = zShape3DVolume( &src );
+      if( !zShape3DToPH( &src ) || !zShape3DToPH( &dest ) ||
+          fabs( zShape3DVolume( &src ) - v ) > 0.1 * v || fabs( zShape3DVolume( &dest ) - v ) > 0.1 * v ) result_ph = false;
+      zShape3DDestroy( &src );
+      zShape3DDestroy( &dest );
+    }
+  zAssert( zShape3DMirror (signed distance), result_dist );
+  zAssert( zShape3DMirror + zShape3DToPH, result_ph );
+}
+
+/* a capsule with coincident centers is a sphere */
+void assert_capsule_sphere(void)
+{
+  zCapsule3D capsule;
+  zSphere3D sphere;
+  zMat3D i1, i2;
+  zVec3D c, p, cp1, cp2;
+  int i;
+  bool result = true;
+
+  zVec3DCreate( &c, 1, 2, 3 );
+  zCapsule3DCreate( &capsule, &c, &c, 0.8, 0 );
+  zSphere3DCreate( &sphere, &c, 0.8, 0 );
+  for( i=0; i<100; i++ ){
+    zVec3DCreate( &p, c.c.x+zRandF(-1,1), c.c.y+zRandF(-1,1), c.c.z+zRandF(-1,1) );
+    if( fabs( zCapsule3DSignedDistFromPoint( &capsule, &p ) - zSphere3DSignedDistFromPoint( &sphere, &p ) ) > zTOL ||
+        fabs( zCapsule3DDistFromPoint( &capsule, &p ) - zSphere3DDistFromPoint( &sphere, &p ) ) > zTOL ||
+        fabs( zCapsule3DClosest( &capsule, &p, &cp1 ) - zSphere3DClosest( &sphere, &p, &cp2 ) ) > zTOL ||
+        zVec3DDist( &cp1, &cp2 ) > zTOL ) result = false;
+  }
+  zCapsule3DBaryInertia( &capsule, 2, &i1 );
+  zSphere3DBaryInertia( &sphere, 2, &i2 );
+  zMat3DSubDRC( &i1, &i2 );
+  zAssert( zCapsule3D (coincident centers), result && zMat3DIsTol( &i1, 1.0e-9 ) );
+}
+
+/* the signed distances to a shape are kept when it is converted to a NURBS surface */
+void assert_to_nurbs(void)
+{
+  zShape3D src, shape, nurbs;
+  zOpticalInfo optic;
+  zVec3D p;
+  double d, err, errmax = 0;
+  int type, k, i, count = 0;
+  bool result = true, result_empty;
+
+  zOpticalInfoInit( &optic );
+  for( type=0; type<8; type++ )
+    for( k=0; k<4; k++ ){
+      zShape3DInit( &src );
+      zShape3DInit( &shape );
+      zShape3DInit( &nurbs );
+      create_shape_for_nurbs( &src, type );
+      zNameSet( &src, "shape" );
+      /* original and mirrored shapes */
+      if( k % 2 == 0 ? !zShape3DClone( &src, &shape, NULL ) : !zShape3DMirror( &src, &shape, (zAxis)(k%3) ) ) result = false;
+      if( k % 2 == 1 ) zNameSet( &shape, "shape" );
+      zShape3DClone( &shape, &nurbs, &optic );
+      if( zShape3DToNURBS( &nurbs ) != &nurbs || nurbs.com != &zeo_shape3d_nurbs_com ||
+          strcmp( zNamePtr(&nurbs), "shape" ) != 0 || zShape3DOptic(&nurbs) != &optic ||
+          zShape3DToNURBS( &nurbs ) != &nurbs ) result = false;
+      for( i=0; i<30; i++ ){
+        zVec3DCreate( &p, zRandF(-4,4), zRandF(-4,4), zRandF(-4,4) );
+        d = zShape3DSignedDistFromPoint( &shape, &p );
+        err = fabs( zShape3DSignedDistFromPoint( &nurbs, &p ) - d );
+        if( err > errmax ) errmax = err;
+        if( err > ( type == 7 ? 1.0e-3 : 1.0e-6 ) ){ /* zNURBS3DClosest() rarely stalls at the vertex of a cone */
+          eprintf( "type %d mirror %d: %.10g / %.10g\n", type, k % 2, zShape3DSignedDistFromPoint( &nurbs, &p ), d );
+          count++;
+        }
+      }
+      zShape3DDestroy( &src );
+      zShape3DDestroy( &shape );
+      zShape3DDestroy( &nurbs );
+    }
+  if( count > 0 ) eprintf( "failure: %d, maximum error: %g\n", count, errmax );
+  zAssert( zShape3DToNURBS, result && count == 0 );
+
+  zShape3DInit( &shape );
+  zEchoOff();
+  result_empty = !zShape3DToNURBS( &shape );
+  zEchoOn();
+  zAssert( zShape3DToNURBS (empty shape), result_empty );
+}
+
+/* merge two boxes into a polyhedron. The second one is flipped if 'flip' is true. If 'share' is true,
+ * the vertex 0 of the second one is identified with the vertex 6 of the first one. */
+void create_two_boxes(zPH3D *ph, const zBox3D *box1, const zBox3D *box2, bool flip, bool share)
+{
+  zPH3D b[2];
+  zVec3D *v[3];
+  int i, j, k, l;
+
+  zPH3DInit( &b[0] );
+  zPH3DInit( &b[1] );
+  zBox3DToPH( box1, &b[0] );
+  zBox3DToPH( box2, &b[1] );
+  zPH3DAlloc( ph, 16, 24 );
+  for( k=0; k<2; k++ ){
+    for( i=0; i<8; i++ )
+      zVec3DCopy( zPH3DVert(&b[k],i), zPH3DVert(ph,8*k+i) );
+    for( i=0; i<12; i++ ){
+      for( j=0; j<3; j++ ){
+        l = zPH3DFaceVert(&b[k],i,j) - zPH3DVertBuf(&b[k]);
+        v[j] = zPH3DVert( ph, k == 1 ? ( share && l == 0 ? 6 : l + 8 ) : l );
+      }
+      if( k == 1 && flip )
+        zTri3DCreateFlip( zPH3DFace(ph,12*k+i), v[0], v[1], v[2] );
+      else
+        zTri3DCreate( zPH3DFace(ph,12*k+i), v[0], v[1], v[2] );
+    }
+    zPH3DDestroy( &b[k] );
+  }
+}
+
+double ph_area(const zPH3D *ph)
+{
+  double s = 0;
+  int i;
+
+  for( i=0; i<zPH3DFaceNum(ph); i++ )
+    s += zTri3DArea( zPH3DFace(ph,i) );
+  return s;
+}
+
+/* check if the NURBS surface converted from a polyhedron represents all the original faces */
+bool check_ph_to_nurbs(const zPH3D *ph, int num_vert)
+{
+  zNURBS3D nurbs;
+  zPH3D dest;
+  zVec3D p, c;
+  double d, s;
+  int i, j;
+  bool result;
+
+  if( zPH3DToNURBS( ph, &nurbs ) != &nurbs ) return false;
+  zPH3DInit( &dest );
+  result = zNURBS3DToPH( &nurbs, &dest ) == &dest && zPH3DVertNum(&dest) == num_vert && zPH3DFaceNum(&dest) == zPH3DFaceNum(ph);
+  s = ph_area( ph );
+  if( fabs( ph_area( &dest ) - s ) > 1.0e-9 * s || fabs( zPH3DVolume(&dest) - zPH3DVolume(ph) ) > 1.0e-9 * s ) result = false;
+  /* points on the NURBS surface are on faces, and vice versa */
+  for( i=0; i<200; i++ ){
+    zNURBS3DVec( &nurbs, zRandF(0,1), zRandF(zNURBS3DKnotS(&nurbs,1),zNURBS3DKnotE(&nurbs,1)), &p );
+    for( d=HUGE_VAL, j=0; j<zPH3DFaceNum(ph); j++ )
+      d = zMin( d, zTri3DClosest( zPH3DFace(ph,j), &p, &c ) );
+    if( d > 1.0e-9 ) result = false;
+  }
+  for( i=0; i<zPH3DFaceNum(ph); i++ ){
+    zTri3DBarycenter( zPH3DFace(ph,i), &p );
+    for( d=HUGE_VAL, j=0; j<zPH3DFaceNum(&dest); j++ )
+      if( zTri3DArea( zPH3DFace(&dest,j) ) > 1.0e-9 && zVec3DInnerProd( zPH3DFaceNorm(ph,i), zPH3DFaceNorm(&dest,j) ) > 0.99 )
+        d = zMin( d, zTri3DClosest( zPH3DFace(&dest,j), &p, &c ) );
+    if( d > 1.0e-9 ) result = false;
+  }
+  zPH3DDestroy( &dest );
+  zNURBS3DDestroy( &nurbs );
+  return result;
+}
+
+void assert_ph_to_nurbs(void)
+{
+  zPH3D ph;
+  zBox3D box1, box2;
+  zShape3D shape;
+  zNURBS3D nurbs;
+  zVec3D c, loop[4];
+  int i, j, k;
+  bool result = true;
+
+  zVec3DZero( &c );
+  zPH3DInit( &ph );
+  /* convex polyhedra */
+  for( i=0; i<8; i++ ){
+    zShape3DInit( &shape );
+    create_shape_for_nurbs( &shape, i );
+    zShape3DToPH( &shape );
+    if( !check_ph_to_nurbs( zShape3DPH(&shape), zShape3DVertNum(&shape) ) ) result = false;
+    zShape3DDestroy( &shape );
+  }
+  /* a ring */
+  zVec3DCreate( &loop[0], 2, 0, 0 );
+  zVec3DCreate( &loop[1], 3, 0, 0 );
+  zVec3DCreate( &loop[2], 3, 0, 1 );
+  zVec3DCreate( &loop[3], 2, 0, 1 );
+  zPH3DCreateTorus( &ph, loop, 4, 24, &c, ZVEC3DZ );
+  if( !check_ph_to_nurbs( &ph, zPH3DVertNum(&ph) ) ) result = false;
+  zPH3DDestroy( &ph );
+  /* an open surface with isolated vertices */
+  zPH3DAlloc( &ph, 30, 32 );
+  for( i=0; i<30; i++ )
+    zVec3DCreate( zPH3DVert(&ph,i), i%5, i/5, 0.1*(i%3) );
+  for( k=0, i=0; i<4; i++ )
+    for( j=0; j<4; j++ ){
+      zTri3DCreate( zPH3DFace(&ph,k++), zPH3DVert(&ph,5*i+j), zPH3DVert(&ph,5*i+j+1), zPH3DVert(&ph,5*i+j+6) );
+      zTri3DCreate( zPH3DFace(&ph,k++), zPH3DVert(&ph,5*i+j), zPH3DVert(&ph,5*i+j+6), zPH3DVert(&ph,5*i+j+5) );
+    }
+  if( !check_ph_to_nurbs( &ph, 25 ) ) result = false;
+  zPH3DDestroy( &ph );
+  /* two boxes that share only a vertex */
+  zBox3DCreateAlign( &box1, &c, 1, 1, 1 );
+  zBox3DVert( &box1, 6, &loop[0] );
+  zBox3DVert( &box1, 0, &loop[1] );
+  zVec3DSub( &loop[0], &loop[1], &c );
+  zBox3DCreateAlign( &box2, &c, 1, 1, 1 );
+  create_two_boxes( &ph, &box1, &box2, false, true );
+  if( !check_ph_to_nurbs( &ph, 15 ) ) result = false;
+  zPH3DDestroy( &ph );
+  zAssert( zPH3DToNURBS, result );
+
+  /* polyhedra that cannot be converted */
+  zEchoOff();
+  result = !zPH3DToNURBS( &ph, &nurbs ) && zNURBS3DCPNum(&nurbs,0) == 0; /* empty */
+  create_two_boxes( &ph, &box1, &box2, false, false ); /* duplicate vertices */
+  if( zPH3DToNURBS( &ph, &nurbs ) || zNURBS3DCPNum(&nurbs,0) != 0 ) result = false;
+  zPH3DDestroy( &ph );
+  zVec3DZero( &c );
+  zBox3DCreateAlign( &box2, &c, 3, 3, 3 );
+  zShape3DPHAlloc( &shape, 0, 0 );
+  create_two_boxes( zShape3DPH(&shape), &box2, &box1, true, false ); /* a cavity */
+  if( zShape3DToNURBS( &shape ) || shape.com != &zeo_shape3d_ph_com || zShape3DFaceNum(&shape) != 24 ) result = false;
+  zEchoOn();
+  zShape3DDestroy( &shape );
+  zShape3DInit( &shape );
+  create_shape_for_nurbs( &shape, 0 );
+  zShape3DToPH( &shape );
+  if( zShape3DToNURBS( &shape ) != &shape || shape.com != &zeo_shape3d_nurbs_com ) result = false;
+  zShape3DDestroy( &shape );
+  zAssert( zPH3DToNURBS + zShape3DToNURBS (disconnected polyhedra), result );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
@@ -195,5 +468,9 @@ int main(int argc, char *argv[])
   assert_shape_destroy();
   assert_shape_xform_mismatch();
   assert_shape_empty();
+  assert_mirror_to_ph();
+  assert_capsule_sphere();
+  assert_to_nurbs();
+  assert_ph_to_nurbs();
   return 0;
 }

@@ -57,6 +57,15 @@ zPH3D *zSphere3DToPH(const zSphere3D *sphere, zPH3D *ph)
   return ph;
 }
 
+/* convert a sphere to a NURBS surface. */
+zNURBS3D *zSphere3DToNURBS(const zSphere3D *sphere, zNURBS3D *nurbs)
+{
+  zEllips3D ellips;
+
+  zSphere3DToEllips3D( sphere, &ellips );
+  return zEllips3DToNURBS( &ellips, nurbs );
+}
+
 /* fit a sphere to point cloud. */
 zSphere3D *zSphere3DFit(zSphere3D *sphere, zVec3DData *data)
 {
@@ -172,6 +181,8 @@ static zMat3D *_zShape3DSphereBaryInertia(const void *body, double density, zMat
   return zSphere3DBaryInertia( (const zSphere3D*)body, density, i ); }
 static zPH3D *_zShape3DSphereToPH(const void *body, zPH3D *ph){
   return zSphere3DToPH( (const zSphere3D*)body, ph ); }
+static zNURBS3D *_zShape3DSphereToNURBS(const void *body, zNURBS3D *nurbs){
+  return zSphere3DToNURBS( (const zSphere3D*)body, nurbs ); }
 static void *_zShape3DSphereFromZTK(void *body, ZTK *ztk){
   zSphere3DInit( (zSphere3D*)body );
   return _ZTKEvalKey( body, NULL, ztk, __ztk_prp_shape_sphere ); }
@@ -196,6 +207,7 @@ zShape3DCom zeo_shape3d_sphere_com = {
   _zShape3DSphereBaryInertiaMass,
   _zShape3DSphereBaryInertia,
   _zShape3DSphereToPH,
+  _zShape3DSphereToNURBS,
   _zShape3DSphereFromZTK,
   _zShape3DSphereFPrintZTK,
 };

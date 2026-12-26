@@ -1,5 +1,5 @@
 #include <zeo/zeo.h>
-#include <zeo/zeo_nurbs3d_shape.h>
+#include <zeo/zeo_shape3d.h>
 
 #define N 1000
 #define NDIR 20000
@@ -597,16 +597,16 @@ void assert_nurbs3D_signed_dist(void)
 
   zVec3DCreate( &c, 0.1, 0.2, 0.3 );
   zSphere3DCreate( &sphere, &c, 1, 0 );
-  zNURBS3DSphere( &nurbs[0], &sphere );
+  zSphere3DToNURBS( &sphere, &nurbs[0] );
   zEllips3DCreateAlign( &ellips, &c, 1, 2, 3, 0 );
-  zNURBS3DEllips( &nurbs[1], &ellips );
+  zEllips3DToNURBS( &ellips, &nurbs[1] );
   zVec3DCreate( &c2, 0.3, 0.1, 2.3 );
   zCone3DCreate( &cone, &c, &c2, 1, 0 );
-  zNURBS3DCone( &nurbs[2], &cone );
+  zCone3DToNURBS( &cone, &nurbs[2] );
   zBox3DCreateAlign( &box, &c, 1, 2, 3 );
-  zNURBS3DBox( &nurbs[3], &box );
+  zBox3DToNURBS( &box, &nurbs[3] );
   zCyl3DCreate( &cyl, &c, &c2, 1, 0 );
-  zNURBS3DCyl( &nurbs[4], &cyl );
+  zCyl3DToNURBS( &cyl, &nurbs[4] );
   for( i=0; i<N/10; i++ ){
     vec3D_rand( &p, 3 );
     if( i % 10 == 0 ){ p.c.x = c.c.x + zRandF(-1.0e-3,1.0e-3); p.c.y = c.c.y; } /* around the axis */
@@ -651,9 +651,9 @@ void assert_nurbs3D_closed(void)
   zVec3DCreate( &c1, 0.1, 0.2, 0.3 );
   zVec3DCreate( &c2, 0.3, 0.1, 2.3 );
   zBox3DCreateAlign( &box, &c1, 1, 2, 3 );
-  zNURBS3DBox( &nurbs[0], &box );
+  zBox3DToNURBS( &box, &nurbs[0] );
   zECyl3DCreate( &ecyl, &c1, &c2, 1, 2, ZVEC3DX, 0 );
-  zNURBS3DECyl( &nurbs[1], &ecyl );
+  zECyl3DToNURBS( &ecyl, &nurbs[1] );
   for( l=0; l<2; l++ )
     for( k=0; k<2; k++ )
       for( i=0; i<zNURBS3DKnotNum(&nurbs[l],k); i++ ){
@@ -673,7 +673,7 @@ void assert_nurbs3D_closed(void)
       }
   zNURBS3DDestroy( &nurbs[0] );
   zNURBS3DDestroy( &nurbs[1] );
-  zAssert( zNURBS3DBox + zNURBS3DECyl (continuity), result );
+  zAssert( zBox3DToNURBS + zECyl3DToNURBS (continuity), result );
 }
 
 int main(void)

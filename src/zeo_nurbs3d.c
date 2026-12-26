@@ -484,44 +484,180 @@ bool zNURBS3DPointIsInside(const zNURBS3D *nurbs, const zVec3D *p, double margin
   return zNURBS3DSignedDistFromPoint( nurbs, p ) < margin;
 }
 
+/* a vertex projected onto an axis */
+typedef struct{
+  double s;
+  int id;
+} _zNURBS3DVertProj;
+
+/* compare projected vertices. */
+static int _zNURBS3DVertProjCmp(const void *v1, const void *v2)
+{
+  double s1, s2;
+
+  s1 = ((const _zNURBS3DVertProj*)v1)->s;
+  s2 = ((const _zNURBS3DVertProj*)v2)->s;
+  if( s1 < s2 ) return -1;
+  if( s1 > s2 ) return 1;
+  return ((const _zNURBS3DVertProj*)v1)->id - ((const _zNURBS3DVertProj*)v2)->id;
+}
+
+/* merge vertices at the same position, which appear at poles and seams of a surface.
+ * The distinct vertices are packed at the head of vert in the original order. The new identifier of the
+ * i-th vertex is stored in id[i].
+ * The vertices are sorted by their projections onto an axis, so that only those with close projections
+ * have to be compared. The axis is not aligned with edges of typical shapes in order to avoid that a lot
+ * of vertices are projected onto the same point.
+ * The number of distinct vertices is returned. If it fails to allocate memory, -1 is returned. */
+static int _zNURBS3DMergeVert(zVec3D vert[], int n, int id[])
+{
+  const double ax = 0.4871903, ay = 0.6128317, az = 0.6221569; /* almost unit */
+  _zNURBS3DVertProj *proj;
+  double tol = 0;
+  int i, j, k, count = 0;
+
+  if( !( proj = zAlloc( _zNURBS3DVertProj, n ) ) ){
+    ZALLOCERROR();
+    return -1;
+  }
+  for( i=0; i<n; i++ ){
+    proj[i].s = ax * vert[i].c.x + ay * vert[i].c.y + az * vert[i].c.z;
+    proj[i].id = i;
+    id[i] = -1;
+    for( k=0; k<3; k++ )
+      if( fabs( vert[i].e[k] ) > tol ) tol = fabs( vert[i].e[k] );
+  }
+  tol *= zTOL;
+  qsort( proj, n, sizeof(_zNURBS3DVertProj), _zNURBS3DVertProjCmp );
+  /* id is temporarily the original identifier of the representative of vertices at the same position */
+  for( i=0; i<n; i++ ){
+    if( id[proj[i].id] >= 0 ) continue;
+    for( j=i; j<n && proj[j].s - proj[i].s <= 2*tol; j++ )
+      if( id[proj[j].id] < 0 && zVec3DDist( &vert[proj[i].id], &vert[proj[j].id] ) <= tol )
+        id[proj[j].id] = proj[i].id;
+  }
+  /* renumber vertices in the original order, where proj is reused to store new identifiers */
+  for( i=0; i<n; i++ ) proj[i].id = -1;
+  for( i=0; i<n; i++ ){
+    if( proj[id[i]].id < 0 ){
+      proj[id[i]].id = count;
+      if( count != i ) zVec3DCopy( &vert[i], &vert[count] );
+      count++;
+    }
+    id[i] = proj[id[i]].id;
+  }
+  free( proj );
+  return count;
+}
+
+/* add a face to a polyhedron, if its vertices are different from each other. If ph is the null pointer,
+ * only the number of faces is counted. */
+static void _zNURBS3DAddFace(zPH3D *ph, int *num, int v1, int v2, int v3)
+{
+  if( v1 == v2 || v2 == v3 || v3 == v1 ) return;
+  if( ph )
+    zTri3DCreate( zPH3DFace(ph,*num), zPH3DVert(ph,v1), zPH3DVert(ph,v2), zPH3DVert(ph,v3) );
+  (*num)++;
+}
+
+/* add faces of all patches of a sliced NURBS surface to a polyhedron. The number of faces is returned. */
+static int _zNURBS3DAddFaceAll(const zNURBS3D *nurbs, const int id[], zPH3D *ph)
+{
+  const int *id2;
+  int i, j, num = 0;
+
+  for( i=0; i<zNURBS3DSlice(nurbs,0); i++, id=id2 ){
+    id2 = id + zNURBS3DSlice(nurbs,1) + 1;
+    for( j=0; j<zNURBS3DSlice(nurbs,1); j++ ){
+      _zNURBS3DAddFace( ph, &num, id[j], id2[j], id2[j+1] );
+      _zNURBS3DAddFace( ph, &num, id[j], id2[j+1], id[j+1] );
+    }
+  }
+  return num;
+}
+
 /* convert NURBS surface to a polyhedron. */
 zPH3D *zNURBS3DToPH(const zNURBS3D *nurbs, zPH3D *ph)
 {
-  zVec3D *vert, *vert2;
-  zTri3D *face;
-  int i, j;
-  double u, v;
+  zVec3D *vert;
+  int *id;
+  int i, j, k, n;
+  double u;
+  zPH3D *ret = NULL;
 
   zPH3DInit( ph );
   if( _zNURBS3DIsEmpty( nurbs ) ){
     ZRUNERROR( ZEO_ERR_NURBS_EMPTY );
     return NULL;
   }
-  if( !zPH3DAlloc( ph,
-      ( zNURBS3DSlice(nurbs,0)+1 ) * ( zNURBS3DSlice(nurbs,1)+1 ), zNURBS3DSlice(nurbs,0) * zNURBS3DSlice(nurbs,1)*2 ) )
-    return NULL;
-
-  vert = zPH3DVertBuf( ph );
-  for( i=0; i<=zNURBS3DSlice(nurbs,0); i++ ){
-    u = zNURBS3DKnotSlice( nurbs, 0, i );
-    for( j=0; j<=zNURBS3DSlice(nurbs,1); j++ ){
-      v = zNURBS3DKnotSlice( nurbs, 1, j );
-      if( !zNURBS3DVec( nurbs, u, v, vert++ ) ){
-        ZRUNERROR( ZEO_ERR_NURBS_INVALID_WEIGHT );
-        zPH3DDestroy( ph );
-        return NULL;
-      }
-    }
+  n = ( zNURBS3DSlice(nurbs,0) + 1 ) * ( zNURBS3DSlice(nurbs,1) + 1 );
+  vert = zAlloc( zVec3D, n );
+  id = zAlloc( int, n );
+  if( !vert || !id ){
+    ZALLOCERROR();
+    goto TERMINATE;
   }
-  face = zPH3DFaceBuf( ph );
-  vert = zPH3DVertBuf( ph );
-  vert2 = vert + zNURBS3DSlice(nurbs,1) + 1;
-  for( i=0; i<zNURBS3DSlice(nurbs,0); i++, vert+=zNURBS3DSlice(nurbs,1)+1, vert2+=zNURBS3DSlice(nurbs,1)+1 )
-    for( j=0; j<zNURBS3DSlice(nurbs,1); j++ ){
-      zTri3DCreate( face++, &vert[j], &vert2[j], &vert2[j+1] );
-      zTri3DCreate( face++, &vert[j], &vert2[j+1], &vert[j+1] );
+  for( k=0, i=0; i<=zNURBS3DSlice(nurbs,0); i++ ){
+    u = zNURBS3DKnotSlice( nurbs, 0, i );
+    for( j=0; j<=zNURBS3DSlice(nurbs,1); j++ )
+      if( !zNURBS3DVec( nurbs, u, zNURBS3DKnotSlice(nurbs,1,j), &vert[k++] ) ){
+        ZRUNERROR( ZEO_ERR_NURBS_INVALID_WEIGHT );
+        goto TERMINATE;
+      }
+  }
+  if( ( n = _zNURBS3DMergeVert( vert, n, id ) ) < 0 ||
+      !zPH3DAlloc( ph, n, _zNURBS3DAddFaceAll( nurbs, id, NULL ) ) ) goto TERMINATE;
+  for( i=0; i<n; i++ )
+    zVec3DCopy( &vert[i], zPH3DVert(ph,i) );
+  _zNURBS3DAddFaceAll( nurbs, id, ph );
+  ret = ph;
+
+ TERMINATE:
+  free( vert );
+  free( id );
+  return ret;
+}
+
+/* create a NURBS surface by revolving a profile elliptically. */
+zNURBS3D *zNURBS3DCreateRevolution(zNURBS3D *nurbs, const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, const double r[], const double z[], const double w[], int n, int order, const double knot[])
+{
+  /* a unit circle */
+  const double cx[] = { 1, 1, 0,-1,-1,-1, 0, 1, 1 };
+  const double cy[] = { 0, 1, 1, 1, 0,-1,-1,-1, 0 };
+  const double cknot[] = { 0, 0, 0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1, 1, 1 };
+  zVec3D *cp;
+  int i, j;
+
+  if( !zNURBS3DAlloc( nurbs, 9, n, 2, order ) ) return NULL;
+  for( i=0; i<9; i++ )
+    for( j=0; j<n; j++ ){
+      cp = zNURBS3DCP(nurbs,i,j);
+      zVec3DCat( center, r[j]*cx[i], ax, cp );
+      zVec3DCatDRC( cp, r[j]*cy[i], ay );
+      zVec3DCatDRC( cp, z[j], az );
+      zNURBS3DSetWeight( nurbs, i, j, ( zIsEven(i) ? 1.0 : 1.0/sqrt(2) ) * ( w ? w[j] : 1.0 ) );
     }
-  return ph;
+  for( i=0; i<zNURBS3DKnotNum(nurbs,0); i++ )
+    zNURBS3DSetKnot( nurbs, 0, i, cknot[i] );
+  if( knot )
+    for( i=0; i<zNURBS3DKnotNum(nurbs,1); i++ )
+      zNURBS3DSetKnot( nurbs, 1, i, knot[i] );
+  return nurbs;
+}
+
+/* create a NURBS surface that represents a torus. */
+zNURBS3D *zNURBS3DCreateTorus(zNURBS3D *nurbs, const zVec3D *center, const zVec3D *ax, const zVec3D *ay, const zVec3D *az, double rring, double rsection)
+{
+  const double knot[] = { 0, 0, 0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1, 1, 1 };
+  double r[9], z[9], w[9];
+  int j;
+
+  for( j=0; j<9; j++ ){
+    r[j] = rring + ( j == 2 || j == 6 ? 0 : j >= 3 && j <= 5 ? -rsection : rsection );
+    z[j] = j % 4 == 0 ? 0 : j < 4 ? rsection : -rsection;
+    w[j] = zIsEven(j) ? 1.0 : 1.0/sqrt(2);
+  }
+  return zNURBS3DCreateRevolution( nurbs, center, ax, ay, az, r, z, w, 9, 2, knot );
 }
 
 /* parse ZTK format */

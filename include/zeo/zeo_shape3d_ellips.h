@@ -155,6 +155,15 @@ __ZEO_EXPORT zEllips3D *zSphere3DToEllips3D(const zSphere3D *sphere, zEllips3D *
 /* default longitudinal & latitudinal division number are the same. */
 __ZEO_EXPORT zPH3D *zEllips3DToPH(const zEllips3D *ellips, zPH3D *ph);
 
+/*! \brief convert an ellipsoid to a NURBS surface.
+ *
+ * zEllips3DToNURBS() converts an ellipsoid \a ellips to a closed NURBS surface \a nurbs, which exactly
+ * represents the original shape. \a nurbs is allocated inside.
+ * \return
+ * zEllips3DToNURBS() returns a pointer \a nurbs if it succeeds. Otherwise, it returns the null pointer.
+ */
+__ZEO_EXPORT zNURBS3D *zEllips3DToNURBS(const zEllips3D *ellips, zNURBS3D *nurbs);
+
 /*! \brief print a 3D ellipsoid out to a file in a ZTK format. */
 __ZEO_EXPORT void zEllips3DFPrintZTK(FILE *fp, const zEllips3D *ellips);
 

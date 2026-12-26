@@ -215,7 +215,7 @@ zShape3D *zShape3DToPH(zShape3D *shape)
     ZALLOCERROR();
     return NULL;
   }
-  if( shape->com->_toph( shape->body, ph ) ){
+  if( shape->com->_toPH( shape->body, ph ) ){
     shape->com->_destroy( shape->body );
     free( shape->body );
     shape->body = ph;
@@ -225,6 +225,31 @@ zShape3D *zShape3DToPH(zShape3D *shape)
   zPH3DDestroy( ph );
   zFree( ph );
   return NULL;
+}
+
+/* convert a shape to a NURBS surface. */
+zShape3D *zShape3DToNURBS(zShape3D *shape)
+{
+  zNURBS3D *nurbs;
+
+  if( _zShape3DIsEmpty( shape ) ){
+    ZRUNERROR( ZEO_ERR_SHAPE_EMPTY );
+    return NULL;
+  }
+  if( shape->com == &zeo_shape3d_nurbs_com ) return shape;
+  if( !( nurbs = zAlloc( zNURBS3D, 1 ) ) ){
+    ZALLOCERROR();
+    return NULL;
+  }
+  if( !shape->com->_toNURBS( shape->body, nurbs ) ){
+    zFree( nurbs );
+    return NULL;
+  }
+  shape->com->_destroy( shape->body );
+  free( shape->body );
+  shape->body = nurbs;
+  shape->com = &zeo_shape3d_nurbs_com;
+  return shape;
 }
 
 /* assign methods for polyhedron class to a shape. */

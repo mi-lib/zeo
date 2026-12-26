@@ -334,6 +334,7 @@ zBox3D *zBox3DMirror(const zBox3D *src, zBox3D *dest, zAxis axis)
   zBox3DAxis(dest,0)->e[(int)axis] *= -1;
   zBox3DAxis(dest,1)->e[(int)axis] *= -1;
   zBox3DAxis(dest,2)->e[(int)axis] *= -1;
+  zVec3DRevDRC( zBox3DAxis(dest,2) ); /* to keep the axes right-handed */
   return dest;
 }
 

@@ -111,6 +111,15 @@ __ZEO_EXPORT zECyl3D *zCyl3DToECyl3D(const zCyl3D *cylinder, zECyl3D *ecyl);
 /*! \brief convert an elliptic cylinder to a polyhedron. */
 __ZEO_EXPORT zPH3D *zECyl3DToPH(const zECyl3D *cyl, zPH3D *ph);
 
+/*! \brief convert an elliptic cylinder to a NURBS surface.
+ *
+ * zECyl3DToNURBS() converts an elliptic cylinder \a cyl to a closed NURBS surface \a nurbs, which exactly
+ * represents the original shape. \a nurbs is allocated inside.
+ * \return
+ * zECyl3DToNURBS() returns a pointer \a nurbs if it succeeds. Otherwise, it returns the null pointer.
+ */
+__ZEO_EXPORT zNURBS3D *zECyl3DToNURBS(const zECyl3D *cyl, zNURBS3D *nurbs);
+
 /*! \brief print a 3D elliptic cylinder out to a file in a ZTK format. */
 __ZEO_EXPORT void zECyl3DFPrintZTK(FILE *fp, const zECyl3D *ecyl);
 

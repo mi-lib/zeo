@@ -55,6 +55,8 @@ static zMat3D *_zShape3DNURBSBaryInertia(const void *body, double density, zMat3
 
 static zPH3D *_zShape3DNURBSToPH(const void *body, zPH3D *ph){
   return zNURBS3DToPH( (const zNURBS3D*)body, ph ); }
+static zNURBS3D *_zShape3DNURBSToNURBS(const void *body, zNURBS3D *nurbs){
+  return zNURBS3DClone( (const zNURBS3D*)body, nurbs ); }
 static void *_zShape3DNURBSFromZTK(void *body, ZTK *ztk){
   return zNURBS3DFromZTK( (zNURBS3D*)body, ztk ); }
 static void _zShape3DNURBSFPrintZTK(FILE *fp, const void *body){
@@ -78,6 +80,7 @@ zShape3DCom zeo_shape3d_nurbs_com = {
   _zShape3DNURBSBaryInertiaMass,
   _zShape3DNURBSBaryInertia,
   _zShape3DNURBSToPH,
+  _zShape3DNURBSToNURBS,
   _zShape3DNURBSFromZTK,
   _zShape3DNURBSFPrintZTK,
 };

@@ -30,6 +30,22 @@ __ZEO_EXPORT zShape3DCom zeo_shape3d_ph_com;
 #define zShape3DFaceVert(shape,i,j) zPH3DFaceVert(zShape3DPH(shape),i,j)
 #define zShape3DFaceNorm(shape,i)   zPH3DFaceNorm(zShape3DPH(shape),i)
 
+/*! \brief convert a polyhedron to a NURBS surface.
+ *
+ * zPH3DToNURBS() converts a polyhedron \a ph to a NURBS surface \a nurbs, which exactly represents the
+ * original faces. \a nurbs is allocated inside. The faces are connected into a strip of order 1, which
+ * includes segments without area that go along edges to move from a face to another. The numbers of
+ * slices are set so that zNURBS3DToPH() restores the original faces, though their order may change.
+ * \return
+ * zPH3DToNURBS() returns a pointer \a nurbs if it succeeds. If \a ph has no face, the faces are separated
+ * into parts that do not share any vertices, or it fails to allocate memory, it returns the null pointer.
+ * \notes
+ * Vertices at the same position are distinguished from each other if they are stored separately.
+ * zNURBS3DClosest() and other functions to compute the distance might fail to find the closest face,
+ * since they start from a finite number of initial guesses. Use those of \a ph for accurate results.
+ */
+__ZEO_EXPORT zNURBS3D *zPH3DToNURBS(const zPH3D *ph, zNURBS3D *nurbs);
+
 /*! \brief allocate memory for a polyhedron stored in a 3D shape.
  *
  * zShape3DPHAlloc() initializes a 3D shape \a shape as a polyhedron, and allocates memory for \a num_vert

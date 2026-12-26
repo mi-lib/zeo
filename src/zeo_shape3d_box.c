@@ -28,6 +28,25 @@ zPH3D* zBox3DToPH(const zBox3D *box, zPH3D *ph)
   return ph;
 }
 
+/* convert a box to a NURBS surface. */
+zNURBS3D *zBox3DToNURBS(const zBox3D *box, zNURBS3D *nurbs)
+{
+  const double uknot[] = { 0, 0, 1, 2, 3, 3 };
+  const double vknot[] = { 0, 0, 1, 2, 3, 4, 4 };
+  int i;
+
+  if( !zNURBS3DAlloc( nurbs, 4, 5, 1, 1 ) ) return NULL;
+  for( i=0; i<5; i++ ){
+    zVec3DCat( zBox3DCenter(box), 0.5*zBox3DHeight(box), zBox3DAxis(box,zZ), zNURBS3DCP(nurbs,0,i) );
+    zBox3DVert( box, i%4,   zNURBS3DCP(nurbs,1,i) );
+    zBox3DVert( box, i%4+4, zNURBS3DCP(nurbs,2,i) );
+    zVec3DCat( zBox3DCenter(box),-0.5*zBox3DHeight(box), zBox3DAxis(box,zZ), zNURBS3DCP(nurbs,3,i) );
+  }
+  for( i=0; i<zNURBS3DKnotNum(nurbs,0); i++ ) zNURBS3DSetKnot( nurbs, 0, i, uknot[i] );
+  for( i=0; i<zNURBS3DKnotNum(nurbs,1); i++ ) zNURBS3DSetKnot( nurbs, 1, i, vknot[i] );
+  return nurbs;
+}
+
 /* parse ZTK format */
 
 static zVec3D *_zBox3DAxisFromZTK(zBox3D *box, int i0, int i1, int i2, ZTK *ztk)
@@ -134,6 +153,8 @@ static zMat3D *_zShape3DBoxBaryInertia(const void *body, double density, zMat3D 
   return zBox3DBaryInertia( (const zBox3D*)body, density, i ); }
 static zPH3D *_zShape3DBoxToPH(const void *body, zPH3D *ph){
   return zBox3DToPH( (const zBox3D*)body, ph ); }
+static zNURBS3D *_zShape3DBoxToNURBS(const void *body, zNURBS3D *nurbs){
+  return zBox3DToNURBS( (const zBox3D*)body, nurbs ); }
 static void *_zShape3DBoxFromZTK(void *body, ZTK *ztk){
   zBox3DInit( (zBox3D*)body );
   return _ZTKEvalKey( body, NULL, ztk, __ztk_prp_shape_box ); }
@@ -158,6 +179,7 @@ zShape3DCom zeo_shape3d_box_com = {
   _zShape3DBoxBaryInertiaMass,
   _zShape3DBoxBaryInertia,
   _zShape3DBoxToPH,
+  _zShape3DBoxToNURBS,
   _zShape3DBoxFromZTK,
   _zShape3DBoxFPrintZTK,
 };

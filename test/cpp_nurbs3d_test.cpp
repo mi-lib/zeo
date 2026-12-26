@@ -1,4 +1,4 @@
-#include <zeo/zeo_nurbs3d_shape.h>
+#include <zeo/zeo_shape3d.h>
 #include <type_traits>
 
 #define TEST_FILE "cpp_nurbs3d_test.ztk"
@@ -103,7 +103,7 @@ void assert_geometry(void)
   double u, v;
 
   zSphere3DCreate( &sphere, &center, 1, 0 );
-  zNURBS3DSphere( &nurbs, &sphere );
+  zSphere3DToNURBS( &sphere, &nurbs );
   zAssert( C++::zNURBS3D::vec, nurbs.vec( 0.1, 0.3, &p ) == &p && fabs( zVec3DDist( &p, &center ) - 1 ) < 1.0e-9 );
   bool result = nurbs.vecTSpace( 0.1, 0.3, &q, &n, &t1, &t2 ) == &q && zVec3DDist( &p, &q ) < 1.0e-9;
   zVec3DSub( &p, &center, &q );
@@ -121,6 +121,33 @@ void assert_geometry(void)
   nurbs.setSlice( 40, 20 );
   result = nurbs.toPH( &ph ) == &ph && nurbs.toPH( &ph ) == &ph; /* the previous polyhedron is destroyed */
   zAssert( C++::zNURBS3D::toPH, result && fabs( zPH3DVolume(&ph) / zSphere3DVolume(&sphere) - 1 ) < 0.03 );
+}
+
+void assert_revolution(void)
+{
+  const double r[] = { 1, 2 }, z[] = { 0, 3 }, knot[] = { 0, 0, 1, 1 };
+  const zVec3D c{ 0, 0, 1 }, ax{ 1, 0, 0 }, ay{ 0, 2, 0 }, az{ 0, 0, 1 }, ans{ 0, 3, 2.5 }; /* an elliptic truncated cone */
+  zNURBS3D nurbs;
+  zVec3D p, n;
+
+  bool result = nurbs.createRevolution( c, ax, ay, az, r, z, NULL, 2, 1, knot ) == &nurbs &&
+    nurbs.vecNorm( 0.25, 0.5, &p, &n ) == &p && zVec3DDist( &p, &ans ) < zTOL && n.c.y > 0;
+  zNURBS3D uniform;
+  result = result && uniform.createRevolution( &c, &ax, &ay, &az, r, z, NULL, 2, 1 ) == &uniform && equal( nurbs, uniform );
+  zEchoOff();
+  result = result && !uniform.createRevolution( c, ax, ay, az, r, z, NULL, 2, 2 ) && equal( nurbs, uniform );
+  zEchoOn();
+  zAssert( C++::zNURBS3D::createRevolution, result );
+}
+
+void assert_torus(void)
+{
+  zNURBS3D nurbs;
+
+  create_surface( nurbs );
+  bool result = nurbs.createTorus( ZVEC3DZERO, ZVEC3DX, ZVEC3DY, ZVEC3DZ, 2, 0.5 ) == &nurbs && fabs( nurbs.signedDistanceFromPoint( { 0, 3, 0 } ) - 0.5 ) < 1.0e-9;
+  zAssert( C++::zNURBS3D::createTorus, result && nurbs.createTorus( { 0, 0, 1 }, { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 }, 2, 0.5 ) == &nurbs &&
+    fabs( nurbs.signedDistanceFromPoint( { 0, 2, 1.25 } ) + 0.25 ) < 1.0e-9 );
 }
 
 void assert_ztk(void)
@@ -159,6 +186,8 @@ int main(void)
   assert_create();
   assert_property();
   assert_geometry();
+  assert_revolution();
+  assert_torus();
   assert_ztk();
   assert_empty();
   return 0;

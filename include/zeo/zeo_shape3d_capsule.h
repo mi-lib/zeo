@@ -152,6 +152,15 @@ __ZEO_EXPORT zMat3D *zCapsule3DBaryInertia(const zCapsule3D *capsule, double den
  */
 __ZEO_EXPORT zPH3D *zCapsule3DToPH(const zCapsule3D *capsule, zPH3D *ph);
 
+/*! \brief convert a capsule to a NURBS surface.
+ *
+ * zCapsule3DToNURBS() converts a capsule \a capsule to a closed NURBS surface \a nurbs, which exactly
+ * represents the original shape. \a nurbs is allocated inside.
+ * \return
+ * zCapsule3DToNURBS() returns a pointer \a nurbs if it succeeds. Otherwise, it returns the null pointer.
+ */
+__ZEO_EXPORT zNURBS3D *zCapsule3DToNURBS(const zCapsule3D *capsule, zNURBS3D *nurbs);
+
 /*! \brief print a 3D capsule out to a file in a ZTK format. */
 __ZEO_EXPORT void zCapsule3DFPrintZTK(FILE *fp, const zCapsule3D *capsule);
 

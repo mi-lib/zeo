@@ -156,6 +156,15 @@ __ZEO_EXPORT zMat3D *zCyl3DBaryInertia(const zCyl3D *cyl, double density, zMat3D
  */
 __ZEO_EXPORT zPH3D *zCyl3DToPH(const zCyl3D *cyl, zPH3D *ph);
 
+/*! \brief convert a cylinder to a NURBS surface.
+ *
+ * zCyl3DToNURBS() converts a cylinder \a cyl to a closed NURBS surface \a nurbs, which exactly
+ * represents the original shape. \a nurbs is allocated inside.
+ * \return
+ * zCyl3DToNURBS() returns a pointer \a nurbs if it succeeds. Otherwise, it returns the null pointer.
+ */
+__ZEO_EXPORT zNURBS3D *zCyl3DToNURBS(const zCyl3D *cyl, zNURBS3D *nurbs);
+
 /*! \brief print a 3D cylinder out to a file in a ZTK format. */
 __ZEO_EXPORT void zCyl3DFPrintZTK(FILE *fp, const zCyl3D *cyl);
 

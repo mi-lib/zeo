@@ -242,6 +242,15 @@ zPH3D *zCyl3DToPH(const zCyl3D *cyl, zPH3D *ph)
   return ph;
 }
 
+/* convert a cylinder to a NURBS surface. */
+zNURBS3D *zCyl3DToNURBS(const zCyl3D *cyl, zNURBS3D *nurbs)
+{
+  zECyl3D ecyl;
+
+  zCyl3DToECyl3D( cyl, &ecyl );
+  return zECyl3DToNURBS( &ecyl, nurbs );
+}
+
 /* parse ZTK format */
 
 static void *_zCyl3DCenterFromZTK(void *obj, int i, void *arg, ZTK *ztk){
@@ -313,6 +322,8 @@ static zMat3D *_zShape3DCylBaryInertia(const void *body, double density, zMat3D 
   return zCyl3DBaryInertia( (const zCyl3D*)body, density, i ); }
 static zPH3D *_zShape3DCylToPH(const void *body, zPH3D *ph){
   return zCyl3DToPH( (const zCyl3D*)body, ph ); }
+static zNURBS3D *_zShape3DCylToNURBS(const void *body, zNURBS3D *nurbs){
+  return zCyl3DToNURBS( (const zCyl3D*)body, nurbs ); }
 static void *_zShape3DCylFromZTK(void *body, ZTK *ztk){
   zCyl3DInit( (zCyl3D*)body );
   return _ZTKEvalKey( body, NULL, ztk, __ztk_prp_shape_cyl ); }
@@ -337,6 +348,7 @@ zShape3DCom zeo_shape3d_cyl_com = {
   _zShape3DCylBaryInertiaMass,
   _zShape3DCylBaryInertia,
   _zShape3DCylToPH,
+  _zShape3DCylToNURBS,
   _zShape3DCylFromZTK,
   _zShape3DCylFPrintZTK,
 };

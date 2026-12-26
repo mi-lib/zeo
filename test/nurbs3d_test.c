@@ -1,4 +1,4 @@
-#include <zeo/zeo_nurbs3d_shape.h>
+#include <zeo/zeo_shape3d.h>
 
 #define TEST_FILE "nurbs3d_test.ztk"
 
@@ -177,11 +177,11 @@ void assert_closed(void)
   zVec3DCreate( &c2, 0.3, 0.1, 2.3 );
   for( k=0; k<5; k++ ){
     switch( k ){
-    case 0: zSphere3DCreate( &sphere, &c1, 1, 0 ); zNURBS3DSphere( &nurbs[0], &sphere ); vol = zSphere3DVolume( &sphere ); break;
-    case 1: zBox3DCreateAlign( &box, &c1, 1, 2, 3 ); zNURBS3DBox( &nurbs[0], &box ); vol = zBox3DVolume( &box ); break;
-    case 2: zCone3DCreate( &cone, &c1, &c2, 1, 0 ); zNURBS3DCone( &nurbs[0], &cone ); vol = zCone3DVolume( &cone ); break;
-    case 3: zECyl3DCreate( &ecyl, &c1, &c2, 1, 2, ZVEC3DX, 0 ); zNURBS3DECyl( &nurbs[0], &ecyl ); vol = zECyl3DVolume( &ecyl ); break;
-    case 4: zNURBS3DTorus( &nurbs[0], &c1, ZVEC3DX, ZVEC3DY, ZVEC3DZ, 2, 0.5 ); vol = 2*zPI*zPI*2*0.25; break;
+    case 0: zSphere3DCreate( &sphere, &c1, 1, 0 ); zSphere3DToNURBS( &sphere, &nurbs[0] ); vol = zSphere3DVolume( &sphere ); break;
+    case 1: zBox3DCreateAlign( &box, &c1, 1, 2, 3 ); zBox3DToNURBS( &box, &nurbs[0] ); vol = zBox3DVolume( &box ); break;
+    case 2: zCone3DCreate( &cone, &c1, &c2, 1, 0 ); zCone3DToNURBS( &cone, &nurbs[0] ); vol = zCone3DVolume( &cone ); break;
+    case 3: zECyl3DCreate( &ecyl, &c1, &c2, 1, 2, ZVEC3DX, 0 ); zECyl3DToNURBS( &ecyl, &nurbs[0] ); vol = zECyl3DVolume( &ecyl ); break;
+    case 4: zNURBS3DCreateTorus( &nurbs[0], &c1, ZVEC3DX, ZVEC3DY, ZVEC3DZ, 2, 0.5 ); vol = 2*zPI*zPI*2*0.25; break;
     }
     zNURBS3DMirror( &nurbs[0], &nurbs[1], zX );
     for( i=0; i<20; i++ ){
@@ -215,6 +215,59 @@ void assert_closed(void)
   zAssert( zNURBS3DSignedDistFromPoint (mirrored surface), result_dist );
   zAssert( zNURBS3DToPH, result_ph );
   zAssert( zShape3DMirror (NURBS), result_shape );
+}
+
+/* Euler characteristic of a polyhedron, or -1 if there is an edge that is not shared by two faces in
+ * the opposite directions */
+int euler(const zPH3D *ph)
+{
+  int i, j, k, l, v1, v2, count;
+
+  for( i=0; i<zPH3DFaceNum(ph); i++ )
+    for( j=0; j<3; j++ ){
+      v1 = zPH3DFaceVert(ph,i,j) - zPH3DVertBuf(ph);
+      v2 = zPH3DFaceVert(ph,i,(j+1)%3) - zPH3DVertBuf(ph);
+      for( count=0, k=0; k<zPH3DFaceNum(ph); k++ )
+        for( l=0; l<3; l++ )
+          if( zPH3DFaceVert(ph,k,l) == zPH3DVert(ph,v2) && zPH3DFaceVert(ph,k,(l+1)%3) == zPH3DVert(ph,v1) ) count++;
+      if( count != 1 ) return -1;
+    }
+  return zPH3DVertNum(ph) - zPH3DFaceNum(ph) / 2;
+}
+
+/* poles and seams are merged independently of the scale and the location */
+void assert_to_ph_merge(void)
+{
+  const double scale[] = { 1.0e-6, 1, 1.0e6 };
+  zNURBS3D nurbs;
+  zSphere3D sphere;
+  zPH3D ph;
+  zVec3D c;
+  int i;
+  bool result = true;
+
+  for( i=0; i<3; i++ ){
+    zVec3DCreate( &c, 0.1*scale[i], 0.2*scale[i], -0.3*scale[i] );
+    zSphere3DCreate( &sphere, &c, scale[i], 0 );
+    zSphere3DToNURBS( &sphere, &nurbs );
+    zNURBS3DSetSlice( &nurbs, 12, 8 );
+    zNURBS3DToPH( &nurbs, &ph );
+    if( zPH3DVertNum(&ph) != 12*7+2 || zPH3DFaceNum(&ph) != 12*7*2 || euler( &ph ) != 2 ) result = false;
+    zPH3DDestroy( &ph );
+    zNURBS3DDestroy( &nurbs );
+    zNURBS3DCreateTorus( &nurbs, &c, ZVEC3DX, ZVEC3DY, ZVEC3DZ, 2*scale[i], 0.5*scale[i] );
+    zNURBS3DSetSlice( &nurbs, 12, 8 );
+    zNURBS3DToPH( &nurbs, &ph );
+    if( zPH3DVertNum(&ph) != 12*8 || zPH3DFaceNum(&ph) != 12*8*2 || euler( &ph ) != 0 ) result = false;
+    zPH3DDestroy( &ph );
+    zNURBS3DDestroy( &nurbs );
+  }
+  /* a curve */
+  create_rand( &nurbs, 1, 6, 0, 3 );
+  if( !zNURBS3DToPH( &nurbs, &ph ) || zPH3DVertNum(&ph) != zNURBS3DSlice(&nurbs,1) + 1 || zPH3DFaceNum(&ph) != 0 ) result = false;
+  zPH3DDestroy( &ph );
+  zNURBS3DDestroy( &nurbs );
+  zAssert( zNURBS3DToPH (merge of vertices), result );
 }
 
 bool read_nurbs(zNURBS3D *nurbs)
@@ -325,6 +378,7 @@ int main(void)
   assert_clone_xform();
   assert_mirror();
   assert_closed();
+  assert_to_ph_merge();
   assert_ztk();
   assert_empty();
   return 0;

@@ -34,6 +34,15 @@ __BEGIN_DECLS
  */
 __ZEO_EXPORT zPH3D *zBox3DToPH(const zBox3D *box, zPH3D *ph);
 
+/*! \brief convert a box to a NURBS surface.
+ *
+ * zBox3DToNURBS() converts a box \a box to a closed NURBS surface \a nurbs, which exactly
+ * represents the original shape. \a nurbs is allocated inside.
+ * \return
+ * zBox3DToNURBS() returns a pointer \a nurbs if it succeeds. Otherwise, it returns the null pointer.
+ */
+__ZEO_EXPORT zNURBS3D *zBox3DToNURBS(const zBox3D *box, zNURBS3D *nurbs);
+
 /*! \brief print a 3D box out to a file in a ZTK format. */
 __ZEO_EXPORT void zBox3DFPrintZTK(FILE *fp, const zBox3D *box);
 

@@ -294,6 +294,20 @@ zPH3D *zECyl3DToPH(const zECyl3D *cyl, zPH3D *ph)
   return ph;
 }
 
+/* convert an elliptic cylinder to a NURBS surface. */
+zNURBS3D *zECyl3DToNURBS(const zECyl3D *cyl, zNURBS3D *nurbs)
+{
+  const double r[] = { 0, 1, 1, 0 };
+  const double z[] = { 0, 0, 1, 1 };
+  const double knot[] = { 0, 0, 1, 2, 3, 3 };
+  zVec3D ax, ay, az;
+
+  zVec3DMul( zECyl3DRadVec(cyl,0), zECyl3DRadius(cyl,0), &ax );
+  zVec3DMul( zECyl3DRadVec(cyl,1), zECyl3DRadius(cyl,1), &ay );
+  zECyl3DAxis( cyl, &az );
+  return zNURBS3DCreateRevolution( nurbs, zECyl3DCenter(cyl,0), &ax, &ay, &az, r, z, NULL, 4, 1, knot );
+}
+
 /* parse ZTK format */
 
 static void *_zECyl3DCenterFromZTK(void *obj, int i, void *arg, ZTK *ztk){
@@ -373,6 +387,8 @@ static zMat3D *_zShape3DECylBaryInertia(const void *body, double density, zMat3D
   return zECyl3DBaryInertia( (const zECyl3D*)body, density, i ); }
 static zPH3D *_zShape3DECylToPH(const void *body, zPH3D *ph){
   return zECyl3DToPH( (const zECyl3D*)body, ph ); }
+static zNURBS3D *_zShape3DECylToNURBS(const void *body, zNURBS3D *nurbs){
+  return zECyl3DToNURBS( (const zECyl3D*)body, nurbs ); }
 static void *_zShape3DECylFromZTK(void *body, ZTK *ztk){
   zECyl3DInit( (zECyl3D*)body );
   return _ZTKEvalKey( body, NULL, ztk, __ztk_prp_shape_ecyl ); }
@@ -397,6 +413,7 @@ zShape3DCom zeo_shape3d_ecyl_com = {
   _zShape3DECylBaryInertiaMass,
   _zShape3DECylBaryInertia,
   _zShape3DECylToPH,
+  _zShape3DECylToNURBS,
   _zShape3DECylFromZTK,
   _zShape3DECylFPrintZTK,
 };

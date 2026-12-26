@@ -244,6 +244,20 @@ zPH3D *zCone3DToPH(const zCone3D *cone, zPH3D *ph)
   return ph;
 }
 
+/* convert a cone to a NURBS surface. */
+zNURBS3D *zCone3DToNURBS(const zCone3D *cone, zNURBS3D *nurbs)
+{
+  const double z[] = { 0, 0, 1 };
+  const double knot[] = { 0, 0, 1, 2, 2 };
+  double r[] = { 0, 0, 0 };
+  zVec3D ax, ay, az;
+
+  r[1] = zCone3DRadius(cone);
+  zCone3DAxis( cone, &az );
+  zVec3DOrthoSpace( &az, &ax, &ay );
+  return zNURBS3DCreateRevolution( nurbs, zCone3DCenter(cone), &ax, &ay, &az, r, z, NULL, 3, 1, knot );
+}
+
 /* parse ZTK format */
 
 static void *_zCone3DCenterFromZTK(void *obj, int i, void *arg, ZTK *ztk){
@@ -323,6 +337,8 @@ static zMat3D *_zShape3DConeBaryInertia(const void *body, double density, zMat3D
   return zCone3DBaryInertia( (const zCone3D*)body, density, i ); }
 static zPH3D *_zShape3DConeToPH(const void *body, zPH3D *ph){
   return zCone3DToPH( (const zCone3D*)body, ph ); }
+static zNURBS3D *_zShape3DConeToNURBS(const void *body, zNURBS3D *nurbs){
+  return zCone3DToNURBS( (const zCone3D*)body, nurbs ); }
 static void *_zShape3DConeFromZTK(void *body, ZTK *ztk){
   zCone3DInit( (zCone3D*)body );
   return _ZTKEvalKey( body, NULL, ztk, __ztk_prp_shape_cone ); }
@@ -347,6 +363,7 @@ zShape3DCom zeo_shape3d_cone_com = {
   _zShape3DConeBaryInertiaMass,
   _zShape3DConeBaryInertia,
   _zShape3DConeToPH,
+  _zShape3DConeToNURBS,
   _zShape3DConeFromZTK,
   _zShape3DConeFPrintZTK,
 };
