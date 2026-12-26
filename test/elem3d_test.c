@@ -1177,7 +1177,7 @@ void assert_triangulate(void)
     n = zRandI(3,40);
     triangulate_polygon_rand( v, n, &u, &w, &nv );
     zArrayAssign( &array, n, v );
-    if( ( nt = zTriangulate( &array, &tlist ) ) != n - 2 ) result_num = false;
+    if( ( nt = zVec3DArrayTriangulate( &array, &tlist ) ) != n - 2 ) result_num = false;
     /* area */
     for( zVec3DZero( &sum ), j=0; j<n; j++ ){
       zVec3DOuterProd( &v[j], &v[(j+1)%n], &d );
@@ -1211,9 +1211,9 @@ void assert_triangulate(void)
     zLoop3DDestroy( &loop );
     zTri3DListDestroy( &tlist );
   }
-  zAssert( zTriangulate (number of triangles), result_num );
-  zAssert( zTriangulate (orientation and area), result_area );
-  zAssert( zTriangulate (Delaunay condition), result_delaunay );
+  zAssert( zVec3DArrayTriangulate (number of triangles), result_num );
+  zAssert( zVec3DArrayTriangulate (orientation and area), result_area );
+  zAssert( zVec3DArrayTriangulate (Delaunay condition), result_delaunay );
   zAssert( zLoop3DTriangulate, result_loop );
 }
 

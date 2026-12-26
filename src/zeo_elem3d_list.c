@@ -376,7 +376,7 @@ int zLoop3DTriangulate(const zLoop3D *loop, zTri3DList *tlist)
 }
 
 /* triangulate a simple polygon given by an array of vertices. */
-int zTriangulate(const zVec3DArray *array, zTri3DList *tlist)
+int zVec3DArrayTriangulate(const zVec3DArray *array, zTri3DList *tlist)
 {
   _zTriangulateWS ws;
   int i, ret = 0;

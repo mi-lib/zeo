@@ -550,7 +550,7 @@ static int _zPH3DSweepBottom(zVec3DArray *va, zTri3D f[], const zVec3D *ref)
   zTri3DList tlist;
   int nf;
 
-  nf = zTriangulate( va, &tlist );
+  nf = zVec3DArrayTriangulate( va, &tlist );
   zTri3DListAlign( &tlist, ref );
   zTri3DListCopyArray( &tlist, f, nf );
   zTri3DListDestroy( &tlist );

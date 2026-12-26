@@ -41,12 +41,11 @@ __BEGIN_DECLS
 
 /*! \brief 2D Delaunay triangulation
  *
- * zVec2DDataDelaunayTriangulate() finds the Delaunay triangulation of a given set of
- * 2D points \a data. The result is stored as a list of triangles zDelaunayTri2D
- * pointed by \a tl.
+ * zVec2DDataDelaunayTriangulate() finds the Delaunay triangulation of a given set of 2D points \a data.
+ * The result is stored as a list of triangles zDelaunayTri2D pointed by \a tl.
  * \return
- * zDelaunayTriangulate2D() returns the true value if it succeeds. Or, it returns the
- * false value if it fails due to any reason.
+ * zVec2DDataDelaunayTriangulate() returns the true value if it succeeds. Or, it returns the false value
+ * if it fails due to any reason.
  */
 __ZEO_EXPORT bool zVec2DDataDelaunayTriangulate(zVec2DData *data, zDelaunayTri2DList *tl);
 

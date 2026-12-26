@@ -1,3 +1,4 @@
+2026.12.26. Renamed zTriangulate to zVec3DArrayTriangulate. [zeo_elem3d_list, zeo_ph3d, test]
 2026.12.26. Added tests of zShape3DContigVert, zShape3DListContigVert, zShape3DListClosest, zMultiShape3DContigVert and zMultiShape3DClosest to shape3d_test, and a test of an empty polygon to pg2d_test. [test]
 2026.12.26. Debugged zShape3DListContigVert, zShape3DListClosest, zMultiShape3DContigVert and zMultiShape3DClosest to deal with empty sets of shapes. [zeo_shape3d_list, zeo_multishape3d]
 2026.12.26. Debugged zPH3DContigVert and zPG2DContigVert to set HUGE_VAL for the distance if they have no vertices. [zeo_ph3d, zeo_pg2d]
