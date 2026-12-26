@@ -79,4 +79,75 @@ __ZEO_EXPORT zDir zDirRev(zDir dir);
 
 __END_DECLS
 
+#ifdef __cplusplus
+/* C++ methods common to list classes derived from those defined by ZEDA_DEF_LIST_CLASS. The destructor
+ * and destroy() have to be defined for each class. A list can be moved, but not copied. The methods that
+ * would make cells shared or lost are not available. */
+#define ZEO_LIST_DEF_CLASS_METHOD(list_t,cell_t) \
+  list_t() {} \
+  list_t(list_t &&src) noexcept { zListMoveTo( &src, this ); } \
+  list_t(const list_t &) = delete; \
+  list_t &operator=(const list_t &) = delete; \
+  ~list_t(); \
+  void destroy(); \
+  list_t *moveto(list_t *dest) noexcept { \
+    if( dest == this ) return dest; \
+    dest->destroy(); \
+    zListMoveTo( this, dest ); \
+    return dest; \
+  } \
+  list_t *moveto(list_t &dest) noexcept { return moveto( &dest ); } \
+  void init() = delete; \
+  void insertHead(cell_t *) = delete; \
+  void insertTail(cell_t *) = delete; \
+  void spliceA(_##list_t *) = delete; \
+  void spliceZ(_##list_t *) = delete;
+
+/* C++ methods common to array classes derived from those defined by ZEDA_DEF_ARRAY_CLASS, elements of
+ * which own memory. The destructor destroys all the elements. An array can be moved, but not copied.
+ * The methods that would make contents of elements shared or lost are not available. */
+#define ZEO_ARRAY_DEF_CLASS_METHOD(array_t,cell_t) \
+  array_t() {} \
+  array_t(int size) : _##array_t( size ) {} \
+  array_t(int size, cell_t *_buf) : _##array_t( size, _buf ) {} \
+  array_t(array_t &&src) noexcept { src._##array_t::moveto( *this ); } \
+  array_t(const array_t &) = delete; \
+  array_t &operator=(const array_t &) = delete; \
+  ~array_t(){ this->_free(); } \
+  array_t *alloc(int size){ this->_free(); return _##array_t::alloc( size ) ? this : NULL; } \
+  void assign(int size, cell_t *_buf){ this->_free(); _##array_t::assign( size, _buf ); } \
+  void _free(){ \
+    if( zArrayIsAllocated( this ) ) \
+      for( int i=0; i<zArraySize(this); i++ ) zArrayElemNC(this,i)->destroy(); \
+    zArrayFree( this ); \
+  } \
+  void moveto(array_t *dest){ \
+    if( dest == this ) return; \
+    dest->_free(); \
+    _##array_t::moveto( dest ); \
+  } \
+  void moveto(array_t &dest){ moveto( &dest ); } \
+  array_t *init() = delete; \
+  array_t *clone(_##array_t *) const = delete; \
+  array_t *clone(_##array_t &) const = delete; \
+  cell_t *set(int, const cell_t *) = delete; \
+  cell_t *add(cell_t *) = delete; \
+  cell_t *insert(int, cell_t *) = delete; \
+  bool resize(int) = delete; \
+  bool expand(int) = delete; \
+  void _delete(int) = delete; \
+  bool append(_##array_t *) = delete; \
+  bool append(_##array_t &) = delete; \
+  void insertsort(cell_t *, int (*)(void*,void*,void*), void *) = delete;
+
+/* C++ aliases */
+namespace zeo {
+inline char *axisStr(zAxis axis){ return zAxisStr( axis ); }
+inline zAxis axisFromStr(const char *str){ return zAxisFromStr( str ); }
+inline char *dirStr(zDir dir){ return zDirStr( dir ); }
+inline zDir dirFromStr(const char *str){ return zDirFromStr( str ); }
+inline zDir dirRev(zDir dir){ return zDirRev( dir ); }
+} /* namespace zeo */
+#endif /* __cplusplus */
+
 #endif /* __ZEO_MISC_H__ */

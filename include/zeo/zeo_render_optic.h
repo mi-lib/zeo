@@ -212,8 +212,17 @@ __ZEO_EXPORT void zOpticalInfoFPrintZTK(FILE *fp, const zOpticalInfo *oi);
 
 /*! \struct zOpticalInfoArray
  * \brief array class of a set of optical parameters.
+ *
+ * In C++, the destructor destroys all elements of the array.
  */
+#ifdef __cplusplus
+ZEDA_DEF_ARRAY_CLASS( _zOpticalInfoArray, zOpticalInfo );
+struct zOpticalInfoArray : public _zOpticalInfoArray {
+  ZEO_ARRAY_DEF_CLASS_METHOD( zOpticalInfoArray, zOpticalInfo )
+};
+#else
 ZEDA_DEF_ARRAY_CLASS( zOpticalInfoArray, zOpticalInfo );
+#endif /* __cplusplus */
 
 __END_DECLS
 
@@ -269,6 +278,16 @@ inline zOpticalInfo *zOpticalInfo::blend(const zOpticalInfo *oi1, const zOptical
   zNameFree( this );
   return zOpticalInfoBlend( oi1, oi2, ratio, this, NULL );
 }
+#endif /* __cplusplus */
+
+#ifdef __cplusplus
+/* C++ aliases */
+namespace zeo { namespace optic {
+inline double shininessToRoughness(double shininess){ return zShininessToRoughness( shininess ); }
+inline double roughnessToShininess(double roughness){ return zRoughnessToShininess( roughness ); }
+inline double iorToReflectivity(double ior){ return zIORToReflectivity( ior ); }
+inline double reflectivityToIOR(double reflectivity){ return zReflectivityToIOR( reflectivity ); }
+} } /* namespace zeo::optic */
 #endif /* __cplusplus */
 
 #endif /* __ZEO_RENDER_OPTIC_H__ */

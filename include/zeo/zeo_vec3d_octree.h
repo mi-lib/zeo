@@ -134,7 +134,7 @@ inline const zVec3D *zVec3DOctree::nearestNeighbor(const zVec3D *point) const { 
 inline const zVec3D *zVec3DOctree::nearestNeighbor(const zVec3D &point) const { zVec3D *nn; zVec3DOctreeNN( this, &point, &nn ); return nn; }
 inline zVec3DData *zVec3DOctree::vicinity(const zVec3D *point, double radius, zVec3DData *vicinity) const { return zVec3DOctreeVicinity( this, point, radius, vicinity ); }
 inline zVec3DData *zVec3DOctree::vicinity(const zVec3D &point, double radius, zVec3DData *vicinity) const { return zVec3DOctreeVicinity( this, &point, radius, vicinity ); }
-inline int zVec3DOctree::toAABox3DList(zAABox3DList *list) const { return zVec3DOctreeToAABox3DList( this, list ); }
+inline int zVec3DOctree::toAABox3DList(zAABox3DList *list) const { list->destroy(); return zVec3DOctreeToAABox3DList( this, list ); }
 #endif /* __cplusplus */
 
 #ifdef __cplusplus

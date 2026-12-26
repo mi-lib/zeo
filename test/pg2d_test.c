@@ -166,6 +166,7 @@ void assert_contigvert(void)
     if( d != dmin || zVec2DDist( &p, v ) != dmin ) result = false;
   }
   zPG2DDestroy( &pg );
+  if( zPG2DContigVert( &pg, &p, &d ) || d != HUGE_VAL || zPG2DContigVert( &pg, &p, NULL ) ) result = false; /* empty polygon */
   zAssert( zPG2DContigVert, result );
 }
 

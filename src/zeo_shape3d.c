@@ -123,6 +123,16 @@ zShape3D *zShape3DXformInv(const zShape3D *src, const zFrame3D *frame, zShape3D 
   return src->com->_xforminv( src->body, frame, dest->body ) ? dest : NULL;
 }
 
+/* contiguous vertex of a 3D shape to a point. */
+const zVec3D *zShape3DContigVert(const zShape3D *shape, const zVec3D *point, double *distance)
+{
+  if( _zShape3DIsEmpty( shape ) || shape->com != &zeo_shape3d_ph_com ){
+    if( distance ) *distance = HUGE_VAL;
+    return NULL;
+  }
+  return zPH3DContigVert( zShape3DPH(shape), point, distance );
+}
+
 /* closest point to a 3D shape. */
 double zShape3DClosest(const zShape3D *shape, const zVec3D *point, zVec3D *closestpoint)
 {

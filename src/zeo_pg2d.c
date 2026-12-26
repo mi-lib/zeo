@@ -133,8 +133,11 @@ const zVec2D *zPG2DContigVert(const zPG2D *pg, const zVec2D *point, double *dist
   zVec2D *v, *nv;
   double _d, dist_min;
 
-  if( zPG2DVertNum(pg) == 0 ) return NULL;
   if( !distance ) distance = &_d;
+  if( zPG2DVertNum(pg) == 0 ){
+    *distance = HUGE_VAL;
+    return NULL;
+  }
   v = zPG2DVert(pg,0);
   dist_min = zVec2DDist( point, v );
   for( i=1; i<zPG2DVertNum(pg); i++ ){

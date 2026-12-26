@@ -46,4 +46,12 @@ __ZEO_EXPORT zIntersectStatus zIntersectPG2DStatus(const zPG2D *pg1, const zPG2D
 
 __END_DECLS
 
+#ifdef __cplusplus
+/* C++ aliases */
+namespace zeo { namespace col {
+inline zPG2D *intersect(const zPG2D *pg1, const zPG2D *pg2, zPG2D *pgcol){ pgcol->destroy(); return zIntersectPG2D( pg1, pg2, pgcol ); }
+inline zIntersectStatus intersectStatus(const zPG2D *pg1, const zPG2D *pg2, zPG2D *pgcol){ pgcol->destroy(); return zIntersectPG2DStatus( pg1, pg2, pgcol ); }
+} } /* namespace zeo::col */
+#endif /* __cplusplus */
+
 #endif /* __ZEO_COL_PG2D_H__ */

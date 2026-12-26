@@ -25,7 +25,7 @@ enum{
  * the previous coordinates and faces in advance, fromZTK() destroys the previous texture in advance,
  * clone() destroys that of the given destination in advance, and init() does not free anything.
  * \note
- * An array of textures does not destroy the textures in it. See zMultiShape3DDestroy().
+ * An array of textures destroys the textures in it. See zTextureArray.
  */
 ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zTexture ){
   Z_NAMED_CLASS;
@@ -152,8 +152,17 @@ __ZEO_EXPORT void zTextureFPrintZTK(FILE *fp, const zTexture *texture);
 
 /*! \struct zTextureArray
  * \brief array class of a set of textures.
+ *
+ * In C++, the destructor destroys all elements of the array.
  */
+#ifdef __cplusplus
+ZEDA_DEF_ARRAY_CLASS( _zTextureArray, zTexture );
+struct zTextureArray : public _zTextureArray {
+  ZEO_ARRAY_DEF_CLASS_METHOD( zTextureArray, zTexture )
+};
+#else
 ZEDA_DEF_ARRAY_CLASS( zTextureArray, zTexture );
+#endif /* __cplusplus */
 
 __END_DECLS
 

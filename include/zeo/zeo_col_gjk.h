@@ -71,4 +71,14 @@ __ZEO_EXPORT bool zGJKIsPenetrated(zVec3DData *data1, zVec3DData *data2, double 
 
 __END_DECLS
 
+#ifdef __cplusplus
+/* C++ aliases */
+namespace zeo { namespace col {
+inline bool gjk(zVec3DData *data1, zVec3DData *data2, zVec3D *c1, zVec3D *c2){ return zGJK( data1, data2, c1, c2 ); }
+inline bool gjkPoint(zVec3DData *data, zVec3D *p, zVec3D *c){ return zGJKPoint( data, p, c ); }
+inline double gjkDepth(zVec3DData *data1, zVec3DData *data2, zVec3D *c1, zVec3D *c2){ return zGJKDepth( data1, data2, c1, c2 ); }
+inline bool gjkIsPenetrated(zVec3DData *data1, zVec3DData *data2, double depth_tol){ return zGJKIsPenetrated( data1, data2, depth_tol ); }
+} } /* namespace zeo::col */
+#endif /* __cplusplus */
+
 #endif /* __ZEO_COL_GJK_H__ */

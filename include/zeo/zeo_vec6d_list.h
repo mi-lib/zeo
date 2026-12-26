@@ -13,8 +13,11 @@
 
 /*! \struct zVec6DList
  * \brief list of 6D vectors
+ *
+ * In C++, the destructor frees all cells of the list. A cell taken out by deleteHead(), deleteTail() or
+ * purge() has to be freed by the caller.
  */
-ZEO_VECXD_LIST_DEF_STRUCT( 6D );
+ZEO_VECXD_LIST_DEF_STRUCT_BASIC( 6D );
 
 __BEGIN_DECLS
 
@@ -81,5 +84,9 @@ __ZEO_EXPORT ZEO_VECXD_LIST_VALUE_FPRINT_PROTOTYPE( 6D );
 #define zVec6DListValuePrint(list) zVecXDListValuePrint( 6D, list )
 
 __END_DECLS
+
+#ifdef __cplusplus
+ZEO_VECXD_LIST_DEF_METHOD_BASIC( 6D )
+#endif /* __cplusplus */
 
 #endif /* __ZEO_VEC6D_LIST_H__ */

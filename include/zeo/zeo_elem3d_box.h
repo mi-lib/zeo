@@ -198,8 +198,20 @@ inline bool operator==(const zAABox3D &box1, const zAABox3D &box2){ return zAABo
 
 /*! \struct zAABox3DList
  * \brief list of 3D axis-aligned boxes.
+ *
+ * In C++, the destructor frees all cells of the list. A cell taken out by deleteHead(), deleteTail() or
+ * purge() has to be freed by the caller.
  */
+#ifdef __cplusplus
+ZEDA_DEF_LIST_CLASS( _zAABox3DList, zAABox3DListCell, zAABox3D );
+struct zAABox3DList : public _zAABox3DList {
+  ZEO_LIST_DEF_CLASS_METHOD( zAABox3DList, zAABox3DListCell )
+  zAABox3DListCell *add(const zAABox3D *box);
+  zAABox3DListCell *add(const zAABox3D &box);
+};
+#else
 ZEDA_DEF_LIST_CLASS( zAABox3DList, zAABox3DListCell, zAABox3D );
+#endif /* __cplusplus */
 
 __BEGIN_DECLS
 
@@ -210,6 +222,13 @@ __ZEO_EXPORT zAABox3DListCell *zAABox3DListAdd(zAABox3DList *list, const zAABox3
 #define zAABox3DListDestroy(list) zListDestroy( zAABox3DListCell, list )
 
 __END_DECLS
+
+#ifdef __cplusplus
+inline zAABox3DList::~zAABox3DList(){ this->destroy(); }
+inline void zAABox3DList::destroy(){ zAABox3DListDestroy( this ); }
+inline zAABox3DListCell *zAABox3DList::add(const zAABox3D *box){ return zAABox3DListAdd( this, box ); }
+inline zAABox3DListCell *zAABox3DList::add(const zAABox3D &box){ return zAABox3DListAdd( this, &box ); }
+#endif /* __cplusplus */
 
 /*! \struct zBox3D
  * \brief 3D box class.

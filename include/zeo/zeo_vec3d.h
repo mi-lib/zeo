@@ -768,4 +768,25 @@ ZEDA_DEF_ARRAY_CLASS( zVec3DArray, zVec3D );
 
 #include <zeo/zeo_vec3d_list.h>  /* 3D vector list */
 
+#ifdef __cplusplus
+/* C++ aliases */
+namespace zeo { namespace vec3D {
+inline zVec3D *aveRate(const zVec3D *v1, const zVec3D *v2, double s, zVec3D *rate){ return zVec3DAveRate( v1, v2, s, rate ); }
+} } /* namespace zeo::vec3D */
+#endif /* __cplusplus */
+
+#ifdef __cplusplus
+/* C++ aliases */
+namespace zeo { namespace rot {
+inline zVec3D *zyxVelToAngVel(const zVec3D *zyxvel, const zVec3D *zyx, zVec3D *angvel){ return zZYXVelToAngVel( zyxvel, zyx, angvel ); }
+inline zVec3D *zyxVelToAngVel(const zVec3D *zyxvel, double sa, double ca, double sb, double cb, zVec3D *angvel){ return zZYXVelToAngVelSC( zyxvel, sa, ca, sb, cb, angvel ); }
+inline zVec3D *angVelToZYXVel(const zVec3D *angvel, const zVec3D *zyx, zVec3D *zyxvel){ return zAngVelToZYXVel( angvel, zyx, zyxvel ); }
+inline zVec3D *angVelToZYXVel(const zVec3D *angvel, double sa, double ca, double sb, double cb, zVec3D *zyxvel){ return zAngVelToZYXVelSC( angvel, sa, ca, sb, cb, zyxvel ); }
+inline zVec3D *zyzVelToAngVel(const zVec3D *zyzvel, const zVec3D *zyz, zVec3D *angvel){ return zZYZVelToAngVel( zyzvel, zyz, angvel ); }
+inline zVec3D *zyzVelToAngVel(const zVec3D *zyzvel, double sa, double ca, double sb, double cb, zVec3D *angvel){ return zZYZVelToAngVelSC( zyzvel, sa, ca, sb, cb, angvel ); }
+inline zVec3D *angVelToZYZVel(const zVec3D *angvel, const zVec3D *zyz, zVec3D *zyzvel){ return zAngVelToZYZVel( angvel, zyz, zyzvel ); }
+inline zVec3D *angVelToZYZVel(const zVec3D *angvel, double sa, double ca, double sb, double cb, zVec3D *zyzvel){ return zAngVelToZYZVelSC( angvel, sa, ca, sb, cb, zyzvel ); }
+} } /* namespace zeo::rot */
+#endif /* __cplusplus */
+
 #endif /* __ZEO_VEC3D_H__ */

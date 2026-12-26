@@ -1083,4 +1083,12 @@ inline std::ostream &operator<<(std::ostream &stream, const zMat3D &mat){
 }
 #endif /* __cplusplus */
 
+#ifdef __cplusplus
+/* C++ aliases */
+namespace zeo { namespace rot {
+inline zVec3D *cascadeAA(const zVec3D *aa1, const zVec3D *aa2, zVec3D *aa){ return zAACascade( aa1, aa2, aa ); }
+inline zVec3D *errorAA(const zVec3D *aa1, const zVec3D *aa2, zVec3D *err){ return zAAError( aa1, aa2, err ); }
+} } /* namespace zeo::rot */
+#endif /* __cplusplus */
+
 #endif /* __ZEO_MAT3D_H__ */

@@ -58,7 +58,7 @@ void assert_colchk_aabox3D(void)
     aabox3D_beside( &b1, k, gap, &b2 );
     if( zColChkAABox3D( &b1, &b2, margin ) != expected ||
         zColChkAABox3D( &b2, &b1, margin ) != expected ) result = false;
-    if( ( zIntersectAABox3D( &b, &b1, &b2 ) != NULL ) != ( gap < 0 ) ) result_intersect = false;
+    if( ( zIntersectAABox3D( &b1, &b2, &b ) != NULL ) != ( gap < 0 ) ) result_intersect = false;
     if( gap >= 0 ) continue;
     /* the intersection spans the overlap of the boxes */
     if( !zEqual( b.min.e[k], b2.min.e[k], zTOL ) || !zEqual( b.max.e[k], b1.max.e[k], zTOL ) ) result_intersect = false;
@@ -402,7 +402,7 @@ void assert_intersect_ph3D_box(void)
     ph3D_box( &b2, &ph2 );
     if( ( zIntersectPH3DBox( &ph1, &ph2, &b ) != NULL ) != ( gap < 0 ) ) result = false;
     if( gap < 0 ){
-      zIntersectAABox3D( &bans, &b1, &b2 );
+      zIntersectAABox3D( &b1, &b2, &bans );
       if( !zVec3DEqual( &b.min, &bans.min ) || !zVec3DEqual( &b.max, &bans.max ) ) result = false;
     }
     zPH3DDestroy( &ph1 );

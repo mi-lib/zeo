@@ -163,7 +163,16 @@ __ZEO_EXPORT zShape3D *zShape3DMirror(const zShape3D *src, zShape3D *dest, zAxis
 __ZEO_EXPORT zShape3D *zShape3DXform(const zShape3D *src, const zFrame3D *frame, zShape3D *dest);
 __ZEO_EXPORT zShape3D *zShape3DXformInv(const zShape3D *src, const zFrame3D *frame, zShape3D *dest);
 
-#define zShape3DContigVert(shape,point,distance) zPH3DContigVert( zShape3DPH(shape), point, distance )
+/*! \brief contiguous vertex of a 3D shape to a point.
+ *
+ * zShape3DContigVert() finds the closest vertex of a 3D shape \a shape to a point \a point. It is only
+ * available for polyhedra. The distance from \a point to the vertex is stored where \a distance points if
+ * it is not the null pointer.
+ * \return
+ * zShape3DContigVert() returns a pointer to the contiguous vertex of \a shape. If \a shape is empty or is
+ * not a polyhedron, it returns the null pointer and sets HUGE_VAL for the distance.
+ */
+__ZEO_EXPORT const zVec3D *zShape3DContigVert(const zShape3D *shape, const zVec3D *point, double *distance);
 
 /*! \brief distance from a point to a shape and inside check.
  *
@@ -256,8 +265,17 @@ __END_DECLS
 
 /*! \struct zShape3DArray
  * \brief array class of 3D shapes.
+ *
+ * In C++, the destructor destroys all elements of the array.
  */
+#ifdef __cplusplus
+ZEDA_DEF_ARRAY_CLASS( _zShape3DArray, zShape3D );
+struct zShape3DArray : public _zShape3DArray {
+  ZEO_ARRAY_DEF_CLASS_METHOD( zShape3DArray, zShape3D )
+};
+#else
 ZEDA_DEF_ARRAY_CLASS( zShape3DArray, zShape3D );
+#endif /* __cplusplus */
 
 __BEGIN_DECLS
 
@@ -395,8 +413,8 @@ inline zShape3D *zShape3D::xform(const zFrame3D *frame, zShape3D *dest) const { 
 inline zShape3D *zShape3D::xform(const zFrame3D &frame, zShape3D &dest) const { return zShape3DXform( this, &frame, &dest ); }
 inline zShape3D *zShape3D::xformInv(const zFrame3D *frame, zShape3D *dest) const { return zShape3DXformInv( this, frame, dest ); }
 inline zShape3D *zShape3D::xformInv(const zFrame3D &frame, zShape3D &dest) const { return zShape3DXformInv( this, &frame, &dest ); }
-inline const zVec3D *zShape3D::contigVert(const zVec3D *point, double *distance) const { return com == &zeo_shape3d_ph_com && body ? zShape3DContigVert( this, point, distance ) : NULL; }
-inline const zVec3D *zShape3D::contigVert(const zVec3D &point, double *distance) const { return com == &zeo_shape3d_ph_com && body ? zShape3DContigVert( this, &point, distance ) : NULL; }
+inline const zVec3D *zShape3D::contigVert(const zVec3D *point, double *distance) const { return zShape3DContigVert( this, point, distance ); }
+inline const zVec3D *zShape3D::contigVert(const zVec3D &point, double *distance) const { return zShape3DContigVert( this, &point, distance ); }
 inline double zShape3D::closest(const zVec3D *point, zVec3D *closestpoint) const { return zShape3DClosest( this, point, closestpoint ); }
 inline double zShape3D::closest(const zVec3D &point, zVec3D *closestpoint) const { return zShape3DClosest( this, &point, closestpoint ); }
 inline double zShape3D::distanceFromPoint(const zVec3D *point) const { return zShape3DDistFromPoint( this, point ); }

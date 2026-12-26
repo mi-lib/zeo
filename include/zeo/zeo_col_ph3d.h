@@ -66,4 +66,13 @@ __ZEO_EXPORT zIntersectStatus zIntersectPH3DStatus(zPH3D *ph1, zPH3D *ph2, zPH3D
 
 __END_DECLS
 
+#ifdef __cplusplus
+/* C++ aliases */
+namespace zeo { namespace col {
+inline bool check(zPH3D *ph1, zPH3D *ph2, double margin, zVec3D *p1 = NULL, zVec3D *p2 = NULL){ return zColChkPH3D( ph1, ph2, margin, p1, p2 ); }
+inline zPH3D *intersect(zPH3D *ph1, zPH3D *ph2, zPH3D *phcol){ phcol->destroy(); return zIntersectPH3D( ph1, ph2, phcol ); }
+inline zIntersectStatus intersectStatus(zPH3D *ph1, zPH3D *ph2, zPH3D *phcol){ phcol->destroy(); return zIntersectPH3DStatus( ph1, ph2, phcol ); }
+} } /* namespace zeo::col */
+#endif /* __cplusplus */
+
 #endif /* __ZEO_COL_PH3D_H__ */

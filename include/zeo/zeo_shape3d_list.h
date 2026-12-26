@@ -11,8 +11,25 @@
 
 /*! \struct zShape3DListCell & zShape3DList
  * \brief shape list class
+ *
+ * In C++, the destructor frees all cells of the list, while the shapes are not destroyed.
+ * A cell taken out by deleteHead(), deleteTail() or purge() has to be freed by the caller.
  */
+#ifdef __cplusplus
+ZEDA_DEF_LIST_CLASS( _zShape3DList, zShape3DListCell, zShape3D* );
+struct zShape3DList : public _zShape3DList {
+  ZEO_LIST_DEF_CLASS_METHOD( zShape3DList, zShape3DListCell )
+  zShape3DListCell *push(zShape3D *shape);
+  zShape3D *pop();
+  const zVec3D *contigVert(const zVec3D *point, double *distance = NULL) const;
+  const zVec3D *contigVert(const zVec3D &point, double *distance = NULL) const;
+  double closest(const zVec3D *point, zVec3D *closestpoint) const;
+  double closest(const zVec3D &point, zVec3D *closestpoint) const;
+  void fprintZTK(FILE *fp = stdout) const;
+};
+#else
 ZEDA_DEF_LIST_CLASS( zShape3DList, zShape3DListCell, zShape3D* );
+#endif /* __cplusplus */
 
 __BEGIN_DECLS
 
@@ -43,7 +60,20 @@ __ZEO_EXPORT zShape3DListCell *zShape3DListPush(zShape3DList *list, zShape3D *sh
 __ZEO_EXPORT zShape3D *zShape3DListPop(zShape3DList *list);
 #define zShape3DListDestroy(list) zListDestroy( zShape3DListCell, list )
 
-/*! \brief contiguous vertex of a list of 3D shapes to the given 3D point.
+/*! \brief contiguous vertex of and the closest point on a list of 3D shapes to a 3D point.
+ *
+ * zShape3DListContigVert() finds the closest vertex of polyhedra in a list of shapes \a list to a point
+ * \a point. Shapes other than polyhedra are ignored. The distance from \a point to the vertex is stored
+ * where \a distance points if it is not the null pointer.
+ *
+ * zShape3DListClosest() finds the closest point on shapes in \a list from \a point, and puts it into
+ * \a closestpoint.
+ * \return
+ * zShape3DListContigVert() returns a pointer to the found vertex. If no polyhedron is in \a list, it
+ * returns the null pointer and sets HUGE_VAL for the distance.
+ *
+ * zShape3DListClosest() returns the distance from \a point to \a closestpoint. If \a list is empty, it
+ * returns HUGE_VAL.
  */
 __ZEO_EXPORT const zVec3D *zShape3DListContigVert(const zShape3DList *list, const zVec3D *point, double *distance);
 __ZEO_EXPORT double zShape3DListClosest(const zShape3DList *list, const zVec3D *point, zVec3D *closestpoint);
@@ -66,5 +96,17 @@ __ZEO_EXPORT void zShape3DListFPrintZTK(FILE *fp, const zShape3DList *list);
 #define zShape3DListPrintZTK(l) zShape3DListFPrintZTK( stdout, (l) )
 
 __END_DECLS
+
+#ifdef __cplusplus
+inline zShape3DList::~zShape3DList(){ this->destroy(); }
+inline void zShape3DList::destroy(){ zShape3DListDestroy( this ); }
+inline zShape3DListCell *zShape3DList::push(zShape3D *shape){ return zShape3DListPush( this, shape ); }
+inline zShape3D *zShape3DList::pop(){ return zShape3DListPop( this ); }
+inline const zVec3D *zShape3DList::contigVert(const zVec3D *point, double *distance) const { return zShape3DListContigVert( this, point, distance ); }
+inline const zVec3D *zShape3DList::contigVert(const zVec3D &point, double *distance) const { return zShape3DListContigVert( this, &point, distance ); }
+inline double zShape3DList::closest(const zVec3D *point, zVec3D *closestpoint) const { return zShape3DListClosest( this, point, closestpoint ); }
+inline double zShape3DList::closest(const zVec3D &point, zVec3D *closestpoint) const { return zShape3DListClosest( this, &point, closestpoint ); }
+inline void zShape3DList::fprintZTK(FILE *fp) const { zShape3DListFPrintZTK( fp, this ); }
+#endif /* __cplusplus */
 
 #endif /* __ZEO_SHAPE3D_LIST_H__ */

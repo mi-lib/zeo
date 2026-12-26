@@ -35,4 +35,12 @@ __ZEO_EXPORT bool zMPRDepth(zVec3DData *data1, zVec3DData *data2, double *depth,
 
 __END_DECLS
 
+#ifdef __cplusplus
+/* C++ aliases */
+namespace zeo { namespace col {
+inline bool mpr(zVec3DData *data1, zVec3DData *data2){ return zMPR( data1, data2 ); }
+inline bool mprDepth(zVec3DData *data1, zVec3DData *data2, double *depth, zVec3D *pos, zVec3D *dir){ return zMPRDepth( data1, data2, depth, pos, dir ); }
+} } /* namespace zeo::col */
+#endif /* __cplusplus */
+
 #endif /* __ZEO_COL_MPR_H__ */

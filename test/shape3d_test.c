@@ -1,4 +1,4 @@
-#include <zeo/zeo_shape3d.h>
+#include <zeo/zeo_multishape3d.h>
 
 void assert_box_to_aabox(void)
 {
@@ -459,6 +459,57 @@ void assert_ph_to_nurbs(void)
   zAssert( zPH3DToNURBS + zShape3DToNURBS (disconnected polyhedra), result );
 }
 
+void assert_contigvert(void)
+{
+  zMultiShape3D ms;
+  zShape3DList list;
+  zShape3D shape;
+  zPH3D ph;
+  zVec3D p, cp, ans;
+  const zVec3D *v;
+  double d;
+  int i;
+  bool result, result_list, result_ms;
+
+  zVec3DCreate( &p, 3.1, 0.1, 5 );
+  /* empty sets */
+  zPH3DInit( &ph );
+  zShape3DInit( &shape );
+  d = 0; result = !zPH3DContigVert( &ph, &p, &d ) && d == HUGE_VAL && !zPH3DContigVert( &ph, &p, NULL );
+  d = 0; result = result && !zShape3DContigVert( &shape, &p, &d ) && d == HUGE_VAL && !zShape3DContigVert( &shape, &p, NULL );
+  zListInit( &list );
+  d = 0; result_list = !zShape3DListContigVert( &list, &p, &d ) && d == HUGE_VAL && zShape3DListClosest( &list, &p, &cp ) == HUGE_VAL;
+  zMultiShape3DInit( &ms );
+  d = 0; result_ms = !zMultiShape3DContigVert( &ms, &p, &d ) && d == HUGE_VAL && zMultiShape3DClosest( &ms, &p, &cp ) == HUGE_VAL;
+  /* no polyhedra */
+  zMultiShape3DAllocShapeArray( &ms, 4 );
+  for( i=0; i<4; i++ ){
+    zVec3DCreate( &cp, 3*i, 0, 0 );
+    if( i == 1 ) zShape3DSphereCreate( zMultiShape3DShape(&ms,i), &cp, 1, 8 );
+    else zShape3DBoxCreateAlign( zMultiShape3DShape(&ms,i), &cp, 2, 2, 2 );
+    zShape3DListPush( &list, zMultiShape3DShape(&ms,i) );
+    d = 0; if( zShape3DContigVert( zMultiShape3DShape(&ms,i), &p, &d ) || d != HUGE_VAL ) result = false;
+  }
+  d = 0; if( zShape3DListContigVert( &list, &p, &d ) || d != HUGE_VAL ) result_list = false;
+  d = 0; if( zMultiShape3DContigVert( &ms, &p, &d ) || d != HUGE_VAL ) result_ms = false;
+  /* polyhedra mixed with other shapes */
+  zShape3DToPH( zMultiShape3DShape(&ms,2) );
+  zShape3DToPH( zMultiShape3DShape(&ms,3) );
+  zVec3DCreate( &ans, 5, 1, 1 );
+  if( !( v = zShape3DContigVert( zMultiShape3DShape(&ms,2), &p, &d ) ) || !zVec3DEqual( v, &ans ) || !zIsTiny( d - zVec3DDist(&p,&ans) ) ) result = false;
+  d = 0; if( zShape3DListContigVert( &list, &p, &d ) != v || !zIsTiny( d - zVec3DDist(&p,&ans) ) || zShape3DListContigVert( &list, &p, NULL ) != v ) result_list = false;
+  d = 0; if( zMultiShape3DContigVert( &ms, &p, &d ) != v || !zIsTiny( d - zVec3DDist(&p,&ans) ) || zMultiShape3DContigVert( &ms, &p, NULL ) != v ) result_ms = false;
+  zVec3DCreate( &p, 6, 0, 3 );
+  zVec3DCreate( &ans, 6, 0, 1 );
+  if( !zIsTiny( zShape3DListClosest( &list, &p, &cp ) - 2 ) || !zVec3DEqual( &cp, &ans ) ) result_list = false;
+  if( !zIsTiny( zMultiShape3DClosest( &ms, &p, &cp ) - 2 ) || !zVec3DEqual( &cp, &ans ) ) result_ms = false;
+  zShape3DListDestroy( &list );
+  zMultiShape3DDestroy( &ms );
+  zAssert( zShape3DContigVert, result );
+  zAssert( zShape3DListContigVert + zShape3DListClosest, result_list );
+  zAssert( zMultiShape3DContigVert + zMultiShape3DClosest, result_ms );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
@@ -472,5 +523,6 @@ int main(int argc, char *argv[])
   assert_capsule_sphere();
   assert_to_nurbs();
   assert_ph_to_nurbs();
+  assert_contigvert();
   return 0;
 }

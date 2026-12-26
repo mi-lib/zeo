@@ -13,6 +13,9 @@
 
 /*! \struct zVec3DList
  * \brief list of 3D vectors.
+ *
+ * In C++, the destructor frees all cells of the list. A cell taken out by deleteHead(), deleteTail() or
+ * purge() has to be freed by the caller.
  */
 ZEO_VECXD_LIST_DEF_STRUCT( 3D );
 
@@ -132,6 +135,9 @@ __END_DECLS
 
 /*! \struct zVec3DAddrList
  * \brief list of addresses of 3D vectors.
+ *
+ * In C++, the destructor frees all cells of the list, while the vectors are not freed. A cell taken out by deleteHead(), deleteTail() or
+ * purge() has to be freed by the caller.
  */
 ZEO_VECXD_ADDRLIST_DEF_STRUCT( 3D );
 
@@ -235,5 +241,10 @@ __ZEO_EXPORT ZEO_VECXD_ADDRLIST_VALUE_FPRINT_PROTOTYPE( 3D );
 #define zVec3DAddrListValuePrint(list) zVecXDAddrListValuePrint( 3D, list )
 
 __END_DECLS
+
+#ifdef __cplusplus
+ZEO_VECXD_LIST_DEF_METHOD( 3D )
+ZEO_VECXD_ADDRLIST_DEF_METHOD( 3D )
+#endif /* __cplusplus */
 
 #endif /* __ZEO_VEC3D_LIST_H__ */

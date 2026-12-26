@@ -162,8 +162,8 @@ void assert_const_methods(void)
     box.signedDistanceFromPoint( { 0, 0, 0 } ) == -1 && box.pointIsInside( { 0, 0, 0 } ) && !box.pointIsInside( p ) && box.volume() == 8 &&
     zVec3DIsTiny( box.barycenter( &cp ) ) && box.inertia( 1, &inertia ) == &inertia && zEqual( box.inertiaMass( 8 ).c.xx, inertia.c.xx, zTOL ) &&
     zEqual( box.baryInertia( 1 ).c.xx, box.baryInertiaMass( 8 ).c.xx, zTOL ) );
-  const zVec3D *v = box.contigVert( p );
-  zAssert( C++::zShape3D::contigVert, !v && ph.toPH() && ( v = box.contigVert( p, &d ) ) && v->c.x == 1 && zEqual( d, sqrt(6), zTOL ) );
+  const zVec3D *v = box.contigVert( p, &d );
+  zAssert( C++::zShape3D::contigVert, !v && d == HUGE_VAL && ph.toPH() && ( v = box.contigVert( p, &d ) ) && v->c.x == 1 && zEqual( d, sqrt(6), zTOL ) );
 }
 
 void assert_empty(void)
@@ -216,6 +216,18 @@ void assert_multishape_boundingball(void)
     zIsTol( ball.center.c.y - 2, 1e-6 ) && zIsTol( ball.center.c.z - 3, 1e-6 ) );
 }
 
+void assert_multishape_to_ph(void)
+{
+  zMultiShape3D ms;
+  bool result = true;
+
+  if( !ms.allocShapeArray( 2 ) ) result = false;
+  ms.shape(0)->createBox( { 1, 2, 3 }, 2, 4, 4 );
+  ms.shape(1)->createSphere( { 0, 0, 0 }, 1 );
+  zAssert( C++::zMultiShape3D::toPH, result && ms.toPH() == &ms &&
+    ms.shape(0)->com == &zeo_shape3d_ph_com && ms.shape(1)->com == &zeo_shape3d_ph_com && zIsTol( ms.shape(0)->volume() - 32, 1e-9 ) );
+}
+
 int main(int argc, char *argv[])
 {
   assert_class();
@@ -229,5 +241,6 @@ int main(int argc, char *argv[])
   assert_file();
   assert_to_nurbs();
   assert_multishape_boundingball();
+  assert_multishape_to_ph();
   return 0;
 }

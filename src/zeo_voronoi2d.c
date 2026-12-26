@@ -83,7 +83,7 @@ static zDelaunayTri2DListCell *_zDelaunayTri2DListAdd(zDelaunayTri2DList *tl)
 }
 
 /* print out 2D triangles of a list to the current position of a file (for debug) */
-void zDelaunayTri2DListFPrint(FILE *fp, zDelaunayTri2DList *tl)
+void zDelaunayTri2DListFPrint(FILE *fp, const zDelaunayTri2DList *tl)
 {
   zDelaunayTri2DListCell *tc;
 
@@ -247,7 +247,7 @@ bool zVec2DDataDelaunayTriangulate(zVec2DData *data, zDelaunayTri2DList *tl)
 }
 
 /* print 2D Voronoi diagram from a set of 2D Delaunay triangles */
-void zDelaunayTri2DListVoronoi2DFPrint(FILE *fp, zDelaunayTri2DList *tl)
+void zDelaunayTri2DListVoronoi2DFPrint(FILE *fp, const zDelaunayTri2DList *tl)
 {
   zVec2D c, c0, c1, c2;
   zDelaunayTri2DListCell *tc;
@@ -376,7 +376,7 @@ static zVoronoi2DList *_zVoronoi2DListFromDelaunayTri2DList(zVoronoi2DList *vl, 
 }
 
 /* print a list of 2D Voronoi cells */
-void zVoronoi2DListFPrint(FILE *fp, zVoronoi2DList *vl)
+void zVoronoi2DListFPrint(FILE *fp, const zVoronoi2DList *vl)
 {
   zVoronoi2DCell *vc;
   zVoronoi2DLoopCell *lc;

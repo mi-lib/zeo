@@ -232,16 +232,16 @@ bool zColChkAABox3D(const zAABox3D *b1, const zAABox3D *b2, double margin)
 }
 
 /* intersection of two axis-aligned boxes. */
-zAABox3D *zIntersectAABox3D(zAABox3D *dest, const zAABox3D *src1, const zAABox3D *src2)
+zAABox3D *zIntersectAABox3D(const zAABox3D *box1, const zAABox3D *box2, zAABox3D *boxcol)
 {
-  if( !zColChkAABox3D( src1, src2, 0 ) ) return NULL;
-  return zAABox3DCreate( dest,
-    _zMax( src1->min.e[zX], src2->min.e[zX] ),
-    _zMax( src1->min.e[zY], src2->min.e[zY] ),
-    _zMax( src1->min.e[zZ], src2->min.e[zZ] ),
-    _zMin( src1->max.e[zX], src2->max.e[zX] ),
-    _zMin( src1->max.e[zY], src2->max.e[zY] ),
-    _zMin( src1->max.e[zZ], src2->max.e[zZ] ) );
+  if( !zColChkAABox3D( box1, box2, 0 ) ) return NULL;
+  return zAABox3DCreate( boxcol,
+    _zMax( box1->min.e[zX], box2->min.e[zX] ),
+    _zMax( box1->min.e[zY], box2->min.e[zY] ),
+    _zMax( box1->min.e[zZ], box2->min.e[zZ] ),
+    _zMin( box1->max.e[zX], box2->max.e[zX] ),
+    _zMin( box1->max.e[zY], box2->max.e[zY] ),
+    _zMin( box1->max.e[zZ], box2->max.e[zZ] ) );
 }
 
 /* intersection of AABBs of two polyhedra. */
@@ -253,7 +253,7 @@ zAABox3D *zIntersectPH3DBox(const zPH3D *ph1, const zPH3D *ph2, zAABox3D *box)
     ZRUNERROR( ZEO_ERR_EMPTYSET );
     return NULL;
   }
-  return zIntersectAABox3D( box, &b1, &b2 );
+  return zIntersectAABox3D( &b1, &b2, box );
 }
 
 /* box vs box */

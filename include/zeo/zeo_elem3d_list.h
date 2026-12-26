@@ -22,8 +22,23 @@ typedef zVec3DAddrList zLoop3D;
 
 /*! \struct zTri3DList
  * \brief list of 3D triangles.
+ *
+ * In C++, the destructor frees all cells of the list. A cell taken out by deleteHead(), deleteTail() or
+ * purge() has to be freed by the caller.
  */
+#ifdef __cplusplus
+ZEDA_DEF_LIST_CLASS( _zTri3DList, zTri3DListCell, zTri3D );
+struct zTri3DList : public _zTri3DList {
+  ZEO_LIST_DEF_CLASS_METHOD( zTri3DList, zTri3DListCell )
+  zTri3DListCell *add(const zTri3D *t);
+  zTri3DListCell *add(const zTri3D &t);
+  void align(const zVec3D *ref);
+  void align(const zVec3D &ref);
+  void copyArray(zTri3D t[], int n) const;
+};
+#else
 ZEDA_DEF_LIST_CLASS( zTri3DList, zTri3DListCell, zTri3D );
+#endif /* __cplusplus */
 
 __BEGIN_DECLS
 
@@ -88,5 +103,21 @@ __ZEO_EXPORT int zLoop3DTriangulate(const zLoop3D *loop, zTri3DList *tlist);
 __ZEO_EXPORT int zTriangulate(const zVec3DArray *array, zTri3DList *tlist);
 
 __END_DECLS
+
+#ifdef __cplusplus
+inline zTri3DList::~zTri3DList(){ this->destroy(); }
+inline void zTri3DList::destroy(){ zTri3DListDestroy( this ); }
+inline zTri3DListCell *zTri3DList::add(const zTri3D *t){ return zTri3DListAdd( this, t ); }
+inline zTri3DListCell *zTri3DList::add(const zTri3D &t){ return zTri3DListAdd( this, &t ); }
+inline void zTri3DList::align(const zVec3D *ref){ zTri3DListAlign( this, ref ); }
+inline void zTri3DList::align(const zVec3D &ref){ zTri3DListAlign( this, &ref ); }
+inline void zTri3DList::copyArray(zTri3D t[], int n) const { zTri3DListCopyArray( this, t, n ); }
+
+/* C++ aliases, which destroy the previous contents of the list */
+namespace zeo {
+inline int triangulate(const zLoop3D *loop, zTri3DList *tlist){ zTri3DList list; int n = zLoop3DTriangulate( loop, &list ); list.moveto( tlist ); return n; }
+inline int triangulate(const zVec3DArray *array, zTri3DList *tlist){ zTri3DList list; int n = zTriangulate( array, &list ); list.moveto( tlist ); return n; }
+} /* namespace zeo */
+#endif /* __cplusplus */
 
 #endif /* __ZEO_ELEM3D_LIST_H__ */

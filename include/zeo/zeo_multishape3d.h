@@ -42,6 +42,7 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zMultiShape3D ){
   zVec3D closest(const zVec3D &point) const;
   bool pointIsInside(const zVec3D *point, double margin) const;
   bool pointIsInside(const zVec3D &point, double margin) const;
+  zMultiShape3D *toPH();
   zVec3DData *exportVertData(zVec3DData *data) const;
   zSphere3D *boundingball(zSphere3D *sphere) const;
   zSphere3D boundingball() const;
@@ -107,11 +108,24 @@ __ZEO_EXPORT void zMultiShape3DDestroy(zMultiShape3D *ms);
  */
 __ZEO_EXPORT zMultiShape3D *zMultiShape3DClone(const zMultiShape3D *org);
 
-/*! \brief check if a point is inside of multiple shapes.
+/*! \brief contiguous vertex, the closest point, and inside check of multiple shapes.
+ *
+ * zMultiShape3DContigVert() finds the closest vertex of polyhedra in multiple shapes \a ms to a point
+ * \a point. Shapes other than polyhedra are ignored. The distance from \a point to the vertex is stored
+ * where \a distance points if it is not the null pointer.
+ *
+ * zMultiShape3DClosest() finds the closest point on multiple shapes \a ms from \a point, and puts it into
+ * \a closestpoint.
  *
  * zMultiShape3DPointIsInside() checks if a point \a p is inside of the multiple shapes \a ms.
  * \a margin is a margin of the inside area outward from the boundary of \a ms.
  * \return
+ * zMultiShape3DContigVert() returns a pointer to the found vertex. If \a ms has no polyhedra, it returns
+ * the null pointer and sets HUGE_VAL for the distance.
+ *
+ * zMultiShape3DClosest() returns the distance from \a point to \a closestpoint. If \a ms has no shapes, it
+ * returns HUGE_VAL.
+ *
  * zMultiShape3DPointIsInside() returns the true value if \a p is inside of \a ms. Otherwise,
  * it returns the false value.
  * \sa
@@ -161,9 +175,10 @@ inline zTexture *zMultiShape3D::texture(int i){ return zMultiShape3DTexture( thi
 inline const zTexture *zMultiShape3D::texture(int i) const { return zMultiShape3DTexture( this, i ); }
 inline zMultiShape3D *zMultiShape3D::init(){ return zMultiShape3DInit( this ); }
 inline void zMultiShape3D::destroy(){ zMultiShape3DDestroy( this ); }
-inline bool zMultiShape3D::allocOpticArray(int num){ zMultiShape3DAllocOpticArray( this, num ); return zMultiShape3DOpticNum(this) == num; }
-inline bool zMultiShape3D::allocTextureArray(int num){ zMultiShape3DAllocTextureArray( this, num ); return zMultiShape3DTextureNum(this) == num; }
-inline bool zMultiShape3D::allocShapeArray(int num){ zMultiShape3DAllocShapeArray( this, num ); return zMultiShape3DShapeNum(this) == num; }
+inline bool zMultiShape3D::allocOpticArray(int num){ this->optic_array.alloc( num ); return zMultiShape3DOpticNum(this) == num; }
+inline bool zMultiShape3D::allocTextureArray(int num){ this->texture_array.alloc( num ); return zMultiShape3DTextureNum(this) == num; }
+inline bool zMultiShape3D::allocShapeArray(int num){ this->shape_array.alloc( num ); return zMultiShape3DShapeNum(this) == num; }
+inline zMultiShape3D *zMultiShape3D::toPH(){ return zMultiShape3DToPH( this ); }
 inline zMultiShape3D *zMultiShape3D::clone() const { return zMultiShape3DClone( this ); }
 inline const zVec3D *zMultiShape3D::contigVert(const zVec3D *point, double *distance = NULL) const { return zMultiShape3DContigVert( this, point, distance ); }
 inline const zVec3D *zMultiShape3D::contigVert(const zVec3D &point, double *distance = NULL) const { return zMultiShape3DContigVert( this, &point, distance ); }

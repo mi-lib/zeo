@@ -82,20 +82,17 @@ zMultiShape3D *zMultiShape3DClone(const zMultiShape3D *org)
 const zVec3D *zMultiShape3DContigVert(const zMultiShape3D *ms, const zVec3D *point, double *distance)
 {
   int i;
-  const zVec3D *v, *nv;
-  double _d, dist_min;
+  const zVec3D *v = NULL, *nv;
+  double dist, dist_min = HUGE_VAL;
 
-  if( !distance ) distance = &_d;
-  v = zShape3DContigVert( zMultiShape3DShape(ms,0), point, distance );
-  dist_min = *distance;
-  for( i=1; i<zMultiShape3DShapeNum(ms); i++ ){
-    nv = zShape3DContigVert( zMultiShape3DShape(ms,i), point, distance );
-    if( *distance < dist_min ){
+  for( i=0; i<zMultiShape3DShapeNum(ms); i++ ){
+    nv = zShape3DContigVert( zMultiShape3DShape(ms,i), point, &dist );
+    if( dist < dist_min ){
       v = nv;
-      dist_min = *distance;
+      dist_min = dist;
     }
   }
-  *distance = dist_min;
+  if( distance ) *distance = dist_min;
   return v;
 }
 
@@ -104,10 +101,9 @@ double zMultiShape3DClosest(const zMultiShape3D *ms, const zVec3D *point, zVec3D
 {
   int i;
   zVec3D cp;
-  double dist, dist_min;
+  double dist, dist_min = HUGE_VAL;
 
-  dist_min = zShape3DClosest( zMultiShape3DShape(ms,0), point, closestpoint );
-  for( i=1; i<zMultiShape3DShapeNum(ms); i++ )
+  for( i=0; i<zMultiShape3DShapeNum(ms); i++ )
     if( ( dist = zShape3DClosest( zMultiShape3DShape(ms,i), point, &cp ) ) < dist_min ){
       zVec3DCopy( &cp, closestpoint );
       dist_min = dist;

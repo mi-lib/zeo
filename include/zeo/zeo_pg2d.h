@@ -161,7 +161,8 @@ __ZEO_EXPORT zPG2D *zPG2DXformInv(const zPG2D *src, const zFrame2D *frame, zPG2D
  * zPG2DContigVert() finds the closest vertex of a 2D polygon to the given point \a point.
  * The distance from \a point to the vertex is stored where \a distance points if it is not the null pointer.
  * \return
- * zPG2DContigVert() returns a pointer to the contiguous vertex of \a pg.
+ * zPG2DContigVert() returns a pointer to the contiguous vertex of \a pg. If \a pg has no vertices, it
+ * returns the null pointer and sets HUGE_VAL for the distance.
  */
 __ZEO_EXPORT const zVec2D *zPG2DContigVert(const zPG2D *pg, const zVec2D *point, double *distance);
 

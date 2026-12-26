@@ -18,7 +18,22 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zDelaunayTri2D ){
   zTri2D t;
   zDelaunayTri2D *adj[3];
 };
+/*! \struct zDelaunayTri2DList
+ * \brief list of triangles for Delaunay triangulation.
+ *
+ * In C++, the destructor frees all cells of the list. A cell taken out by deleteHead(), deleteTail() or
+ * purge() has to be freed by the caller.
+ */
+#ifdef __cplusplus
+ZEDA_DEF_LIST_CLASS( _zDelaunayTri2DList, zDelaunayTri2DListCell, zDelaunayTri2D );
+struct zDelaunayTri2DList : public _zDelaunayTri2DList {
+  ZEO_LIST_DEF_CLASS_METHOD( zDelaunayTri2DList, zDelaunayTri2DListCell )
+  void fprint(FILE *fp = stdout) const;
+  void fprintVoronoi(FILE *fp = stdout) const;
+};
+#else
 ZEDA_DEF_LIST_CLASS( zDelaunayTri2DList, zDelaunayTri2DListCell, zDelaunayTri2D );
+#endif /* __cplusplus */
 
 __BEGIN_DECLS
 
@@ -36,10 +51,10 @@ __BEGIN_DECLS
 __ZEO_EXPORT bool zVec2DDataDelaunayTriangulate(zVec2DData *data, zDelaunayTri2DList *tl);
 
 /*! \brief print out 2D triangles of a list to the current position of a file (for debug) */
-__ZEO_EXPORT void zDelaunayTri2DListFPrint(FILE *fp, zDelaunayTri2DList *tl);
+__ZEO_EXPORT void zDelaunayTri2DListFPrint(FILE *fp, const zDelaunayTri2DList *tl);
 
 /*! \brief print 2D Voronoi diagram from a set of 2D Delaunay triangles */
-__ZEO_EXPORT void zDelaunayTri2DListVoronoi2DFPrint(FILE *fp, zDelaunayTri2DList *tl);
+__ZEO_EXPORT void zDelaunayTri2DListVoronoi2DFPrint(FILE *fp, const zDelaunayTri2DList *tl);
 
 __END_DECLS
 
@@ -61,7 +76,20 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zVoronoi2DData ){
   zVec2D *seed;
   zVoronoi2DLoop loop;
 };
+/*! \struct zVoronoi2DList
+ * \brief list of 2D Voronoi cells.
+ *
+ * In C++, the destructor frees all cells of the list and loops of them.
+ */
+#ifdef __cplusplus
+ZEDA_DEF_LIST_CLASS( _zVoronoi2DList, zVoronoi2DCell, zVoronoi2DData );
+struct zVoronoi2DList : public _zVoronoi2DList {
+  ZEO_LIST_DEF_CLASS_METHOD( zVoronoi2DList, zVoronoi2DCell )
+  void fprint(FILE *fp = stdout) const;
+};
+#else
 ZEDA_DEF_LIST_CLASS( zVoronoi2DList, zVoronoi2DCell, zVoronoi2DData );
+#endif /* __cplusplus */
 
 __BEGIN_DECLS
 
@@ -79,11 +107,18 @@ __ZEO_EXPORT void zVoronoi2DListDestroy(zVoronoi2DList *vl);
 __ZEO_EXPORT bool zVec2DDataVoronoiDiagram(zVec2DData *data, zVoronoi2DList *vl);
 
 /*! \brief print a list of 2D Voronoi cells */
-__ZEO_EXPORT void zVoronoi2DListFPrint(FILE *fp, zVoronoi2DList *vl);
+__ZEO_EXPORT void zVoronoi2DListFPrint(FILE *fp, const zVoronoi2DList *vl);
 
 __END_DECLS
 
 #ifdef __cplusplus
+inline zDelaunayTri2DList::~zDelaunayTri2DList(){ this->destroy(); }
+inline void zDelaunayTri2DList::destroy(){ zDelaunayTri2DListDestroy( this ); }
+inline void zDelaunayTri2DList::fprint(FILE *fp) const { zDelaunayTri2DListFPrint( fp, this ); }
+inline void zDelaunayTri2DList::fprintVoronoi(FILE *fp) const { zDelaunayTri2DListVoronoi2DFPrint( fp, this ); }
+inline zVoronoi2DList::~zVoronoi2DList(){ this->destroy(); }
+inline void zVoronoi2DList::destroy(){ zVoronoi2DListDestroy( this ); }
+inline void zVoronoi2DList::fprint(FILE *fp) const { zVoronoi2DListFPrint( fp, this ); }
 inline bool zVec2DData::delaunayTriangulate(zDelaunayTri2DList *tl){ zDelaunayTri2DListDestroy( tl ); return zVec2DDataDelaunayTriangulate( this, tl ); }
 inline bool zVec2DData::voronoiDiagram(zVoronoi2DList *vl){ zVoronoi2DListDestroy( vl ); return zVec2DDataVoronoiDiagram( this, vl ); }
 #endif /* __cplusplus */

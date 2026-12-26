@@ -9,9 +9,59 @@
 
 /* NOTE: never include this header file in user programs. */
 
-/* macro to define zVec2D/3DList. */
+/* macros to define zVec2D/3D/6DList. ZEO_VECXD_LIST_DEF_STRUCT_BASIC is without conversions from arrays,
+ * find and sort. */
+#ifdef __cplusplus
+#define ZEO_VECXD_LIST_DEF_CLASS_METHOD(XD) \
+  ZEO_LIST_DEF_CLASS_METHOD( zVec##XD##List, zVec##XD##ListCell ) \
+  zVec##XD##ListCell *add(const zVec##XD *v); \
+  zVec##XD##ListCell *add(const zVec##XD &v); \
+  zVec##XD##List *clone(zVec##XD##List *dest) const; \
+  zVec##XD##List *clone(zVec##XD##List &dest) const; \
+  void fprint(FILE *fp = stdout) const; \
+  void valueFPrint(FILE *fp = stdout) const;
+#define ZEO_VECXD_LIST_DEF_STRUCT_BASIC(XD) \
+  ZEDA_DEF_LIST_CLASS( _zVec##XD##List, zVec##XD##ListCell, zVec##XD ); \
+  struct zVec##XD##List : public _zVec##XD##List { \
+    ZEO_VECXD_LIST_DEF_CLASS_METHOD( XD ) \
+  }
+#define ZEO_VECXD_LIST_DEF_STRUCT(XD) \
+  ZEDA_DEF_LIST_CLASS( _zVec##XD##List, zVec##XD##ListCell, zVec##XD ); \
+  struct zVec##XD##List : public _zVec##XD##List { \
+    ZEO_VECXD_LIST_DEF_CLASS_METHOD( XD ) \
+    zVec##XD##List *appendArray(const zVec##XD##Array *array); \
+    zVec##XD##List *appendArray(const zVec##XD##Array &array); \
+    zVec##XD##List *fromArray(const zVec##XD##Array *array); \
+    zVec##XD##List *fromArray(const zVec##XD##Array &array); \
+    zVec##XD##ListCell *find(const zVec##XD *v) const; \
+    zVec##XD##ListCell *find(const zVec##XD &v) const; \
+    void sort(); \
+    void sort(int (* cmp)(zVec##XD##ListCell*,zVec##XD##ListCell*,void*), void *util); \
+  }
+#define ZEO_VECXD_LIST_DEF_METHOD_BASIC(XD) \
+  inline zVec##XD##List::~zVec##XD##List(){ this->destroy(); } \
+  inline void zVec##XD##List::destroy(){ zVec##XD##ListDestroy( this ); } \
+  inline zVec##XD##ListCell *zVec##XD##List::add(const zVec##XD *v){ return zVec##XD##ListAdd( this, v ); } \
+  inline zVec##XD##ListCell *zVec##XD##List::add(const zVec##XD &v){ return zVec##XD##ListAdd( this, &v ); } \
+  inline zVec##XD##List *zVec##XD##List::clone(zVec##XD##List *dest) const { zVec##XD##List list; return zVec##XD##ListClone( this, &list ) ? list.moveto( dest ) : NULL; } \
+  inline zVec##XD##List *zVec##XD##List::clone(zVec##XD##List &dest) const { return clone( &dest ); } \
+  inline void zVec##XD##List::fprint(FILE *fp) const { zVec##XD##ListFPrint( fp, this ); } \
+  inline void zVec##XD##List::valueFPrint(FILE *fp) const { zVec##XD##ListValueFPrint( fp, this ); }
+#define ZEO_VECXD_LIST_DEF_METHOD(XD) \
+  ZEO_VECXD_LIST_DEF_METHOD_BASIC( XD ) \
+  inline zVec##XD##List *zVec##XD##List::appendArray(const zVec##XD##Array *array){ return zVec##XD##ListAppendArray( this, array ); } \
+  inline zVec##XD##List *zVec##XD##List::appendArray(const zVec##XD##Array &array){ return zVec##XD##ListAppendArray( this, &array ); } \
+  inline zVec##XD##List *zVec##XD##List::fromArray(const zVec##XD##Array *array){ this->destroy(); return zVec##XD##ArrayToList( array, this ); } \
+  inline zVec##XD##List *zVec##XD##List::fromArray(const zVec##XD##Array &array){ return fromArray( &array ); } \
+  inline zVec##XD##ListCell *zVec##XD##List::find(const zVec##XD *v) const { return zVec##XD##ListFind( this, v ); } \
+  inline zVec##XD##ListCell *zVec##XD##List::find(const zVec##XD &v) const { return zVec##XD##ListFind( this, &v ); } \
+  inline void zVec##XD##List::sort(){ zVec##XD##ListQuickSortDefault( this ); } \
+  inline void zVec##XD##List::sort(int (* cmp)(zVec##XD##ListCell*,zVec##XD##ListCell*,void*), void *util){ zVec##XD##ListQuickSort( this, cmp, util ); }
+#else
 #define ZEO_VECXD_LIST_DEF_STRUCT(XD) \
   ZEDA_DEF_LIST_CLASS( zVec##XD##List, zVec##XD##ListCell, zVec##XD )
+#define ZEO_VECXD_LIST_DEF_STRUCT_BASIC(XD) ZEO_VECXD_LIST_DEF_STRUCT( XD )
+#endif /* __cplusplus */
 
 /* allocate a 2D/3D vector list cell and copy a vector. */
 #define ZEO_VECXD_LIST_NEW_PROTOTYPE(XD) \
@@ -129,8 +179,38 @@
  * \brief list of addresses of 2D/3D vectors.
  */
 
+/* C++ methods receive only pointers to vectors, arrays and lists, since they have to outlive the list. */
+#ifdef __cplusplus
+#define ZEO_VECXD_ADDRLIST_DEF_STRUCT(XD) \
+  ZEDA_DEF_LIST_CLASS( _zVec##XD##AddrList, zVec##XD##AddrListCell, zVec##XD * ); \
+  struct zVec##XD##AddrList : public _zVec##XD##AddrList { \
+    ZEO_LIST_DEF_CLASS_METHOD( zVec##XD##AddrList, zVec##XD##AddrListCell ) \
+    zVec##XD##AddrListCell *add(const zVec##XD *v); \
+    zVec##XD##AddrList *appendArray(const zVec##XD##Array *array); \
+    zVec##XD##AddrList *fromArray(const zVec##XD##Array *array); \
+    zVec##XD##AddrList *fromList(const zVec##XD##List *list); \
+    zVec##XD##AddrList *clone(zVec##XD##AddrList *dest) const; \
+    zVec##XD##AddrList *clone(zVec##XD##AddrList &dest) const; \
+    void sort(int (* cmp)(zVec##XD##AddrListCell*,zVec##XD##AddrListCell*,void*), void *util); \
+    void fprint(FILE *fp = stdout) const; \
+    void valueFPrint(FILE *fp = stdout) const; \
+  }
+#define ZEO_VECXD_ADDRLIST_DEF_METHOD(XD) \
+  inline zVec##XD##AddrList::~zVec##XD##AddrList(){ this->destroy(); } \
+  inline void zVec##XD##AddrList::destroy(){ zVec##XD##AddrListDestroy( this ); } \
+  inline zVec##XD##AddrListCell *zVec##XD##AddrList::add(const zVec##XD *v){ return zVec##XD##AddrListAdd( this, v ); } \
+  inline zVec##XD##AddrList *zVec##XD##AddrList::appendArray(const zVec##XD##Array *array){ return zVec##XD##AddrListAppendArray( this, array ); } \
+  inline zVec##XD##AddrList *zVec##XD##AddrList::fromArray(const zVec##XD##Array *array){ this->destroy(); return zVec##XD##AddrListCreate( this, array ); } \
+  inline zVec##XD##AddrList *zVec##XD##AddrList::fromList(const zVec##XD##List *list){ this->destroy(); return zVec##XD##AddrListFromList( this, list ); } \
+  inline zVec##XD##AddrList *zVec##XD##AddrList::clone(zVec##XD##AddrList *dest) const { zVec##XD##AddrList list; return zVec##XD##AddrListClone( this, &list ) ? list.moveto( dest ) : NULL; } \
+  inline zVec##XD##AddrList *zVec##XD##AddrList::clone(zVec##XD##AddrList &dest) const { return clone( &dest ); } \
+  inline void zVec##XD##AddrList::sort(int (* cmp)(zVec##XD##AddrListCell*,zVec##XD##AddrListCell*,void*), void *util){ zVec##XD##AddrListQuickSort( this, cmp, util ); } \
+  inline void zVec##XD##AddrList::fprint(FILE *fp) const { zVec##XD##AddrListFPrint( fp, this ); } \
+  inline void zVec##XD##AddrList::valueFPrint(FILE *fp) const { zVec##XD##AddrListValueFPrint( fp, this ); }
+#else
 #define ZEO_VECXD_ADDRLIST_DEF_STRUCT(XD) \
   ZEDA_DEF_LIST_CLASS( zVec##XD##AddrList, zVec##XD##AddrListCell, zVec##XD * )
+#endif /* __cplusplus */
 
 /* add a pointer to a 2D/3D vector into a list of vectors. */
 #define ZEO_VECXD_ADDRLIST_ADD_PROTOTYPE(XD) \

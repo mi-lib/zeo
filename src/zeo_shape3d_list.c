@@ -34,21 +34,17 @@ zShape3D *zShape3DListPop(zShape3DList *list)
 const zVec3D *zShape3DListContigVert(const zShape3DList *list, const zVec3D *point, double *distance)
 {
   zShape3DListCell *cp;
-  const zVec3D *v, *nv;
-  double _d, dist_min;
+  const zVec3D *v = NULL, *nv;
+  double dist, dist_min = HUGE_VAL;
 
-  if( !distance ) distance = &_d;
-  cp = zListTail( list );
-  v = zShape3DContigVert( zShape3DListCellShape(cp), point, distance );
-  dist_min = *distance;
-  for( cp=zListCellNext(cp); cp!=zListRoot(list); cp=zListCellNext(cp) ){
-    nv = zShape3DContigVert( zShape3DListCellShape(cp), point, distance );
-    if( *distance < dist_min ){
+  zListForEach( list, cp ){
+    nv = zShape3DContigVert( zShape3DListCellShape(cp), point, &dist );
+    if( dist < dist_min ){
       v = nv;
-      dist_min = *distance;
+      dist_min = dist;
     }
   }
-  *distance = dist_min;
+  if( distance ) *distance = dist_min;
   return v;
 }
 
@@ -57,11 +53,9 @@ double zShape3DListClosest(const zShape3DList *list, const zVec3D *point, zVec3D
 {
   zShape3DListCell *c;
   zVec3D cp;
-  double dist, dist_min;
+  double dist, dist_min = HUGE_VAL;
 
-  c = zListTail( list );
-  dist_min = zShape3DClosest( zShape3DListCellShape(c), point, closestpoint );
-  for( c=zListCellNext(c); c!=zListRoot(list); c=zListCellNext(c) )
+  zListForEach( list, c )
     if( ( dist = zShape3DClosest( zShape3DListCellShape(c), point, &cp ) ) < dist_min ){
       zVec3DCopy( &cp, closestpoint );
       dist_min = dist;

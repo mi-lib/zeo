@@ -284,4 +284,19 @@ inline zEP operator*(const zEP &ep, double k){ zEP ret; zEPMul( &ep, k, &ret ); 
 inline zEP operator*(double k, const zEP &ep){ zEP ret; zEPMul( &ep, k, &ret ); return ret; }
 #endif /* __cplusplus */
 
+#ifdef __cplusplus
+/* C++ aliases */
+namespace zeo { namespace ep {
+inline zEP *aveRate(const zEP *ep1, const zEP *ep2, double s, zEP *rate){ return zEPAveRate( ep1, ep2, s, rate ); }
+} } /* namespace zeo::ep */
+#endif /* __cplusplus */
+
+#ifdef __cplusplus
+/* C++ aliases */
+namespace zeo { namespace rot {
+inline zVec3D *epVelToAngVel(const zEP *epvel, const zEP *ep, zVec3D *angvel){ return zEPVel2AngVel( epvel, ep, angvel ); }
+inline zEP *angVelToEPVel(const zVec3D *angvel, const zEP *ep, zEP *epvel){ return zAngVel2EPVel( angvel, ep, epvel ); }
+} } /* namespace zeo::rot */
+#endif /* __cplusplus */
+
 #endif /* __ZEO_EP_H__ */

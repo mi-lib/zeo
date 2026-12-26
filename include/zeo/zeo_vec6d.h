@@ -431,4 +431,11 @@ inline std::ostream &operator<<(std::ostream &stream, const zVec6D &vec){
 
 #include <zeo/zeo_vec6d_list.h>  /* 6D vector list */
 
+#ifdef __cplusplus
+/* C++ aliases */
+namespace zeo { namespace vec6D {
+inline zVec6D *aveRate(const zVec6D *v1, const zVec6D *v2, double s, zVec6D *rate){ return zVec6DAveRate( v1, v2, s, rate ); }
+} } /* namespace zeo::vec6D */
+#endif /* __cplusplus */
+
 #endif /* __ZEO_VEC6D_H__ */

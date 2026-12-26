@@ -60,14 +60,14 @@ __ZEO_EXPORT bool zColChkAABox3D(const zAABox3D *b1, const zAABox3D *b2, double 
 
 /*! \brief intersection of two 3D axis-aligned boxes.
  *
- * zIntersectAABox3D() finds the intersection of two 3D axis-aligned boxes \a src1 and \a src2, and
- * stores it into \a dest, which is another 3D axis-aligned box.
+ * zIntersectAABox3D() finds the intersection of two 3D axis-aligned boxes \a box1 and \a box2, and
+ * stores it into \a boxcol, which is another 3D axis-aligned box.
  * \return
- * zIntersectAABox3D() returns a pointer \a dest if \a src1 and \a src2 are in collision with each
+ * zIntersectAABox3D() returns a pointer \a boxcol if \a box1 and \a box2 are in collision with each
  * other in the sense of zColChkAABox3D() with a zero margin, namely, if they share a volume.
  * Otherwise, it returns the null pointer.
  */
-__ZEO_EXPORT zAABox3D *zIntersectAABox3D(zAABox3D *dest, const zAABox3D *src1, const zAABox3D *src2);
+__ZEO_EXPORT zAABox3D *zIntersectAABox3D(const zAABox3D *box1, const zAABox3D *box2, zAABox3D *boxcol);
 
 /*! \brief intersection of 3D axis-aligned boxes of two polyhedra.
  *
@@ -112,5 +112,21 @@ __ZEO_EXPORT bool zColChkSphereAABox3D(const zSphere3D *sphere, const zAABox3D *
 __ZEO_EXPORT bool zColChkSphereBox3D(const zSphere3D *sphere, const zBox3D *box, double margin);
 
 __END_DECLS
+
+#ifdef __cplusplus
+/* C++ aliases */
+namespace zeo { namespace col {
+inline bool check(const zPlane3D *plane, const zAABox3D *box, double margin){ return zColChkPlaneAABox3D( plane, box, margin ); }
+inline bool check(const zTri3D *tri, const zAABox3D *box, double margin){ return zColChkTriAABox3D( tri, box, margin ); }
+inline bool check(const zAABox3D *box1, const zAABox3D *box2, double margin){ return zColChkAABox3D( box1, box2, margin ); }
+inline bool check(const zBox3D *box1, const zBox3D *box2, double margin){ return zColChkBox3D( box1, box2, margin ); }
+inline bool check(const zSphere3D *sphere, const zAABox3D *box, double margin){ return zColChkSphereAABox3D( sphere, box, margin ); }
+inline bool check(const zSphere3D *sphere, const zBox3D *box, double margin){ return zColChkSphereBox3D( sphere, box, margin ); }
+inline int intersect(const zPlane3D *plane, const zAABox3D *box, zVec3D ip[]){ return zIntersectPlaneAABox3D( plane, box, ip ); }
+inline int intersect(const zTri3D *tri, const zAABox3D *box, zVec3D ip[]){ return zIntersectTriAABox3D( tri, box, ip ); }
+inline zAABox3D *intersect(const zAABox3D *box1, const zAABox3D *box2, zAABox3D *boxcol){ return zIntersectAABox3D( box1, box2, boxcol ); }
+inline zAABox3D *intersectBox(const zPH3D *ph1, const zPH3D *ph2, zAABox3D *box){ return zIntersectPH3DBox( ph1, ph2, box ); }
+} } /* namespace zeo::col */
+#endif /* __cplusplus */
 
 #endif /* __ZEO_COL_BOX3D_H__ */

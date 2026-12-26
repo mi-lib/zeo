@@ -145,6 +145,24 @@ __ZEO_EXPORT bool zColChkVec3DArray(zVec3D v1[], int n1, zVec3D v2[], int n2, do
 
 __END_DECLS
 
+#ifdef __cplusplus
+/* C++ aliases: check() for zColChk...() and intersect() for zIntersect...(). Those which output polyhedra or
+ * polygons destroy the previous contents of them. */
+namespace zeo { namespace col {
+inline bool check(const zEdge3D *edge, const zPlane3D *plane, double margin){ return zColChkEdgePlane3D( edge, plane, margin ); }
+inline bool check(const zTri3D *tri, const zPlane3D *plane, double margin){ return zColChkTriPlane3D( tri, plane, margin ); }
+inline bool check(const zEdge3D *edge, const zTri3D *tri, double margin){ return zColChkEdgeTri3D( edge, tri, margin ); }
+inline bool check(const zTri3D *tri1, const zTri3D *tri2, double margin){ return zColChkTri3D( tri1, tri2, margin ); }
+inline bool check(zVec3DData *data1, zVec3DData *data2, double margin, zVec3D *p1 = NULL, zVec3D *p2 = NULL){ return zColChkVec3DData( data1, data2, margin, p1, p2 ); }
+inline bool check(zVec3D v1[], int n1, zVec3D v2[], int n2, double margin, zVec3D *p1 = NULL, zVec3D *p2 = NULL){ return zColChkVec3DArray( v1, n1, v2, n2, margin, p1, p2 ); }
+inline int intersect(const zEdge3D *edge, const zPlane3D *plane, zVec3D ip[]){ return zIntersectEdgePlane3D( edge, plane, ip ); }
+inline int intersect(const zTri3D *tri, const zPlane3D *plane, zVec3D ip[]){ return zIntersectTriPlane3D( tri, plane, ip ); }
+inline int intersect(const zEdge3D *edge, const zTri3D *tri, zVec3D ip[]){ return zIntersectEdgeTri3D( edge, tri, ip ); }
+inline int intersect(const zTri3D *tri1, const zTri3D *tri2, zVec3D ip[]){ return zIntersectTri3D( tri1, tri2, ip ); }
+inline int intersect(const zPlane3D *plane1, const zPlane3D *plane2, zVec3D *origin, zLine3D *line){ return zIntersectPlane3D( plane1, plane2, origin, line ); }
+} } /* namespace zeo::col */
+#endif /* __cplusplus */
+
 #include <zeo/zeo_col_box3d.h> /* axis-aligned bounding box (AABB) and oriented bounding box (OBB) */
 #include <zeo/zeo_col_minkowski.h> /* Minkowski sum */
 #include <zeo/zeo_col_gjk.h> /* Gilbert-Johnson-Keerthi algorithm */

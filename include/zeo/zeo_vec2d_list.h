@@ -13,6 +13,9 @@
 
 /*! \struct zVec2DList
  * \brief list of 2D vectors.
+ *
+ * In C++, the destructor frees all cells of the list. A cell taken out by deleteHead(), deleteTail() or
+ * purge() has to be freed by the caller.
  */
 
 ZEO_VECXD_LIST_DEF_STRUCT( 2D );
@@ -132,6 +135,9 @@ __END_DECLS
 
 /*! \struct zVec2DAddrList
  * \brief list of addresses of 2D vectors.
+ *
+ * In C++, the destructor frees all cells of the list, while the vectors are not freed. A cell taken out by deleteHead(), deleteTail() or
+ * purge() has to be freed by the caller.
  */
 ZEO_VECXD_ADDRLIST_DEF_STRUCT( 2D );
 
@@ -235,5 +241,10 @@ __ZEO_EXPORT ZEO_VECXD_ADDRLIST_VALUE_FPRINT_PROTOTYPE( 2D );
 #define zVec2DAddrListValuePrint(list) zVecXDAddrListValuePrint( 2D, list )
 
 __END_DECLS
+
+#ifdef __cplusplus
+ZEO_VECXD_LIST_DEF_METHOD( 2D )
+ZEO_VECXD_ADDRLIST_DEF_METHOD( 2D )
+#endif /* __cplusplus */
 
 #endif /* __ZEO_VEC2D_LIST_H__ */
