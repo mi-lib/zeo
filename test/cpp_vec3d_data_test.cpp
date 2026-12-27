@@ -288,6 +288,7 @@ void assert_vec3ddata_bv(void)
   zAABox3D bb, bb_ref;
   zBox3D obb;
   zSphere3D ball;
+  zEllips3D ellips;
   zPH3D ch, chs;
   zFrame3D frame;
   bool result = true;
@@ -302,14 +303,15 @@ void assert_vec3ddata_bv(void)
   zVec3DDataAABBXform( &data, &bb_ref, &frame );
   if( data.aabbXform( &bb, frame ) != &bb || !zVec3DMatch( &bb.min, &bb_ref.min ) || !zVec3DMatch( &bb.max, &bb_ref.max ) ) result = false;
   zAssert( C++::zVec3DData::aabb + aabbXform, result );
-  result = data.obb( &obb ) == &obb && data.boundingBall( &ball ) > 0 && data.boundingBall( &ball, vp ) > 0;
+  result = data.obb( &obb ) == &obb && data.boundingBall( &ball ) > 0 && data.boundingBall( &ball, vp ) > 0 &&
+    data.boundingEllips( &ellips ) == &ellips;
   for( int i=0; i<2; i++ ) /* outputs are reused */
     if( data.convexHull( &ch ) != &ch || data.convexHullSimplify( &chs, 0.5 ) != &chs ) result = false;
   data.rewind();
   while( ( v = data.fetch() ) )
-    if( !zBox3DPointIsInside( &obb, v, 1e-9 ) || !zSphere3DPointIsInside( &ball, v, 1e-9 ) ||
+    if( !zBox3DPointIsInside( &obb, v, 1e-9 ) || !zSphere3DPointIsInside( &ball, v, 1e-9 ) || !zEllips3DPointIsInside( &ellips, v, 1e-9 ) ||
         !zPH3DPointIsInside( &ch, v, 1e-9 ) || !zPH3DPointIsInside( &chs, v, 0.5 + 1e-9 ) ) result = false;
-  zAssert( C++::zVec3DData::obb + boundingBall + convexHull, result );
+  zAssert( C++::zVec3DData::obb + boundingBall + boundingEllips + convexHull, result );
 }
 
 void assert_vec3ddata_registration(void)

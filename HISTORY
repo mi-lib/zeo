@@ -1,3 +1,5 @@
+2026.12.27. Added tests of zVec3DDataBoundingEllips as boundingellips_test, and that of a C++ method zVec3DData::boundingEllips to cpp_vec3d_data_test. [test]
+2026.12.27. Added zVec3DDataBoundingEllips, and a C++ method zVec3DData::boundingEllips. [zeo_bv3d_boundingellips, zeo_bv3d, zeo_vec3d_data]
 2026.12.27. Added tests of closed curves and surfaces by zNURBS3DFit to nurbs3d_test. [test]
 2026.12.27. Added flags ZEO_NURBS3D_FIT_CLOSE_U, ZEO_NURBS3D_FIT_CLOSE_V, ZEO_NURBS3D_FIT_JOIN_U and ZEO_NURBS3D_FIT_JOIN_V for zNURBS3DFit to close curves and surfaces. [zeo_nurbs3d_fit, zeo_errmsg]
 2026.12.27. Added tests of zNURBS3DChordLengthParam and zNURBS3DFit to nurbs3d_test, and those of C++ methods zNURBS3D::chordLengthParam and zNURBS3D::fit to cpp_nurbs3d_test. [test]

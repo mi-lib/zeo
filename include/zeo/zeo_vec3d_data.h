@@ -13,6 +13,7 @@
 
 #ifdef __cplusplus
 ZDECL_STRUCT( zPH3D );
+ZDECL_STRUCT( zEllips3D );
 ZDECL_STRUCT( zVec3DTree );
 ZDECL_STRUCT( zVec3DOctree );
 #endif /* __cplusplus */
@@ -57,6 +58,7 @@ ZDEF_DECLED_STRUCT( __ZEO_CLASS_EXPORT, zVec3DData ){
   zAABox3D *aabbXform(zAABox3D *bb, const zFrame3D &frame);
   zBox3D *obb(zBox3D *obb);
   int boundingBall(zSphere3D *bb, zVec3D **vp = NULL);
+  zEllips3D *boundingEllips(zEllips3D *be);
   zPH3D *convexHull(zPH3D *ch);
   zPH3D *convexHullSimplify(zPH3D *ch, double tol);
   /* registration */
