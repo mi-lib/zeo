@@ -1,3 +1,4 @@
+2026.12.27. Accelerated zVec3DDataConvexHull by allocating facets in chunks and reusing deleted ones, adding _zQHFacetAlloc, _zQHFacetFree and _zQHFacetDestroyAll and abolishing _zQHFacetListDestroy. [zeo_bv3d_convexhull]
 2026.12.26. Added tests of zVec3DOrient3D for points with inexact differences and coincident points to orient_test. [test]
 2026.12.26. Accelerated zVec3DDataConvexHull by skipping the exact predicates based on the error bound of the distance from each facet, and by assigning a point to the first facet that sees it, adding _zQHFacetErrBound, _zQHIsVisible and _zQHFindVisible. [zeo_bv3d_convexhull]
 2026.12.26. Accelerated zOrient3D by adding a stage of about twice the working precision before the exact computation as _zOrient3DAdaptive, and zOrient2D for trivially collinear points. [zeo_orient]

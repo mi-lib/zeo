@@ -54,6 +54,16 @@ typedef struct _zQHFacet{
   struct _zQHFacet *link;   /* visible set or new facets (work) */
 } zQHFacet;
 
+/* number of facets allocated at once */
+#define ZEO_QH_FACET_CHUNK_SIZE 64
+
+/* chunk of facets. Since many facets are created and deleted repeatedly, they are taken from chunks
+ * and reused after deletion instead of being allocated one by one. */
+typedef struct _zQHFacetChunk{
+  zQHFacet f[ZEO_QH_FACET_CHUNK_SIZE];
+  struct _zQHFacetChunk *next;
+} zQHFacetChunk;
+
 typedef struct{
   zQHVert *vert;            /* array of points */
   int num;                  /* number of points */
@@ -63,6 +73,9 @@ typedef struct{
   bool planar;              /* flag for a planar point set */
   zQHVert *simplex[4];      /* vertices of the initial simplex */
   zQHFacet list;            /* sentinel of the list of facets */
+  zQHFacetChunk *chunk;     /* chunks of facets, the head of which is the latest */
+  int chunk_num;            /* number of facets already taken from the latest chunk */
+  zQHFacet *unused;         /* facets to be reused, connected by links */
   int stamp;                /* stamp for flags */
   zQHFacet **sf;            /* buffer of facets around a vertex (work) */
   zQHVert **sv;             /* buffer of vertices around a vertex (work) */
@@ -163,15 +176,41 @@ static bool _zQHIsVisible(zQH *qh, zQHFacet *f, zQHVert *p)
   return _zQHOrient( qh, f, p ) > 0;
 }
 
+/* take a facet from deleted ones or a chunk of facets, a new one of which is allocated if necessary. */
+static zQHFacet *_zQHFacetAlloc(zQH *qh)
+{
+  zQHFacet *f;
+  zQHFacetChunk *chunk;
+
+  if( ( f = qh->unused ) ){
+    qh->unused = f->link;
+    return f;
+  }
+  if( !qh->chunk || qh->chunk_num == ZEO_QH_FACET_CHUNK_SIZE ){
+    if( !( chunk = zAlloc( zQHFacetChunk, 1 ) ) ){
+      ZALLOCERROR();
+      return NULL;
+    }
+    chunk->next = qh->chunk;
+    qh->chunk = chunk;
+    qh->chunk_num = 0;
+  }
+  return &qh->chunk->f[qh->chunk_num++];
+}
+
+/* return a facet to be reused. */
+static void _zQHFacetFree(zQH *qh, zQHFacet *f)
+{
+  f->link = qh->unused;
+  qh->unused = f;
+}
+
 /* create a new facet. */
 static zQHFacet *_zQHFacetCreate(zQH *qh, zQHVert *v0, zQHVert *v1, zQHVert *v2)
 {
   zQHFacet *f;
 
-  if( !( f = zAlloc( zQHFacet, 1 ) ) ){
-    ZALLOCERROR();
-    return NULL;
-  }
+  if( !( f = _zQHFacetAlloc( qh ) ) ) return NULL;
   f->v[0] = v0; f->v[1] = v1; f->v[2] = v2;
   f->c[0] = f->c[1] = f->c[2] = NULL;
   _zQHFacetSetNorm( qh, f );
@@ -201,25 +240,27 @@ static void _zQHFacetPurge(zQHFacet *f)
   f->next->prev = f->prev;
 }
 
-/* destroy all facets in the list. */
-static void _zQHFacetListDestroy(zQH *qh)
+/* destroy all facets with the chunks. */
+static void _zQHFacetDestroyAll(zQH *qh)
 {
-  zQHFacet *f;
+  zQHFacetChunk *chunk;
 
-  while( ( f = qh->list.next ) != &qh->list ){
-    _zQHFacetPurge( f );
-    zFree( f );
+  while( ( chunk = qh->chunk ) ){
+    qh->chunk = chunk->next;
+    zFree( chunk );
   }
+  qh->unused = NULL;
+  qh->list.prev = qh->list.next = &qh->list;
 }
 
 /* destroy facets connected by links. */
-static void _zQHFacetLinkDestroy(zQHFacet *f)
+static void _zQHFacetLinkDestroy(zQH *qh, zQHFacet *f)
 {
   zQHFacet *next;
 
   for( ; f; f=next ){
     next = f->link;
-    zFree( f );
+    _zQHFacetFree( qh, f );
   }
 }
 
@@ -371,7 +412,7 @@ static int _zQHSimplexVert(zQH *qh, zQHVert *s[])
 static int _zQHSimplex(zQH *qh, zQHFacet **flist)
 {
   zQHVert *s[4];
-  zQHFacet *f[4] = { NULL, NULL, NULL, NULL };
+  zQHFacet *f[4];
   int dim, o, i, j;
 
   *flist = NULL;
@@ -384,10 +425,8 @@ static int _zQHSimplex(zQH *qh, zQHFacet **flist)
   if( !( f[0] = _zQHFacetCreate( qh, s[0], s[1], s[2] ) ) ||
       !( f[1] = _zQHFacetCreate( qh, s[0], s[3], s[1] ) ) ||
       !( f[2] = _zQHFacetCreate( qh, s[1], s[3], s[2] ) ) ||
-      !( f[3] = _zQHFacetCreate( qh, s[2], s[3], s[0] ) ) ){
-    for( i=0; i<4; i++ ) zFree( f[i] );
+      !( f[3] = _zQHFacetCreate( qh, s[2], s[3], s[0] ) ) )
     return -1;
-  }
   for( i=0; i<4; i++ ){
     for( j=i+1; j<4; j++ ) _zQHFacetBind( f[i], f[j] );
     f[i]->link = i < 3 ? f[i+1] : NULL;
@@ -465,7 +504,7 @@ static zQHFacet *_zQHCone(zQH *qh, zQHFacet *vs, zQHVert *p)
  FAILURE:
   ZRUNERROR( ZEO_ERR_FATAL );
   for( nf=cone; nf; nf=nf->link ) nf->v[1]->cone = NULL;
-  _zQHFacetLinkDestroy( cone );
+  _zQHFacetLinkDestroy( qh, cone );
   return NULL;
 }
 
@@ -487,7 +526,7 @@ static bool _zQHAddPoint(zQH *qh, zQHFacet *f)
       _zQHAssign( qh, cone, q );
     }
     _zQHFacetPurge( g );
-    zFree( g );
+    _zQHFacetFree( qh, g );
   }
   for( g=cone; g; g=next ){
     next = g->link;
@@ -504,6 +543,9 @@ static int _zQHBuild(zQH *qh)
 
   qh->list.prev = qh->list.next = &qh->list;
   qh->list.op = NULL;
+  qh->chunk = NULL;
+  qh->chunk_num = 0;
+  qh->unused = NULL;
   qh->omega.v = NULL;
   qh->omega.cone = NULL;
   qh->stamp = 0;
@@ -520,7 +562,7 @@ static int _zQHBuild(zQH *qh)
 /* destroy the convex hull. */
 static void _zQHDestroy(zQH *qh)
 {
-  _zQHFacetListDestroy( qh );
+  _zQHFacetDestroyAll( qh );
   zFree( qh->sf );
   zFree( qh->sv );
 }
@@ -744,8 +786,8 @@ static void _zQHContractExec(zQH *qh, zQHVert *v, int m, int t, zQHFacet *fa, zQ
   u->facet = l[(t+m-1)%m]->facet = sf[(t+m-2)%m];
   l[(t+1)%m]->facet = sf[(t+1)%m];
   v->facet = NULL;
-  _zQHFacetPurge( fa ); zFree( fa );
-  _zQHFacetPurge( fb ); zFree( fb );
+  _zQHFacetPurge( fa ); _zQHFacetFree( qh, fa );
+  _zQHFacetPurge( fb ); _zQHFacetFree( qh, fb );
   for( k=0; k<m; k++ ) _zQHDirtyAround( l[k] );
 }
 
@@ -1010,7 +1052,7 @@ static void _zQHRegionSwap(zQH *qh, zQHRegion *reg, zQHVert *v)
   for( w=v; w; w=w->next ) w->facet = NULL;
   for( j=0; j<reg->n; j++ ){
     _zQHFacetPurge( reg->f[j] );
-    zFree( reg->f[j] );
+    _zQHFacetFree( qh, reg->f[j] );
   }
   reg->n = 0;
   for( g=reg->patch; g; g=g->link ) g->visible = 0;
@@ -1062,7 +1104,7 @@ static int _zQHRegionReplace(zQH *qh, zQHRegion *reg, zQHVert *v)
   for( i=0; i<reg->nq; i++ ) reg->q[i]->cone = NULL;
   for( j=0; j<reg->n; j++ )
     for( k=0; k<3; k++ ) reg->f[j]->v[k]->cone = NULL;
-  _zQHFacetLinkDestroy( reg->patch );
+  _zQHFacetLinkDestroy( qh, reg->patch );
   reg->patch = NULL;
   if( sub.vert ){
     _zQHDestroy( &sub );
