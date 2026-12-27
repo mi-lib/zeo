@@ -14,7 +14,7 @@ OBJ=zeo_misc.o\
 	zeo_vec3d_profile.o\
 	zeo_render_texture.o\
 	zeo_ph3d.o zeo_ph3d_stl.o zeo_ph3d_ply.o zeo_ph3d_obj.o\
-	zeo_nurbs3d.o\
+	zeo_nurbs3d.o zeo_nurbs3d_fit.o\
 	zeo_bv2d_aabb.o zeo_bv2d_boundingball.o zeo_bv2d_convexhull.o\
 	zeo_voronoi2d.o\
 	zeo_bv3d_aabb.o zeo_bv3d_obb.o zeo_bv3d_boundingball.o zeo_bv3d_convexhull.o\

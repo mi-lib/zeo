@@ -119,6 +119,11 @@
 #define ZEO_ERR_NURBS_KNOTALREADY             "knot already allocated"
 #define ZEO_ERR_NURBS_CPALREADY               "control point already allocated"
 #define ZEO_ERR_NURBS_INVALID_CP              "invalid index of control point specified"
+#define ZEO_ERR_NURBS_FIT_SIZEMISMATCH        "size mismatch between points and parameters to fit NURBS to"
+#define ZEO_ERR_NURBS_FIT_NOPARAM             "parameters of points required to fit a NURBS surface"
+#define ZEO_ERR_NURBS_FIT_UNCLAMPED           "cannot fix control points of NURBS due to unclamped knots"
+#define ZEO_ERR_NURBS_FIT_NOCORNER            "no point found at a corner of NURBS"
+#define ZEO_ERR_NURBS_FIT_CLOSED_KNOT         "cannot optimize knots of NURBS to be smoothly closed"
 
 #define ZEO_ERR_SHAPE_INVALID_TYPE            "invalid shape type assigned."
 #define ZEO_ERR_SHAPE_EMPTY                   "empty shape specified"

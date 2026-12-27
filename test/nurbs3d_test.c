@@ -370,6 +370,547 @@ void assert_empty(void)
   zAssert( zNURBS3D (empty), result );
 }
 
+void assert_chord_length_param(void)
+{
+  zNURBS3D nurbs;
+  zVec3DArray point;
+  zVec2DArray param;
+  int i, j, k;
+  double r, us, ue, vs, ve;
+  const double x[] = { 0, 1, 3, 4 }, y[] = { 0, 3, 4, 9, 10 };
+  bool result = true, result_pole = true, result_invalid = true;
+
+  zVec3DArrayAlloc( &point, 20 );
+  zVec2DArrayAlloc( &param, 20 );
+  create_rand( &nurbs, 5, 6, 2, 3 );
+  zNURBS3DKnotScale( &nurbs, 0, -1, 2 );
+  us = zNURBS3DKnotS(&nurbs,0); ue = zNURBS3DKnotE(&nurbs,0);
+  vs = zNURBS3DKnotS(&nurbs,1); ve = zNURBS3DKnotE(&nurbs,1);
+  for( i=0; i<4; i++ )
+    for( j=0; j<5; j++ )
+      zVec3DCreate( zArrayElemNC(&point,i*5+j), x[i], y[j], 1 );
+  if( zNURBS3DChordLengthParam( &nurbs, &point, 4, 5, &param ) != &param ) result = false;
+  for( i=0; i<4; i++ )
+    for( j=0; j<5; j++ )
+      if( !zEqual( zArrayElemNC(&param,i*5+j)->c.x, us + (ue-us)*x[i]/4, zTOL ) ||
+          !zEqual( zArrayElemNC(&param,i*5+j)->c.y, vs + (ve-vs)*y[j]/10, zTOL ) ) result = false;
+  /* the ends are exact */
+  if( zArrayElemNC(&param,0)->c.x != us || zArrayElemNC(&param,19)->c.x != ue ||
+      zArrayElemNC(&param,0)->c.y != vs || zArrayElemNC(&param,19)->c.y != ve ) result = false;
+  /* rows that almost shrink to points */
+  for( k=0, i=0; i<4; i++ )
+    for( j=0; j<5; j++, k++ ){
+      r = sin( zPI * i / 3 ); /* not exactly zero for i=3 */
+      zVec3DCreate( zArrayElemNC(&point,k), r*cos(zPI_2*j/4), r*sin(zPI_2*j/4), cos(zPI*i/3) );
+    }
+  zNURBS3DChordLengthParam( &nurbs, &point, 4, 5, &param );
+  for( i=0; i<4; i++ )
+    for( j=0; j<5; j++ )
+      if( !zEqual( zArrayElemNC(&param,i*5+j)->c.x, us + (ue-us)*i/3, zTOL ) ||
+          !zEqual( zArrayElemNC(&param,i*5+j)->c.y, vs + (ve-vs)*j/4, zTOL ) ) result_pole = false;
+  /* coincident points */
+  for( k=0; k<20; k++ ) zVec3DZero( zArrayElemNC(&point,k) );
+  zNURBS3DChordLengthParam( &nurbs, &point, 4, 5, &param );
+  for( i=0; i<4; i++ )
+    for( j=0; j<5; j++ )
+      if( !zEqual( zArrayElemNC(&param,i*5+j)->c.x, us + (ue-us)*i/3, zTOL ) ||
+          !zEqual( zArrayElemNC(&param,i*5+j)->c.y, vs + (ve-vs)*j/4, zTOL ) ) result_pole = false;
+  zEchoOff();
+  if( zNURBS3DChordLengthParam( &nurbs, &point, 4, 4, &param ) || zNURBS3DChordLengthParam( &nurbs, &point, 0, 5, &param ) ||
+      zNURBS3DChordLengthParam( &nurbs, &point, -4, -5, &param ) ) result_invalid = false;
+  zVec2DArrayFree( &param );
+  zVec2DArrayAlloc( &param, 19 );
+  if( zNURBS3DChordLengthParam( &nurbs, &point, 4, 5, &param ) ) result_invalid = false;
+  zNURBS3DDestroy( &nurbs );
+  if( zNURBS3DChordLengthParam( &nurbs, &point, 4, 5, &param ) ) result_invalid = false;
+  zEchoOn();
+  zVec3DArrayFree( &point );
+  zVec2DArrayFree( &param );
+  zAssert( zNURBS3DChordLengthParam, result );
+  zAssert( zNURBS3DChordLengthParam (poles and coincident points), result_pole );
+  zAssert( zNURBS3DChordLengthParam (invalid sizes), result_invalid );
+}
+
+/* sample points on a NURBS at random parameters, among which the first ones are at the corners. */
+void sample_points(const zNURBS3D *nurbs, int n, zVec3DArray *point, zVec2DArray *param)
+{
+  int i;
+  zVec2D *t;
+
+  zVec3DArrayAlloc( point, n );
+  zVec2DArrayAlloc( param, n );
+  for( i=0; i<n; i++ ){
+    t = zArrayElemNC(param,i);
+    t->c.x = i < 4 ? ( i / 2 ? zNURBS3DKnotE(nurbs,0) : zNURBS3DKnotS(nurbs,0) ) : rand_param( nurbs, 0 );
+    t->c.y = i < 4 ? ( i % 2 ? zNURBS3DKnotE(nurbs,1) : zNURBS3DKnotS(nurbs,1) ) : rand_param( nurbs, 1 );
+    zNURBS3DVec( nurbs, t->c.x, t->c.y, zArrayElemNC(point,i) );
+  }
+}
+
+/* root mean square of the errors */
+double fit_error(const zNURBS3D *nurbs, const zVec3DArray *point, const zVec2DArray *param)
+{
+  zVec3D p;
+  double e = 0;
+  int i;
+
+  for( i=0; i<zArraySize(point); i++ ){
+    if( !zNURBS3DVec( nurbs, zArrayElemNC(param,i)->c.x, zArrayElemNC(param,i)->c.y, &p ) ) return HUGE_VAL;
+    e += zVec3DSqrDist( &p, zArrayElemNC(point,i) );
+  }
+  return sqrt( e / zArraySize(point) );
+}
+
+void perturb_points(zVec3DArray *point, double d)
+{
+  zVec3D *p;
+  int i;
+
+  for( i=0; i<zArraySize(point); i++ ){
+    p = zArrayElemNC(point,i);
+    zVec3DCreate( p, p->c.x+zRandF(-d,d), p->c.y+zRandF(-d,d), p->c.z+zRandF(-d,d) );
+  }
+}
+
+void clear_cp(zNURBS3D *nurbs)
+{
+  int i, j;
+
+  for( i=0; i<zNURBS3DCPNum(nurbs,0); i++ )
+    for( j=0; j<zNURBS3DCPNum(nurbs,1); j++ ) zVec3DZero( zNURBS3DCP(nurbs,i,j) );
+}
+
+/* the original control points are found from scattered points on a surface, a curve and a curve along the
+ * first axis */
+void assert_fit_exact(void)
+{
+  const int size[][4] = { { 5, 6, 2, 3 }, { 1, 6, 0, 3 }, { 6, 1, 3, 0 } };
+  zNURBS3D org, nurbs;
+  zVec3DArray point;
+  zVec2DArray param;
+  int i, k;
+  bool result = true;
+
+  for( k=0; k<3; k++ )
+    for( i=0; i<20; i++ ){
+      create_rand( &org, size[k][0], size[k][1], size[k][2], size[k][3] );
+      sample_points( &org, 500, &point, &param );
+      zNURBS3DClone( &org, &nurbs );
+      clear_cp( &nurbs );
+      if( zNURBS3DFit( &nurbs, &point, &param, 0, 0, 0 ) != 0 || !nurbs_equal( &org, &nurbs, 1.0e-6 ) ){
+        eprintf( "case %d: error = %g\n", k, fit_error( &nurbs, &point, &param ) );
+        result = false;
+      }
+      zNURBS3DDestroy( &org );
+      zNURBS3DDestroy( &nurbs );
+      zVec3DArrayFree( &point );
+      zVec2DArrayFree( &param );
+    }
+  zAssert( zNURBS3DFit (control points), result );
+}
+
+/* the error decreases by any variables, and only the variables specified are modified */
+void assert_fit_flag(void)
+{
+  zNURBS3D org, nurbs, linear;
+  zVec3DArray point;
+  zVec2DArray param, param_org;
+  int flag, i, j, k, ret, size1, order1;
+  double e0, e;
+  bool result = true, moved, same;
+
+  for( k=0; k<2; k++ ){
+    size1 = k == 0 ? 6 : 1;
+    order1 = k == 0 ? 2 : 0;
+    create_rand( &org, size1, 7, order1, 3 );
+    sample_points( &org, 600, &point, &param_org );
+    zVec2DArrayAlloc( &param, zArraySize(&point) );
+    for( flag=1; flag<=ZM_NURBS_FIT_ALL; flag++ ){
+      zNURBS3DAlloc( &nurbs, size1, 7, order1, 3 ); /* different knots and weights */
+      zNURBS3DClone( &nurbs, &linear );
+      memcpy( zArrayBuf(&param), zArrayBuf(&param_org), sizeof(zVec2D)*zArraySize(&param) );
+      zNURBS3DFit( &linear, &point, &param, 0, 0, 0 );
+      e0 = fit_error( &linear, &point, &param );
+      ret = zNURBS3DFit( &nurbs, &point, &param, flag, 1.0e-4, 30 );
+      e = fit_error( &nurbs, &point, &param ); /* evaluated with the returned values */
+      if( ret < 1 || ret > 30 || !( e < e0 ) ){
+        eprintf( "flag = %d: count = %d, error = %g -> %g\n", flag, ret, e0, e );
+        result = false;
+      }
+      same = memcmp( zArrayBuf(&param), zArrayBuf(&param_org), sizeof(zVec2D)*zArraySize(&param) ) == 0;
+      if( same == !!( flag & ZM_NURBS_FIT_PARAM ) ) result = false;
+      for( moved=false, i=0; i<size1; i++ )
+        for( j=0; j<7; j++ ) if( zNURBS3DWeight(&nurbs,i,j) != 1 ) moved = true;
+      if( moved != !!( flag & ZM_NURBS_FIT_WEIGHT ) ) result = false;
+      for( i=0; i<2; i++ ){
+        moved = !zVecEqual( nurbs.param[i].knot, linear.param[i].knot, 0 );
+        if( moved != ( ( flag & ZM_NURBS_FIT_KNOT ) && zNURBS3DCPNum(&nurbs,i) > 1 ) ) result = false;
+      }
+      zNURBS3DDestroy( &nurbs );
+      zNURBS3DDestroy( &linear );
+    }
+    zNURBS3DDestroy( &org );
+    zVec3DArrayFree( &point );
+    zVec2DArrayFree( &param );
+    zVec2DArrayFree( &param_org );
+  }
+  zAssert( zNURBS3DFit (weights + parameters + knots), result );
+}
+
+void assert_fit_fix(void)
+{
+  const int edge[] = { ZEO_NURBS3D_FIT_FIX_EDGE_US, ZEO_NURBS3D_FIT_FIX_EDGE_UE, ZEO_NURBS3D_FIT_FIX_EDGE_VS, ZEO_NURBS3D_FIT_FIX_EDGE_VE };
+  zNURBS3D org, nurbs;
+  zVec3DArray point;
+  zVec2DArray param;
+  zVec3D *cp;
+  int bit, flag, opt, i, j, k, size1;
+  bool fixed, corner, result_corner = true, result_edge = true;
+
+  for( k=0; k<2; k++ ){
+    size1 = k == 0 ? 5 : 1;
+    create_rand( &org, size1, 6, k == 0 ? 2 : 0, 3 );
+    sample_points( &org, 400, &point, &param );
+    if( k == 1 ) /* a curve is independent of the first parameter */
+      for( i=0; i<zArraySize(&param); i++ ) zArrayElemNC(&param,i)->c.x = 100;
+    perturb_points( &point, 0.1 );
+    for( opt=0; opt<2; opt++ )
+      for( bit=0; bit<32; bit++ ){
+        flag = opt ? ZM_NURBS_FIT_ALL : 0;
+        for( i=0; i<4; i++ ) if( bit & ( 1 << i ) ) flag |= edge[i];
+        if( bit & 16 ) flag |= ZM_NURBS_FIT_FIX_END;
+        zNURBS3DClone( &org, &nurbs );
+        if( zNURBS3DFit( &nurbs, &point, &param, flag, 0, 5 ) < 0 ){
+          result_edge = false;
+          zNURBS3DDestroy( &nurbs );
+          continue;
+        }
+        for( i=0; i<size1; i++ )
+          for( j=0; j<6; j++ ){
+            cp = zNURBS3DCP(&nurbs,i,j);
+            fixed = ( size1 > 1 && ( ( i == 0 && ( bit & 1 ) ) || ( i == size1-1 && ( bit & 2 ) ) ) ) ||
+              ( j == 0 && ( bit & 4 ) ) || ( j == 5 && ( bit & 8 ) );
+            corner = ( bit & 16 ) && ( i == 0 || i == size1-1 ) && ( j == 0 || j == 5 );
+            if( fixed != zVec3DMatch( cp, zNURBS3DCP(&org,i,j) ) ) result_edge = false;
+            if( ( fixed || !opt ) != ( zNURBS3DWeight(&nurbs,i,j) == zNURBS3DWeight(&org,i,j) ) ) result_edge = false;
+            if( !fixed && ( i == 0 || i == size1-1 ) && ( j == 0 || j == 5 ) &&
+                corner != zVec3DMatch( cp, zArrayElemNC(&point,(i>0?2:0)+(j>0?1:0)) ) ) result_corner = false;
+          }
+        zNURBS3DDestroy( &nurbs );
+      }
+    zNURBS3DDestroy( &org );
+    zVec3DArrayFree( &point );
+    zVec2DArrayFree( &param );
+  }
+  zAssert( zNURBS3DFit (fix corners), result_corner );
+  zAssert( zNURBS3DFit (fix edges), result_edge );
+}
+
+/* a sphere sampled on a grid with poles and a seam */
+void assert_fit_grid(void)
+{
+  const int n1 = 41, n2 = 21;
+  zNURBS3D nurbs;
+  zVec3DArray point;
+  zVec2DArray param;
+  zVec3D p;
+  double th, ph, dmax = 0;
+  int i, j;
+
+  zNURBS3DAlloc( &nurbs, 12, 8, 3, 3 );
+  zVec3DArrayAlloc( &point, n1*n2 );
+  zVec2DArrayAlloc( &param, n1*n2 );
+  for( i=0; i<n1; i++ )
+    for( j=0; j<n2; j++ ){
+      th = zPIx2 * i / ( n1 - 1 );
+      ph = zPI * j / ( n2 - 1 );
+      zVec3DCreate( zArrayElemNC(&point,i*n2+j), sin(ph)*cos(th), sin(ph)*sin(th), -cos(ph) );
+    }
+  zNURBS3DChordLengthParam( &nurbs, &point, n1, n2, &param );
+  zNURBS3DFit( &nurbs, &point, &param, ZM_NURBS_FIT_FIX_END, 0, 0 );
+  for( i=0; i<=100; i++ )
+    for( j=0; j<=100; j++ ){
+      zNURBS3DVec( &nurbs, zNURBS3DKnotE(&nurbs,0)*i/100, zNURBS3DKnotE(&nurbs,1)*j/100, &p );
+      dmax = zMax( dmax, fabs( zVec3DNorm(&p) - 1 ) );
+    }
+  if( dmax > 0.01 ) eprintf( "maximum error = %g\n", dmax );
+  zNURBS3DDestroy( &nurbs );
+  zVec3DArrayFree( &point );
+  zVec2DArrayFree( &param );
+  zAssert( zNURBS3DChordLengthParam + zNURBS3DFit (sphere), dmax <= 0.01 );
+}
+
+/* a curve is equivalent to zNURBS */
+void assert_fit_curve(void)
+{
+  const int flag[] = { 0, ZM_NURBS_FIT_FIX_END, ZM_NURBS_FIT_PARAM, ZM_NURBS_FIT_KNOT | ZM_NURBS_FIT_FIX_END, ZM_NURBS_FIT_ALL };
+  const int n = 50;
+  zNURBS3D nurbs;
+  zNURBS ans;
+  zVec3DArray point;
+  zVecArray vec;
+  int i, k;
+  bool result = true;
+
+  zVec3DArrayAlloc( &point, n );
+  zArrayAlloc( &vec, zVec, n );
+  for( i=0; i<n; i++ ){
+    zVec3DCreate( zArrayElemNC(&point,i), cos(0.1*i)+zRandF(-0.01,0.01), sin(0.1*i), 0.02*i );
+    *zArrayElemNC(&vec,i) = zVecCloneArray( zArrayElemNC(&point,i)->e, 3 );
+  }
+  for( k=0; k<(int)(sizeof(flag)/sizeof(flag[0])); k++ ){
+    zNURBS3D1Alloc( &nurbs, 8, 3 );
+    zNURBSAlloc( &ans, 3, 8, 3 );
+    if( zNURBS3DFit( &nurbs, &point, NULL, flag[k], 0, 0 ) != zNURBSFit( &ans, &vec, NULL, flag[k], 0, 0 ) ) result = false;
+    for( i=0; i<8; i++ )
+      if( !zEqual( zNURBS3D1Weight(&nurbs,i), zNURBSWeight(&ans,i), 1.0e-9 ) ||
+          !zEqual( zNURBS3D1CP(&nurbs,i)->c.x, zVecElem(zNURBSCP(&ans,i),0), 1.0e-9 ) ||
+          !zEqual( zNURBS3D1CP(&nurbs,i)->c.y, zVecElem(zNURBSCP(&ans,i),1), 1.0e-9 ) ||
+          !zEqual( zNURBS3D1CP(&nurbs,i)->c.z, zVecElem(zNURBSCP(&ans,i),2), 1.0e-9 ) ) result = false;
+    if( !zVecEqual( nurbs.param[1].knot, ans.param.knot, 1.0e-9 ) ) result = false;
+    zNURBS3DDestroy( &nurbs );
+    zNURBSDestroy( &ans );
+  }
+  for( i=0; i<n; i++ ) zVecFree( *zArrayElemNC(&vec,i) );
+  zArrayFree( &vec );
+  zVec3DArrayFree( &point );
+  zAssert( zNURBS3DFit (curve), result );
+}
+
+/* maximum gap and angle between the both ends of an axis */
+void seam_gap(const zNURBS3D *nurbs, int axis, double *gap, double *angle)
+{
+  zVec3D p[2], n[2];
+  double t[2];
+  int i, k;
+
+  *gap = *angle = 0;
+  for( i=1; i<50; i++ ){
+    t[1-axis] = zNURBS3DKnotS(nurbs,1-axis) + ( zNURBS3DKnotE(nurbs,1-axis) - zNURBS3DKnotS(nurbs,1-axis) ) * i / 50;
+    for( k=0; k<2; k++ ){
+      t[axis] = k == 0 ? zNURBS3DKnotS(nurbs,axis) : zNURBS3DKnotE(nurbs,axis);
+      if( zNURBS3DCPNum(nurbs,0) == 1 )
+        zNURBS3D1VecTan( nurbs, 0, t[1], &p[k], &n[k] );
+      else
+        zNURBS3DVecNorm( nurbs, t[0], t[1], &p[k], &n[k] );
+    }
+    *gap = zMax( *gap, zVec3DDist( &p[0], &p[1] ) );
+    *angle = zMax( *angle, zVec3DDist( &n[0], &n[1] ) );
+  }
+}
+
+/* noisy points on a torus-like surface, a curve is that along the second axis */
+void create_closed_points(int n1, int n2, double noise, zVec3DArray *point)
+{
+  int i, j;
+  double th, ph;
+
+  zVec3DArrayAlloc( point, n1*n2 );
+  for( i=0; i<n1; i++ )
+    for( j=0; j<n2; j++ ){
+      th = n1 == 1 ? 0 : zPIx2 * i / ( n1 - 1 );
+      ph = zPIx2 * j / ( n2 - 1 );
+      zVec3DCreate( zArrayElemNC(point,i*n2+j), (2+cos(ph))*cos(th), (2+cos(ph))*sin(th), sin(ph) );
+    }
+  perturb_points( point, noise );
+  for( i=0; i<n1; i++ ) zVec3DCopy( zArrayElemNC(point,i*n2), zArrayElemNC(point,i*n2+n2-1) );
+  for( j=0; j<n2; j++ ) zVec3DCopy( zArrayElemNC(point,j), zArrayElemNC(point,(n1-1)*n2+j) );
+}
+
+void assert_fit_close(void)
+{
+  const int close[] = { ZEO_NURBS3D_FIT_CLOSE_U, ZEO_NURBS3D_FIT_CLOSE_V };
+  const int join[] = { ZEO_NURBS3D_FIT_JOIN_U, ZEO_NURBS3D_FIT_JOIN_V };
+  const int size[][4] = { { 10, 8, 3, 2 }, { 1, 8, 0, 3 }, { 5, 4, 3, 3 } /* control points wrap more than once */ };
+  zNURBS3D nurbs;
+  zVec3DArray point;
+  zVec2DArray param;
+  int i, k, axis, flag, type, opt, n1;
+  double gap, angle, us, ue;
+  bool result_close = true, result_join = true;
+
+  for( k=0; k<3; k++ ){
+    n1 = size[k][0] == 1 ? 1 : 31;
+    create_closed_points( n1, 21, 0.02, &point );
+    zVec2DArrayAlloc( &param, zArraySize(&point) );
+    for( type=1; type<9; type++ ) /* 0: none, 1: close, 2: join for each axis */
+      for( opt=0; opt<=ZM_NURBS_FIT_ALL; opt++ ){
+        flag = opt;
+        for( axis=0; axis<2; axis++ ){
+          i = axis == 0 ? type % 3 : type / 3;
+          flag |= i == 1 ? close[axis] : ( i == 2 ? join[axis] : 0 );
+        }
+        if( ( opt & ZM_NURBS_FIT_KNOT ) &&
+            ( ( type / 3 == 1 ) || ( type % 3 == 1 && size[k][0] > 1 ) ) ) continue; /* checked in assert_fit_invalid */
+        zNURBS3DAlloc( &nurbs, size[k][0], size[k][1], size[k][2], size[k][3] );
+        zNURBS3DKnotScale( &nurbs, 1, -0.3, 0.7 );
+        us = zNURBS3DKnotS(&nurbs,1);
+        ue = zNURBS3DKnotE(&nurbs,1);
+        zNURBS3DChordLengthParam( &nurbs, &point, n1, 21, &param );
+        if( zNURBS3DFit( &nurbs, &point, &param, flag, 0, 5 ) < 0 ) result_close = result_join = false;
+        if( zNURBS3DKnotS(&nurbs,1) != us || zNURBS3DKnotE(&nurbs,1) != ue ) result_close = false;
+        for( axis=size[k][0]==1?1:0; axis<2; axis++ ){
+          i = axis == 0 ? type % 3 : type / 3;
+          if( i == 0 ) continue;
+          seam_gap( &nurbs, axis, &gap, &angle );
+          if( i == 1 && ( !( gap < 1.0e-9 ) || !( angle < 1.0e-6 ) ) ){
+            eprintf( "close: case %d, type %d, option %d, axis %d: gap = %g, angle = %g\n", k, type, opt, axis, gap, angle );
+            result_close = false;
+          }
+          if( i == 2 && !( gap < 1.0e-9 ) ){
+            eprintf( "join: case %d, type %d, option %d, axis %d: gap = %g\n", k, type, opt, axis, gap );
+            result_join = false;
+          }
+        }
+        zNURBS3DDestroy( &nurbs );
+      }
+    zVec3DArrayFree( &point );
+    zVec2DArrayFree( &param );
+  }
+  zAssert( zNURBS3DFit (closed smoothly), result_close );
+  zAssert( zNURBS3DFit (joined), result_join );
+}
+
+/* a smoothly closed surface is available for the other functions */
+void assert_fit_close_torus(void)
+{
+  zNURBS3D nurbs, copy;
+  zVec3DArray point;
+  zVec2DArray param;
+  zPH3D ph;
+  zVec3D p, cp;
+  double d, r, dmax = 0;
+  int i, ret;
+  bool result = true;
+
+  create_closed_points( 41, 31, 0, &point );
+  zVec2DArrayAlloc( &param, zArraySize(&point) );
+  zNURBS3DAlloc( &nurbs, 15, 13, 3, 3 );
+  zNURBS3DChordLengthParam( &nurbs, &point, 41, 31, &param );
+  ret = zNURBS3DFit( &nurbs, &point, &param, ZEO_NURBS3D_FIT_CLOSE_U | ZEO_NURBS3D_FIT_CLOSE_V, 0, 0 );
+  if( ret != 0 ) result = false;
+  for( i=0; i<1000; i++ ){
+    zVec3DCreate( &p, zRandF(-3.5,3.5), i % 2 ? zRandF(-3.5,3.5) : zRandF(-1.0e-3,1.0e-3), zRandF(-1.5,1.5) );
+    r = sqrt( zSqr(p.c.x) + zSqr(p.c.y) );
+    d = sqrt( zSqr( r - 2 ) + zSqr(p.c.z) ) - 1;
+    if( d < -0.9 || r < 0.1 ) continue; /* close to the medial axes */
+    dmax = zMax( dmax, fabs( zNURBS3DSignedDistFromPoint( &nurbs, &p ) - d ) );
+    dmax = zMax( dmax, fabs( zNURBS3DClosest( &nurbs, &p, &cp, NULL, NULL ) - fabs(d) ) );
+  }
+  if( !( dmax < 5.0e-3 ) ){
+    eprintf( "maximum error of distance = %g\n", dmax );
+    result = false;
+  }
+  zNURBS3DSetSlice( &nurbs, 24, 20 );
+  if( !zNURBS3DToPH( &nurbs, &ph ) || zPH3DVertNum(&ph) != 24*20 || zPH3DFaceNum(&ph) != 24*20*2 || euler( &ph ) != 0 ) result = false;
+  zPH3DDestroy( &ph );
+  /* fit again */
+  zNURBS3DClone( &nurbs, &copy );
+  if( zNURBS3DFit( &nurbs, &point, &param, ZEO_NURBS3D_FIT_CLOSE_U | ZEO_NURBS3D_FIT_CLOSE_V, 0, 0 ) != 0 ||
+      !nurbs_equal( &nurbs, &copy, 1.0e-9 ) ) result = false;
+  zNURBS3DDestroy( &nurbs );
+  zNURBS3DDestroy( &copy );
+  zVec3DArrayFree( &point );
+  zVec2DArrayFree( &param );
+  zAssert( zNURBS3DFit (closed torus), result );
+}
+
+/* fixed edges and corners of joined and closed surfaces */
+void assert_fit_close_fix(void)
+{
+  zNURBS3D org, nurbs;
+  zVec3DArray point;
+  zVec2DArray param;
+  int i, j, flag;
+  bool result = true;
+
+  create_closed_points( 31, 21, 0.02, &point );
+  zVec2DArrayAlloc( &param, zArraySize(&point) );
+  for( i=0; i<8; i++ ){
+    create_rand( &org, 8, 7, 3, 3 );
+    zNURBS3DClone( &org, &nurbs );
+    zNURBS3DChordLengthParam( &nurbs, &point, 31, 21, &param );
+    flag = ZEO_NURBS3D_FIT_JOIN_U | ZM_NURBS_FIT_WEIGHT;
+    if( i & 1 ) flag |= ZEO_NURBS3D_FIT_FIX_EDGE_US;
+    if( i & 2 ) flag |= ZEO_NURBS3D_FIT_FIX_EDGE_UE;
+    if( i & 4 ) flag |= ZM_NURBS_FIT_FIX_END;
+    if( zNURBS3DFit( &nurbs, &point, &param, flag, 0, 5 ) < 0 ) result = false;
+    for( j=0; j<7; j++ ){
+      if( !zVec3DMatch( zNURBS3DCP(&nurbs,0,j), zNURBS3DCP(&nurbs,7,j) ) || zNURBS3DWeight(&nurbs,0,j) != zNURBS3DWeight(&nurbs,7,j) ) result = false;
+      if( ( i & 3 ) && ( !zVec3DMatch( zNURBS3DCP(&nurbs,0,j), zNURBS3DCP(&org,i&1?0:7,j) ) ||
+                         zNURBS3DWeight(&nurbs,0,j) != zNURBS3DWeight(&org,i&1?0:7,j) ) ) result = false;
+    }
+    if( i == 4 && ( !zVec3DMatch( zNURBS3DCP(&nurbs,0,0), zArrayElemNC(&point,0) ) ||
+                    !zVec3DMatch( zNURBS3DCP(&nurbs,7,6), zArrayElemNC(&point,20) ) ) ) result = false;
+    zNURBS3DDestroy( &nurbs );
+    /* an edge along the closed axis is available to be fixed */
+    zNURBS3DClone( &org, &nurbs );
+    if( zNURBS3DFit( &nurbs, &point, &param, ZEO_NURBS3D_FIT_CLOSE_U | ZEO_NURBS3D_FIT_FIX_EDGE_VS, 0, 0 ) != 0 ) result = false;
+    for( j=0; j<8; j++ )
+      if( !zVec3DMatch( zNURBS3DCP(&nurbs,j,0), zNURBS3DCP(&org,j%5,0) ) ) result = false;
+    zNURBS3DDestroy( &nurbs );
+    zNURBS3DDestroy( &org );
+  }
+  zVec3DArrayFree( &point );
+  zVec2DArrayFree( &param );
+  zAssert( zNURBS3DFit (closed and fixed), result );
+}
+
+/* nothing is modified if it fails */
+void assert_fit_invalid(void)
+{
+  zNURBS3D org, nurbs, empty;
+  zVec3DArray point, point_empty;
+  zVec2DArray param, param_org, param_short;
+  zVec2D t;
+  int k;
+  bool result = true;
+
+  create_rand( &org, 5, 6, 2, 3 );
+  sample_points( &org, 300, &point, &param );
+  perturb_points( &point, 0.1 );
+  zArrayInit( &point_empty );
+  zVec2DArrayAlloc( &param_org, 300 );
+  memcpy( zArrayBuf(&param_org), zArrayBuf(&param), sizeof(zVec2D)*300 );
+  zVec2DArrayAlloc( &param_short, 299 );
+  zNURBS3DInit( &empty );
+  zNURBS3DClone( &org, &nurbs );
+  zEchoOff();
+  if( zNURBS3DFit( &empty, &point, &param, 0, 0, 0 ) != -1 || zNURBS3DFit( &nurbs, &point_empty, NULL, 0, 0, 0 ) != -1 ||
+      zNURBS3DFit( &nurbs, &point, NULL, 0, 0, 0 ) != -1 || zNURBS3DFit( &nurbs, &point, &param_short, 0, 0, 0 ) != -1 ) result = false;
+  for( k=0; k<2; k++ ){ /* out of range */
+    t = *zArrayElemNC(&param,100);
+    zArrayElemNC(&param,100)->e[k] = zNURBS3DKnotE(&org,k) + 0.1;
+    if( zNURBS3DFit( &nurbs, &point, &param, ZM_NURBS_FIT_ALL, 0, 0 ) != -1 ) result = false;
+    *zArrayElemNC(&param,100) = t;
+  }
+  t = *zArrayElemNC(&param,3); /* no points at a corner */
+  zArrayElemNC(&param,3)->c.x -= 0.1;
+  if( zNURBS3DFit( &nurbs, &point, &param, ZM_NURBS_FIT_ALL | ZM_NURBS_FIT_FIX_END, 0, 0 ) != -1 ) result = false;
+  *zArrayElemNC(&param,3) = t;
+  /* constraints that conflict with a smooth seam */
+  if( zNURBS3DFit( &nurbs, &point, &param, ZEO_NURBS3D_FIT_CLOSE_U | ZM_NURBS_FIT_KNOT, 0, 0 ) != -1 ||
+      zNURBS3DFit( &nurbs, &point, &param, ZEO_NURBS3D_FIT_CLOSE_V | ZM_NURBS_FIT_ALL, 0, 0 ) != -1 ||
+      zNURBS3DFit( &nurbs, &point, &param, ZEO_NURBS3D_FIT_CLOSE_U | ZM_NURBS_FIT_FIX_END, 0, 0 ) != -1 ||
+      zNURBS3DFit( &nurbs, &point, &param, ZEO_NURBS3D_FIT_CLOSE_V | ZEO_NURBS3D_FIT_FIX_EDGE_VE, 0, 0 ) != -1 ) result = false;
+  if( !nurbs_equal( &org, &nurbs, 0 ) ) result = false;
+  zNURBS3DSetKnot( &nurbs, 1, 0, -1 ); /* unclamped only at the start of v */
+  zNURBS3DSetKnot( &org, 1, 0, -1 );
+  if( zNURBS3DFit( &nurbs, &point, &param, ZM_NURBS_FIT_FIX_END, 0, 0 ) != -1 ||
+      zNURBS3DFit( &nurbs, &point, &param, ZEO_NURBS3D_FIT_FIX_EDGE_VS, 0, 0 ) != -1 ||
+      zNURBS3DFit( &nurbs, &point, &param, ZEO_NURBS3D_FIT_JOIN_V, 0, 0 ) != -1 ) result = false;
+  zEchoOn();
+  if( !nurbs_equal( &org, &nurbs, 0 ) || memcmp( zArrayBuf(&param), zArrayBuf(&param_org), sizeof(zVec2D)*300 ) != 0 ) result = false;
+  if( zNURBS3DFit( &nurbs, &point, &param, ZEO_NURBS3D_FIT_FIX_EDGE_US | ZEO_NURBS3D_FIT_FIX_EDGE_UE | ZEO_NURBS3D_FIT_FIX_EDGE_VE, 0, 0 ) != 0 ) result = false;
+  zNURBS3DDestroy( &org );
+  zNURBS3DDestroy( &nurbs );
+  zVec3DArrayFree( &point );
+  zVec2DArrayFree( &param );
+  zVec2DArrayFree( &param_org );
+  zVec2DArrayFree( &param_short );
+  zAssert( zNURBS3DFit (invalid cases), result );
+}
+
 int main(void)
 {
   zRandInit();
@@ -379,6 +920,16 @@ int main(void)
   assert_mirror();
   assert_closed();
   assert_to_ph_merge();
+  assert_chord_length_param();
+  assert_fit_exact();
+  assert_fit_flag();
+  assert_fit_fix();
+  assert_fit_grid();
+  assert_fit_curve();
+  assert_fit_close();
+  assert_fit_close_torus();
+  assert_fit_close_fix();
+  assert_fit_invalid();
   assert_ztk();
   assert_empty();
   return 0;

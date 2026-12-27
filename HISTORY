@@ -1,3 +1,7 @@
+2026.12.27. Added tests of closed curves and surfaces by zNURBS3DFit to nurbs3d_test. [test]
+2026.12.27. Added flags ZEO_NURBS3D_FIT_CLOSE_U, ZEO_NURBS3D_FIT_CLOSE_V, ZEO_NURBS3D_FIT_JOIN_U and ZEO_NURBS3D_FIT_JOIN_V for zNURBS3DFit to close curves and surfaces. [zeo_nurbs3d_fit, zeo_errmsg]
+2026.12.27. Added tests of zNURBS3DChordLengthParam and zNURBS3DFit to nurbs3d_test, and those of C++ methods zNURBS3D::chordLengthParam and zNURBS3D::fit to cpp_nurbs3d_test. [test]
+2026.12.27. Added zNURBS3DChordLengthParam and zNURBS3DFit, and C++ methods zNURBS3D::chordLengthParam and zNURBS3D::fit. [zeo_nurbs3d_fit, zeo_nurbs3d, zeo_errmsg]
 2026.12.27. Added a test of zVec3DDataConvexHull for coplanar points to convexhull3d_test. [test]
 2026.12.27. Added _zQHSimplifyPlanar and _zQHRemoveRedundant, and modified zVec3DDataConvexHull and zVec3DDataConvexHullSimplify to discard vertices inside and on edges of the convex hull of coplanar points. [zeo_bv3d_convexhull]
 2026.12.27. Accelerated zVec3DDataConvexHull by allocating facets in chunks and reusing deleted ones, adding _zQHFacetAlloc, _zQHFacetFree and _zQHFacetDestroyAll and abolishing _zQHFacetListDestroy. [zeo_bv3d_convexhull]

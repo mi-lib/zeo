@@ -150,6 +150,30 @@ void assert_torus(void)
     fabs( nurbs.signedDistanceFromPoint( { 0, 2, 1.25 } ) + 0.25 ) < 1.0e-9 );
 }
 
+void assert_fit(void)
+{
+  zNURBS3D nurbs, curve;
+  zVec3DArray point;
+  zVec2DArray param;
+  zVec3D p;
+
+  zVec3DArrayAlloc( &point, 100 );
+  zVec2DArrayAlloc( &param, 100 );
+  for( int i=0; i<10; i++ )
+    for( int j=0; j<10; j++ )
+      zVec3DCreate( &point.buf[i*10+j], i, j, 0.1*i+0.2*j );
+  nurbs.alloc( 5, 6, 2, 3 );
+  zAssert( C++::zNURBS3D::chordLengthParam, nurbs.chordLengthParam( point, 10, 10, param ) == &param && nurbs.chordLengthParam( &point, 10, 10, &param ) == &param &&
+    param.buf[99].c.x == nurbs.knotE(0) && param.buf[99].c.y == nurbs.knotE(1) );
+  bool result = nurbs.fit( point, param ) == 0 && nurbs.vec( param.buf[34].c.x, param.buf[34].c.y, &p ) && zVec3DDist( &p, &point.buf[34] ) < 1.0e-9 &&
+    nurbs.fit( &point, &param, ZM_NURBS_FIT_FIX_END ) == 0 && zVec3DMatch( nurbs.cp(4,5), &point.buf[99] );
+  curve.alloc( 5, 3 );
+  result = result && curve.fit( &point, NULL, ZM_NURBS_FIT_FIX_END | ZM_NURBS_FIT_PARAM ) >= 0 && zVec3DMatch( curve.cp(4), &point.buf[99] );
+  zAssert( C++::zNURBS3D::fit, result );
+  zVec3DArrayFree( &point );
+  zVec2DArrayFree( &param );
+}
+
 void assert_ztk(void)
 {
   zNURBS3D src, dest;
@@ -188,6 +212,7 @@ int main(void)
   assert_geometry();
   assert_revolution();
   assert_torus();
+  assert_fit();
   assert_ztk();
   assert_empty();
   return 0;
