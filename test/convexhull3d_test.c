@@ -265,6 +265,73 @@ void assert_convexhull3d_tol_planar(void)
   zAssert( zVec3DDataConvexHullSimplify (coplanar points on a circle), result_reduce );
 }
 
+/* check if a planar convex hull has a vertex inside of it or on an edge. If it does not, the number of
+ * triangles facing one side is that of the vertices minus two, and no three vertices are collinear. */
+bool check_convexhull_redundant_planar(zPH3D *ch)
+{
+  zVec3D *a, *b, *c;
+  int i, j, k;
+
+  if( zPH3DFaceNum(ch) != 2 * ( zPH3DVertNum(ch) - 2 ) ) return true;
+  for( i=0; i<zPH3DVertNum(ch); i++ )
+    for( j=i+1; j<zPH3DVertNum(ch); j++ )
+      for( k=j+1; k<zPH3DVertNum(ch); k++ ){
+        a = zPH3DVert(ch,i);
+        b = zPH3DVert(ch,j);
+        c = zPH3DVert(ch,k);
+        if( zVec3DOrient2D( a, b, c, zX ) == 0 && zVec3DOrient2D( a, b, c, zY ) == 0 && zVec3DOrient2D( a, b, c, zZ ) == 0 )
+          return true;
+      }
+  return false;
+}
+
+/* check if all points are exactly on a plane. */
+bool check_planar(zVec3DData *data, zPH3D *ch)
+{
+  zVec3D *v;
+
+  zVec3DDataRewind( data );
+  while( ( v = zVec3DDataFetch( data ) ) )
+    if( zVec3DOrient3D( zPH3DFaceVert(ch,0,0), zPH3DFaceVert(ch,0,1), zPH3DFaceVert(ch,0,2), v ) != 0 ) return false;
+  return true;
+}
+
+/* exact convex hulls of exactly coplanar points, many of which are collinear or nearly collinear */
+void assert_convexhull3d_planar(void)
+{
+  zVec3DData data;
+  zPH3D ch;
+  zVec3D p;
+  int i, j, n, x, y, planar_num = 0, testnum = 1000;
+  bool result = true, result_redundant = true;
+
+  zEchoOff(); /* random points may be collinear */
+  for( i=0; i<testnum; i++ ){
+    n = zRandI(5,24);
+    if( i % 2 == 0 ){ /* some rotated small grids are still exactly planar */
+      create_points( &data, PLANAR_GRID, n, 1, 0, true );
+    } else{
+      zVec3DDataInitList( &data );
+      for( j=0; j<n; j++ ){
+        x = zRandI(-3,3);
+        y = zRandI(-3,3);
+        zVec3DCreate( &p, x, y, x-2*y );
+        zVec3DDataAdd( &data, &p );
+      }
+    }
+    if( zVec3DDataConvexHull( &data, &ch ) && check_planar( &data, &ch ) ){
+      planar_num++;
+      if( !check_convexhull( &data, &ch, 0 ) ) result = false;
+      if( check_convexhull_redundant_planar( &ch ) ) result_redundant = false;
+    }
+    zPH3DDestroy( &ch );
+    zVec3DDataDestroy( &data );
+  }
+  zEchoOn();
+  zAssert( zVec3DDataConvexHull (coplanar points), result && planar_num > testnum/4 );
+  zAssert( zVec3DDataConvexHull (coplanar points, no vertex inside and on edges), result_redundant );
+}
+
 /* degenerate sets of points */
 void assert_convexhull3d_degenerate(void)
 {
@@ -305,6 +372,7 @@ int main(int argc, char *argv[])
 {
   zRandInit();
   assert_convexhull3d();
+  assert_convexhull3d_planar();
   assert_convexhull3d_tol();
   assert_convexhull3d_tol_planar();
   assert_convexhull3d_degenerate();

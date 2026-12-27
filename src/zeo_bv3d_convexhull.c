@@ -19,7 +19,8 @@
  * A point on a face or an edge of the convex hull may remain as a vertex, since a point chosen as
  * the furthest one in an outside set is not necessarily an extreme point of the whole set. Such a
  * vertex is removed afterward by contracting an edge or by replacing facets around it, where the
- * validity is checked by the exact predicates.
+ * validity is checked by the exact predicates. For a planar set, the convex hull is rebuilt only from
+ * the corners of the boundary if it has such a vertex.
  * With a positive tolerance, vertices close to the convex hull of the other vertices within the
  * tolerance are removed, and the exact convex hull of the remaining vertices is rebuilt, so that
  * thin triangles due to nearly coplanar points are avoided. Removed vertices farther than the
@@ -1191,6 +1192,48 @@ static bool _zQHSimplify(zQH *qh)
   return result;
 }
 
+/* remove vertices inside of and on edges of a planar convex hull. The boundary consists of the edges
+ * of vertical facets, and a vertex on it is a corner if it is not collinear with the previous and the
+ * next vertices. If all vertices are corners, the number of triangles is that of the corners minus two.
+ * Otherwise, the convex hull is rebuilt only from the corners. */
+static bool _zQHSimplifyPlanar(zQH *qh)
+{
+  zQHFacet *f, *g;
+  zQHVert *v;
+  int i, n = 0, nb = 0, nt = 0;
+
+  for( i=0; i<qh->num; i++ ) qh->vert[i].keep = false;
+  for( f=qh->list.next; f!=&qh->list; f=f->next ){
+    if( !_zQHFacetIsVertical( f ) ){
+      nt++;
+      continue;
+    }
+    nb++;
+    i = _zQHFacetVertIndex( f, &qh->omega ); /* f is ( the previous vertex, v, omega ) */
+    v = f->v[(i+2)%3];
+    g = f->c[(i+1)%3];                       /* g is ( v, the next vertex, omega ) */
+    if( zVec3DOrient2D( f->v[(i+1)%3]->v, v->v, g->v[(_zQHFacetVertIndex(g,v)+1)%3]->v, qh->axis ) == 0 ) continue;
+    v->keep = true;
+    n++;
+  }
+  if( n == nb && nt == n - 2 ) return true;
+  _zQHDestroy( qh );
+  for( n=0, i=0; i<qh->num; i++ )
+    if( qh->vert[i].keep ){
+      qh->vert[n].v = qh->vert[i].v;
+      qh->vert[n].next = NULL;
+      qh->vert[n++].cone = NULL;
+    }
+  qh->num = n;
+  return _zQHBuild( qh ) == 3;
+}
+
+/* remove vertices that are not corners of the convex hull. */
+static bool _zQHRemoveRedundant(zQH *qh)
+{
+  return qh->planar ? _zQHSimplifyPlanar( qh ) : _zQHSimplify( qh );
+}
+
 /* check if a point is inside of a convex hull or within the tolerance from it. */
 static bool _zQHIsWithinTol(zQH *qh, zQHVert *p, double tol)
 {
@@ -1494,7 +1537,7 @@ static int _zQHRebuild(zQH *qh, zQH *qh2, double tol)
       qh->vert[i].keep = true;
   qh2->vert = NULL;
   while( 1 ){
-    if( ( dim = _zQHRebuildSub( qh, qh2 ) ) < 0 || ( dim == 4 && !_zQHSimplify( qh2 ) ) ) break;
+    if( ( dim = _zQHRebuildSub( qh, qh2 ) ) < 0 || ( dim >= 3 && !_zQHRemoveRedundant( qh2 ) ) ) break;
     if( dim < 3 ){ /* too many vertices were removed; restore all */
       _zQHDestroy( qh2 );
       if( !_zQHRestore( qh, NULL, tol ) ) break;
@@ -1579,7 +1622,7 @@ static zPH3D *_zVec3DDataConvexHull(zVec3DData *data, zPH3D *ch, double tol)
     qh.vert[qh.num].next = NULL;
     qh.vert[qh.num].cone = NULL;
   }
-  if( ( dim = _zQHBuild( &qh ) ) == 4 && !_zQHSimplify( &qh ) ) dim = -1;
+  if( ( dim = _zQHBuild( &qh ) ) >= 3 && !_zQHRemoveRedundant( &qh ) ) dim = -1;
   if( dim >= 3 && tol > 0 ){
     if( dim == 3 ) _zQHSetVertFacet( &qh );
     if( ( dim2 = _zQHRebuild( &qh, &qh2, tol ) ) >= 3 ){
