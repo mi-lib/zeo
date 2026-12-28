@@ -150,7 +150,10 @@ static double _zECyl3DClosest(const zECyl3D *cyl, const zVec3D *point, bool boun
   l = _zECyl3DLocalCoord( cyl, point, &axis, &vs );
   e2 = _zMax( -vs.c.z, vs.c.z - l );
   end = vs.c.z < 0.5 * l ? 0 : l;
-  q = zSqr( vs.c.x / zECyl3DRadius(cyl,0) ) + zSqr( vs.c.y / zECyl3DRadius(cyl,1) );
+  if( zSqr( zECyl3DRadius(cyl,0) ) == 0 || zSqr( zECyl3DRadius(cyl,1) ) == 0 )
+    q = HUGE_VAL; /* flat without the inside */
+  else
+    q = zSqr( vs.c.x / zECyl3DRadius(cyl,0) ) + zSqr( vs.c.y / zECyl3DRadius(cyl,1) );
   if( !boundary && q <= 1 && e2 <= 0 ){
     zVec3DCopy( point, closestpoint );
     return 0;

@@ -1,3 +1,6 @@
+2026.12.28. Added tests of flat ellipses, ellipsoids and elliptic cylinders with zero radii to inside_test. [test]
+2026.12.28. Debugged _zECyl3DClosest for elliptic cylinders with zero radii. [zeo_shape3d_ecyl]
+2026.12.28. Debugged zEllips2DClosest, _zEllips2DSignedClosest, _zEllips2DIsInside, _zEllips3DSignedClosest and _zEllips3DIsInside for ellipses and ellipsoids with zero radii. [zeo_elemxd, zeo_elem2d_disk]
 2026.12.28. Added tests of zNURBS3DFitClosed, zNURBS3DFitOpen, zNURBS3DFitter, and poles by zNURBS3DFit to nurbs3d_test, and those of C++ methods zNURBS3D::fitClosed, zNURBS3D::fitOpen and methods of zNURBS3DFitter to cpp_nurbs3d_test. [test]
 2026.12.28. Added zNURBS3DFitOpen and zNURBS3DFitterSolveOpen, and C++ methods zNURBS3D::fitOpen and zNURBS3DFitter::solveOpen, to fit an open surface to scattered points, with _zNURBS3DFitDevelopPlane, _zNURBS3DFitDevelopPolar, _zNURBS3DFitMinRect, _zNURBS3DFitSpread and _zNURBS3DFitResidual. [zeo_nurbs3d_fit, zeo_nurbs3d]
 2026.12.28. Added zNURBS3DFitClosed and zNURBS3DFitterSolveClosed, and C++ methods zNURBS3D::fitClosed and zNURBS3DFitter::solveClosed, to fit a closed surface to scattered points, with _zNURBS3DBoundingEllipsParam. [zeo_nurbs3d_fit, zeo_nurbs3d, zeo_errmsg]

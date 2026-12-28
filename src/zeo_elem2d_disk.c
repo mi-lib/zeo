@@ -95,8 +95,7 @@ zVec2D *zEllips2DClosest(const zEllips2D *ellips, const zVec2D *p, zVec2D *cp)
   zVec2D v, vc;
 
   _zVec2DSub( p, zEllips2DCenter(ellips), &v );
-  if( zSqr( v.c.x / zEllips2DRadius(ellips,0) ) + zSqr( v.c.y / zEllips2DRadius(ellips,1) ) <= 1 )
-    return zVec2DCopy( p, cp ); /* inside */
+  if( _zEllips2DIsInside( ellips->radius, &v, 0 ) ) return zVec2DCopy( p, cp );
   _zEllips2DSignedClosest( ellips->radius, &v, &vc );
   _zVec2DAdd( &vc, zEllips2DCenter(ellips), cp );
   return cp;

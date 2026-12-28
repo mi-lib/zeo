@@ -24,9 +24,6 @@ __BEGIN_DECLS
  * \return
  * zVec3DDataBoundingEllips() returns a pointer \a be if it succeeds. If \a data is empty or it fails to
  * allocate memory, it returns the null pointer.
- * \notes
- * If a radius of \a be is zero, functions to compute the closest point on it and the distance from it are
- * not available.
  * \sa
  * zVec3DDataBoundingBall, zVec3DDataOBB
  */

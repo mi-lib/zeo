@@ -476,27 +476,36 @@
  * computed as s + ( r_i^2 - rmin^2 ).
  * If y_i = 0 for every i of the minimum radius, S(t) may be less than one at t = -rmin^2. In this
  * case, the closest point is at t = -rmin^2, where x_i of the minimum radius is determined so that x
- * is on the boundary. */
+ * is on the boundary.
+ * If a radius is zero, the ellipse or the ellipsoid is flat and does not have the inside. x_i of the zero
+ * radius is zero, and y_i does not appear in S(t). The signed distance is never negative, and is zero for a
+ * point on it. A radius is regarded as zero if the square of it underflows. */
 #define ZEO_ELEM_ELLIPSXD_SIGNED_CLOSEST(dim) \
 static double _zEllips##dim##DSignedClosest(const double r[], const zVec##dim##D *y, zVec##dim##D *x) \
 { \
-  double s, ds, d, u, sum, dsum, q, rmin2, a[dim]; \
+  double s, ds, d, u, sum, dsum, q, rmin2, a[dim], z[dim]; \
   int i, imin, iter; \
 \
   for( q=0, rmin2=HUGE_VAL, imin=0, i=0; i<dim; i++ ){ \
-    q += zSqr( y->e[i] / r[i] ); \
+    if( r[i] * r[i] == 0 ){ /* flat */ \
+      z[i] = 0; \
+      q = HUGE_VAL; \
+    } else{ \
+      z[i] = y->e[i]; \
+      q += zSqr( z[i] / r[i] ); \
+    } \
     if( r[i] * r[i] < rmin2 ) rmin2 = r[imin = i] * r[i]; \
   } \
   for( i=0; i<dim; i++ ) /* t + r_i^2 = s + a_i */ \
     a[i] = i == imin ? 0 : r[i] * r[i] - rmin2; \
   for( s=0, i=0; i<dim; i++ ) \
-    if( y->e[i] != 0 && ( d = r[i] * fabs( y->e[i] ) - a[i] ) > s ) s = d; \
+    if( z[i] != 0 && ( d = r[i] * fabs( z[i] ) - a[i] ) > s ) s = d; \
   if( q > 1 && s < rmin2 ) s = rmin2; /* outside */ \
   for( iter=0; iter<ZM_MAX_ITER_NUM; iter++ ){ \
     for( sum=dsum=0, i=0; i<dim; i++ ){ \
-      if( y->e[i] == 0 ) continue; \
+      if( z[i] == 0 ) continue; \
       d = s + a[i]; \
-      u = r[i] * y->e[i] / d; \
+      u = r[i] * z[i] / d; \
       sum += ( u *= u ); \
       dsum += u / d; \
     } \
@@ -507,10 +516,10 @@ static double _zEllips##dim##DSignedClosest(const double r[], const zVec##dim##D
     s += ds; \
   } \
   for( sum=0, i=0; i<dim; i++ ){ \
-    x->e[i] = y->e[i] == 0 ? 0 : r[i] * r[i] * y->e[i] / ( s + a[i] ); \
-    if( i != imin ) sum += zSqr( x->e[i] / r[i] ); \
+    x->e[i] = z[i] == 0 || s + a[i] == r[i] * r[i] ? z[i] : r[i] * r[i] * z[i] / ( s + a[i] ); \
+    if( i != imin && r[i] * r[i] != 0 ) sum += zSqr( x->e[i] / r[i] ); \
   } \
-  if( s == 0 && y->e[imin] == 0 ) /* the degenerate case */ \
+  if( s == 0 && z[imin] == 0 ) /* the degenerate case */ \
     x->e[imin] = sum < 1 ? sqrt( rmin2 * ( 1 - sum ) ) : 0; \
   d = zVec##dim##DDist( y, x ); \
   return q < 1 ? -d : d; \
@@ -523,6 +532,7 @@ static double _zEllips##dim##DSignedClosest(const double r[], const zVec##dim##D
  * offset, and E scaled by 1+m/rmin includes it, where rmin is the minimum radius. For a negative
  * margin -d, E scaled by 1-d/rmin is inside of the inner parallel body, and E shrunk along the axes by
  * d includes it. These follow from the triangle inequality of the support functions.
+ * If a radius is zero, the signed distance is never negative.
  * ZEO_ELEM_ELLIPSXD_SIGNED_CLOSEST(dim) is required. */
 #define ZEO_ELEM_ELLIPSXD_IS_INSIDE(dim) \
 static bool _zEllips##dim##DIsInside(const double r[], const zVec##dim##D *y, double margin) \
@@ -535,6 +545,8 @@ static bool _zEllips##dim##DIsInside(const double r[], const zVec##dim##D *y, do
     q += zSqr( y->e[i] / r[i] ); \
     if( r[i] < rmin ) rmin = r[i]; \
   } \
+  if( rmin * rmin == 0 ) /* flat */ \
+    return margin > 0 && _zEllips##dim##DSignedClosest( r, y, &x ) < margin; \
   if( margin > 0 ){ \
     if( q <= 1 ) return true; \
     if( q >= zSqr( 1 + margin / rmin ) ) return false; \

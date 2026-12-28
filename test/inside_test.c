@@ -509,6 +509,100 @@ void assert_signed_dist_thin(void)
   zAssert( zECyl3DSignedDistFromPoint + zECyl3DPointIsInside (thin elliptic cylinders), result_ecyl );
 }
 
+/* distance from a point to an ellipse with radii r, where r[1] and both can be zero. */
+double flat_ellips2D_dist(const double r[2], const zVec2D *p)
+{
+  if( r[0] == 0 ) return zVec2DNorm( p );
+  if( r[1] == 0 ) return sqrt( zSqr( zMax( fabs(p->c.x) - r[0], 0 ) ) + zSqr( p->c.y ) );
+  return zMax( ellips2D_signed_dist_param( r, p ), 0 );
+}
+
+/* flat ellipses, ellipsoids and elliptic cylinders with zero radii do not have the inside. The signed distance
+ * from a point on them is zero, and it is not inside with the zero margin. */
+void assert_flat_ellips(void)
+{
+  const double margin = 0.01, tol = 1.0e-9;
+  zEllips2D e2;
+  zEllips3D e3;
+  zECyl3D ec;
+  zVec2D p2, cp2;
+  zVec3D p, pl, c2, cp, scp;
+  zBox3D box;
+  double r[3], rp[3], d, dref, e1, e2s;
+  int i, j, k, n;
+  bool result2 = true, result3 = true, result_ecyl = true, result_on = true;
+
+  for( i=0; i<N/10; i++ ){
+    box3D_rand( &box );
+    n = i % 3; /* number of non-zero radii */
+    for( k=0; k<3; k++ ) r[k] = k < n ? zRandF(0.1,2) : 0;
+    vec3D_rand( &pl, 3 );
+    if( i / 3 % 2 == 0 ) /* on the line or the plane that includes the shape */
+      for( k=n; k<3; k++ ) pl.e[k] = 0;
+    /* ellipsoid, the axes of which are cyclically permuted */
+    j = zRandI(0,2);
+    for( k=0; k<3; k++ ) rp[(k+j)%3] = r[k];
+    zEllips3DCreate( &e3, zBox3DCenter(&box), zBox3DAxis(&box,zX), zBox3DAxis(&box,zY), zBox3DAxis(&box,zZ), rp[0], rp[1], rp[2], 0 );
+    for( k=0; k<3; k++ ) c2.e[(k+j)%3] = pl.e[k];
+    zXform3D( &e3.f, &c2, &p );
+    dref = sqrt( zSqr( flat_ellips2D_dist( r, (zVec2D*)pl.e ) ) + zSqr( pl.c.z ) );
+    d = zEllips3DSignedClosest( &e3, &p, &scp );
+    if( !( d >= 0 ) || !zIsTol( d - dref, tol ) || !zIsTol( zEllips3DClosest( &e3, &p, &cp ) - dref, tol ) ||
+        !zIsTol( zVec3DDist( &p, &cp ) - dref, tol ) || !zIsTol( zVec3DDist( &cp, &scp ), tol ) ||
+        !zIsTol( zEllips3DDistFromPoint( &e3, &cp ), tol ) ) result3 = false;
+    if( zEllips3DPointIsInside( &e3, &p, 0 ) || zEllips3DPointIsInside( &e3, &p, -margin ) ||
+        !zEllips3DPointIsInside( &e3, &p, dref + tol ) || zEllips3DPointIsInside( &e3, &p, dref - tol ) ) result3 = false;
+    if( n == 2 ) n = 1; /* at least one of the two radii is zero */
+    for( k=n; k<2; k++ ) r[k] = 0;
+    if( i / 3 % 2 == 0 ) pl.c.y = 0;
+    /* ellipse */
+    j = zRandI(0,1);
+    zEllips2DCreate( &e2, (zVec2D*)zBox3DCenter(&box)->e, r[j], r[1-j] );
+    zVec2DCreate( &p2, pl.e[j], pl.e[1-j] );
+    zVec2DAddDRC( &p2, zEllips2DCenter(&e2) );
+    dref = flat_ellips2D_dist( r, (zVec2D*)pl.e );
+    d = zEllips2DSignedDistFromPoint( &e2, &p2 );
+    zEllips2DClosest( &e2, &p2, &cp2 );
+    if( !( d >= 0 ) || !zIsTol( d - dref, tol ) || !zIsTol( zVec2DDist( &p2, &cp2 ) - dref, tol ) ||
+        !zIsTol( zEllips2DDistFromPoint( &e2, &cp2 ), tol ) ) result2 = false;
+    if( zEllips2DPointIsInside( &e2, &p2, 0 ) || zEllips2DPointIsInside( &e2, &p2, -margin ) ||
+        !zEllips2DPointIsInside( &e2, &p2, dref + tol ) || zEllips2DPointIsInside( &e2, &p2, dref - tol ) ) result2 = false;
+    /* elliptic cylinder along the z-axis of the frame with the height 2 */
+    zVec3DCat( zBox3DCenter(&box), 2, zBox3DAxis(&box,zZ), &c2 );
+    zECyl3DCreate( &ec, zBox3DCenter(&box), &c2, r[j], r[1-j], zBox3DAxis(&box,zX), 0 );
+    zVec3DCreate( &c2, pl.e[j], pl.e[1-j], pl.c.z );
+    zXform3D( &e3.f, &c2, &p );
+    e1 = dref;
+    e2s = zMax( -pl.c.z, pl.c.z - 2 );
+    dref = sqrt( zSqr( e1 ) + zSqr( zMax( e2s, 0 ) ) );
+    d = zECyl3DSignedClosest( &ec, &p, &scp );
+    if( !( d >= 0 ) || !zIsTol( d - dref, tol ) || !zIsTol( zECyl3DClosest( &ec, &p, &cp ) - dref, tol ) ||
+        !zIsTol( zVec3DDist( &p, &cp ) - dref, tol ) || !zIsTol( zVec3DDist( &cp, &scp ), tol ) ) result_ecyl = false;
+    if( zECyl3DPointIsInside( &ec, &p, 0 ) || zECyl3DPointIsInside( &ec, &p, -margin ) ||
+        !zECyl3DPointIsInside( &ec, &p, dref + tol ) || zECyl3DPointIsInside( &ec, &p, dref - tol ) ) result_ecyl = false;
+  }
+  zAssert( zEllips2DClosest + zEllips2DSignedDistFromPoint + zEllips2DPointIsInside (flat ellipses), result2 );
+  zAssert( zEllips3DClosest + zEllips3DSignedClosest + zEllips3DPointIsInside (flat ellipsoids), result3 );
+  zAssert( zECyl3DClosest + zECyl3DSignedClosest + zECyl3DPointIsInside (flat elliptic cylinders), result_ecyl );
+
+  /* the distances are exactly zero in and on the outline */
+  for( i=0; i<N/10; i++ ){
+    for( k=0; k<2; k++ ) r[k] = zRandF(0.1,2);
+    zEllips3DCreateAlign( &e3, ZVEC3DZERO, r[0], r[1], 0, 0 );
+    if( i % 4 == 0 ){
+      zVec3DZero( &p ); /* a vertex of the ellipse */
+      p.e[i/4%2] = i / 8 % 2 == 0 ? r[i/4%2] : -r[i/4%2];
+    } else{
+      d = zRandF(-zPI,zPI);
+      e1 = zRandF(0,0.999);
+      zVec3DCreate( &p, e1*r[0]*cos(d), e1*r[1]*sin(d), 0 );
+    }
+    if( zEllips3DSignedClosest( &e3, &p, &cp ) != 0 || !zVec3DEqual( &p, &cp ) || zEllips3DPointIsInside( &e3, &p, 0 ) ||
+        !zEllips3DPointIsInside( &e3, &p, margin ) ) result_on = false;
+  }
+  zAssert( zEllips3DSignedClosest + zEllips3DPointIsInside (points on flat ellipsoids), result_on );
+}
+
 /* zShape3DSignedDistFromPoint() calls the function of each type of shapes. */
 void assert_shape3D_signed_dist(void)
 {
@@ -836,6 +930,7 @@ int main(void)
   assert_inside_boundary();
   assert_inside_ellips();
   assert_signed_dist_thin();
+  assert_flat_ellips();
   assert_shape3D_signed_dist();
   assert_shape3D_signed_closest();
   assert_ph3D_boundary_closest();
