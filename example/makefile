@@ -14,4 +14,4 @@ all: $(TARGET)
 %: %.cpp
 	$(CXX) $(CXXFLAGS) -o $@ $< $(LINKCXX)
 clean :
-	-@rm -f *.o *~ core *test *.ztk ?
+	-@rm -f *.o *~ core *test *.ztk *.pcd ?

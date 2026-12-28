@@ -28,6 +28,7 @@
 #include <zeo/zeo_mat6d.h>
 #include <zeo/zeo_multishape3d.h>
 #include <zeo/zeo_bv3d.h>
+#include <zeo/zeo_nurbs3d_fit.h>
 #include <zeo/zeo_vec3d_profile.h>
 #include <zeo/zeo_voronoi2d.h>
 #include <zeo/zeo_brep.h>

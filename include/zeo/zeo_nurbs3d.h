@@ -123,6 +123,10 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zNURBS3D ){
   zVec2DArray *chordLengthParam(const zVec3DArray &point, int num1, int num2, zVec2DArray &param) const;
   int fit(const zVec3DArray *point, zVec2DArray *param, int flag = 0, double tol = 0, int iter = 0);
   int fit(const zVec3DArray &point, zVec2DArray &param, int flag = 0, double tol = 0, int iter = 0);
+  int fitClosed(const zVec3DArray *point, int flag = 0, double tol = 0, int iter = 0);
+  int fitClosed(const zVec3DArray &point, int flag = 0, double tol = 0, int iter = 0);
+  int fitOpen(const zVec3DArray *point, int flag = 0, double tol = 0, int iter = 0);
+  int fitOpen(const zVec3DArray &point, int flag = 0, double tol = 0, int iter = 0);
   zPH3D *toPH(zPH3D *ph) const;
   zNURBS3D *fromZTK(ZTK *ztk);
   void fprintZTK(FILE *fp = stdout) const;
@@ -508,7 +512,5 @@ inline zPH3D *zNURBS3D::toPH(zPH3D *ph) const { zPH3DDestroy( ph ); return zNURB
 inline zNURBS3D *zNURBS3D::fromZTK(ZTK *ztk){ zNURBS3D nurbs; return zNURBS3DFromZTK( &nurbs, ztk ) ? nurbs.moveto( *this ) : NULL; }
 inline void zNURBS3D::fprintZTK(FILE *fp) const { zNURBS3DFPrintZTK( fp, this ); }
 #endif /* __cplusplus */
-
-#include <zeo/zeo_nurbs3d_fit.h>  /* fitting of NURBS curve / surface */
 
 #endif /* __ZEO_NURBS3D_H__ */

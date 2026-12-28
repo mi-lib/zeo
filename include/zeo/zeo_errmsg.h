@@ -123,6 +123,8 @@
 #define ZEO_ERR_NURBS_FIT_NOPARAM             "parameters of points required to fit a NURBS surface"
 #define ZEO_ERR_NURBS_FIT_UNCLAMPED           "cannot fix control points of NURBS due to unclamped knots"
 #define ZEO_ERR_NURBS_FIT_NOCORNER            "no point found at a corner of NURBS"
+#define ZEO_ERR_NURBS_FIT_NOTSURFACE          "NURBS curve specified, though a surface is required"
+#define ZEO_ERR_NURBS_FIT_FLAT                "cannot fit a closed NURBS surface to points on a plane"
 #define ZEO_ERR_NURBS_FIT_CLOSED_KNOT         "cannot optimize knots of NURBS to be smoothly closed"
 
 #define ZEO_ERR_SHAPE_INVALID_TYPE            "invalid shape type assigned."

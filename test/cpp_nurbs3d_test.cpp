@@ -1,4 +1,4 @@
-#include <zeo/zeo_shape3d.h>
+#include <zeo/zeo.h>
 #include <type_traits>
 
 #define TEST_FILE "cpp_nurbs3d_test.ztk"
@@ -171,6 +171,20 @@ void assert_fit(void)
   curve.alloc( 5, 3 );
   result = result && curve.fit( &point, NULL, ZM_NURBS_FIT_FIX_END | ZM_NURBS_FIT_PARAM ) >= 0 && zVec3DMatch( curve.cp(4), &point.buf[99] );
   zAssert( C++::zNURBS3D::fit, result );
+  for( int i=0; i<100; i++ )
+    zVec3DCreatePolar( &point.buf[i], 2, 2.4*i, zPI*(i+0.5)/100 );
+  zNURBS3DFitter fitter;
+  result = nurbs.alloc( 8, 7, 3, 3 ) && nurbs.fitClosed( point ) >= 0 && nurbs.alloc( 8, 7, 3, 3 ) && nurbs.fitClosed( &point, ZM_NURBS_FIT_KNOT ) >= 0;
+  zAssert( C++::zNURBS3D::fitClosed, result && zVec3DMatch( nurbs.cp(0,0), nurbs.cp(2,0) ) );
+  zNURBS3DFitterSetRegCoeff( &fitter, 1.0e-2 );
+  result = nurbs.alloc( 8, 7, 3, 3 ) && fitter.solveClosed( nurbs, point ) >= 0 && nurbs.alloc( 8, 7, 3, 3 ) && fitter.solveClosed( &nurbs, &point ) >= 0 &&
+    fitter.solve( nurbs, point, param ) == 0 && fitter.solve( &nurbs, &point, &param ) == 0 && fitter.init() == &fitter && fitter.reg_coeff < 0;
+  zAssert( C++::zNURBS3DFitter, result );
+  for( int i=0; i<100; i++ )
+    zVec3DCreate( &point.buf[i], 0.1*(i%10), 0.2*(i/10), 0.01*(i%10)*(i/10) );
+  result = nurbs.alloc( 6, 5, 3, 3 ) && nurbs.fitOpen( point ) >= 0 && nurbs.fitOpen( &point, ZM_NURBS_FIT_KNOT ) >= 0 &&
+    fitter.solveOpen( nurbs, point ) >= 0 && fitter.solveOpen( &nurbs, &point ) >= 0;
+  zAssert( C++::zNURBS3D::fitOpen + zNURBS3DFitter::solveOpen, result && nurbs.distanceFromPoint( &point.buf[55] ) < 0.01 );
   zVec3DArrayFree( &point );
   zVec2DArrayFree( &param );
 }
