@@ -114,27 +114,77 @@ zECyl3D *zECyl3DXformInv(const zECyl3D *src, const zFrame3D *frame, zECyl3D *des
   return dest;
 }
 
+/* the closest point on the boundary of an axis-aligned ellipse and the inside check of it. */
+ZEO_ELEM_ELLIPSXD_SIGNED_CLOSEST( 2 )
+ZEO_ELEM_ELLIPSXD_IS_INSIDE( 2 )
+
+/* coordinates of a point in the frame of an elliptic cylinder, where the axial one is measured from
+ * the bottom. The unit axis vector is stored in axis. It returns the length of the axis. */
+static double _zECyl3DLocalCoord(const zECyl3D *ecyl, const zVec3D *point, zVec3D *axis, zVec3D *vs)
+{
+  zVec3D v;
+  double l;
+
+  zVec3DSub( point, zECyl3DCenter(ecyl,0), &v );
+  zECyl3DAxis( ecyl, axis );
+  l = zVec3DNormalizeDRC( axis, 0 );
+  zVec3DCatRatio( zECyl3DRadVec(ecyl,0), zECyl3DRadVec(ecyl,1), axis, &v, vs->e );
+  return l;
+}
+
+/* the closest point to a 3D elliptic cylinder. If boundary is true, the closest point on the boundary is
+ * found and the signed distance is returned also for an inside point. Otherwise, an inside point itself is
+ * the closest point, for which the iterative computation is not necessary.
+ * The signed distance is max(e1,e2) if both e1 and e2 are non-positive, and the norm of the positive
+ * ones of them otherwise, where e1 is the signed distance from the ellipse of the section, and e2 is
+ * the excess of the axial coordinate over the both ends.
+ * If the point is inside of the ellipse, e1 is not larger than -rmin(1-sqrt(q)), where rmin is the minimum
+ * radius and q is the value of the quadratic form of the ellipse. The closest point on the ellipse is
+ * not necessary if this bound is not larger than e2. */
+static double _zECyl3DClosest(const zECyl3D *cyl, const zVec3D *point, bool boundary, zVec3D *closestpoint)
+{
+  zVec3D axis, vs;
+  zVec2D ce;
+  double l, q, e1, e2, end;
+
+  l = _zECyl3DLocalCoord( cyl, point, &axis, &vs );
+  e2 = _zMax( -vs.c.z, vs.c.z - l );
+  end = vs.c.z < 0.5 * l ? 0 : l;
+  q = zSqr( vs.c.x / zECyl3DRadius(cyl,0) ) + zSqr( vs.c.y / zECyl3DRadius(cyl,1) );
+  if( !boundary && q <= 1 && e2 <= 0 ){
+    zVec3DCopy( point, closestpoint );
+    return 0;
+  }
+  e1 = _zMin( zECyl3DRadius(cyl,0), zECyl3DRadius(cyl,1) ) * ( sqrt( q ) - 1 );
+  if( q >= 1 || e1 > e2 )
+    e1 = _zEllips2DSignedClosest( cyl->radius, (zVec2D*)vs.e, &ce );
+  if( e1 > 0 || e1 > e2 ){ /* on the side */
+    vs.c.x = ce.c.x;
+    vs.c.y = ce.c.y;
+    if( e2 > 0 ){
+      vs.c.z = end;
+      e1 = sqrt( e1*e1 + e2*e2 );
+    }
+  } else{ /* on the end */
+    vs.c.z = end;
+    e1 = e2;
+  }
+  zVec3DCat( zECyl3DCenter(cyl,0), vs.c.z, &axis, closestpoint );
+  zVec3DCatDRC( closestpoint, vs.c.x, zECyl3DRadVec(cyl,0) );
+  zVec3DCatDRC( closestpoint, vs.c.y, zECyl3DRadVec(cyl,1) );
+  return e1;
+}
+
 /* the closest point to a 3D elliptic cylinder. */
 double zECyl3DClosest(const zECyl3D *cyl, const zVec3D *point, zVec3D *closestpoint)
 {
-  zEllips2D ellips2d;
-  zVec3D v, axis, vs, vc;
+  return _zECyl3DClosest( cyl, point, false, closestpoint );
+}
 
-  zVec3DSub( point, zECyl3DCenter(cyl,0), &v );
-  zECyl3DAxis( cyl, &axis );
-  zVec3DCatRatio( zECyl3DRadVec(cyl,0), zECyl3DRadVec(cyl,1), &axis, &v, vs.e );
-  if( vs.e[zZ] >= 0 && vs.e[zZ] <= 1 &&
-      zSqr( vs.e[zX] / zECyl3DRadius(cyl,0) ) + zSqr( vs.e[zY] / zECyl3DRadius(cyl,1) ) <= 1 ){
-    zVec3DCopy( point, closestpoint ); /* inside */
-    return 0;
-  }
-  zEllips2DCreate( &ellips2d, ZVEC2DZERO, zECyl3DRadius(cyl,0), zECyl3DRadius(cyl,1) );
-  zEllips2DClosest( &ellips2d, (zVec2D*)vs.e, (zVec2D*)vc.e );
-  vc.e[zZ] = zLimit( vs.e[zZ], 0, 1 );
-  zVec3DCat( zECyl3DCenter(cyl,0), vc.e[zZ], &axis, closestpoint );
-  zVec3DCatDRC( closestpoint, vc.e[zX], zECyl3DRadVec(cyl,0) );
-  zVec3DCatDRC( closestpoint, vc.e[zY], zECyl3DRadVec(cyl,1) );
-  return zVec3DDist( closestpoint, point );
+/* the signed closest point to a 3D elliptic cylinder. */
+double zECyl3DSignedClosest(const zECyl3D *cyl, const zVec3D *point, zVec3D *closestpoint)
+{
+  return _zECyl3DClosest( cyl, point, true, closestpoint );
 }
 
 /* distance from a point to a 3D elliptic cylinder. */
@@ -145,49 +195,24 @@ double zECyl3DDistFromPoint(const zECyl3D *cyl, const zVec3D *point)
   return zECyl3DClosest( cyl, point, &cp );
 }
 
-/* the signed distance from an axis-aligned ellipse and the inside check of it. */
-ZEO_ELEM_ELLIPSXD_CLOSEST( 2 )
-ZEO_ELEM_ELLIPSXD_SIGNED_DIST( 2 )
-ZEO_ELEM_ELLIPSXD_IS_INSIDE( 2 )
-
-/* coordinates of a point in the frame of an elliptic cylinder, where the axial one is measured from
- * the bottom. It returns the excess of the axial coordinate over the both ends. */
-static double _zECyl3DLocalCoord(const zECyl3D *ecyl, const zVec3D *point, zVec3D *vs)
-{
-  zVec3D v, axis;
-  double l;
-
-  zVec3DSub( point, zECyl3DCenter(ecyl,0), &v );
-  zECyl3DAxis( ecyl, &axis );
-  l = zVec3DNormalizeDRC( &axis, 0 );
-  zVec3DCatRatio( zECyl3DRadVec(ecyl,0), zECyl3DRadVec(ecyl,1), &axis, &v, vs->e );
-  return _zMax( -vs->c.z, vs->c.z - l );
-}
-
-/* signed distance from a point to an elliptic cylinder.
- * The signed distance is max(e1,e2) if both e1 and e2 are non-positive, and the norm of the positive
- * ones of them otherwise, where e1 is the signed distance from the ellipse of the section, and e2 is
- * the excess of the axial coordinate over the both ends. */
+/* signed distance from a point to an elliptic cylinder. */
 double zECyl3DSignedDistFromPoint(const zECyl3D *ecyl, const zVec3D *point)
 {
-  zVec3D vs;
-  double e1, e2;
+  zVec3D cp;
 
-  e2 = _zECyl3DLocalCoord( ecyl, point, &vs );
-  e1 = _zEllips2DSignedDist( ecyl->radius, (zVec2D*)vs.e );
-  if( e1 <= 0 && e2 <= 0 ) return _zMax( e1, e2 );
-  return sqrt( zSqr( _zMax( e1, 0 ) ) + zSqr( _zMax( e2, 0 ) ) );
+  return zECyl3DSignedClosest( ecyl, point, &cp );
 }
 
 /* check if a point is inside of an elliptic cylinder.
- * The signed distance (see zECyl3DSignedDistFromPoint()) is less than the margin m if and only if
+ * The signed distance (see _zECyl3DClosest()) is less than the margin m if and only if
  * e2 < m and e1 < m for e2 <= 0, or e1 < sqrt(m^2-e2^2) for e2 > 0. */
 bool zECyl3DPointIsInside(const zECyl3D *ecyl, const zVec3D *point, double margin)
 {
-  zVec3D vs;
-  double e2;
+  zVec3D axis, vs;
+  double l, e2;
 
-  if( ( e2 = _zECyl3DLocalCoord( ecyl, point, &vs ) ) >= margin ) return false;
+  l = _zECyl3DLocalCoord( ecyl, point, &axis, &vs );
+  if( ( e2 = _zMax( -vs.c.z, vs.c.z - l ) ) >= margin ) return false;
   return _zEllips2DIsInside( ecyl->radius, (zVec2D*)vs.e, e2 <= 0 ? margin : sqrt( margin*margin - e2*e2 ) );
 }
 
@@ -371,6 +396,8 @@ static void *_zShape3DECylXformInv(const void *src, const zFrame3D *f, void *des
   return zECyl3DXformInv( (const zECyl3D*)src, f, (zECyl3D*)dest ); }
 static double _zShape3DECylClosest(const void *body, const zVec3D *p, zVec3D *cp){
   return zECyl3DClosest( (const zECyl3D*)body, p, cp ); }
+static double _zShape3DECylSignedClosest(const void *body, const zVec3D *p, zVec3D *cp){
+  return zECyl3DSignedClosest( (const zECyl3D*)body, p, cp ); }
 static double _zShape3DECylDistFromPoint(const void *body, const zVec3D *p){
   return zECyl3DDistFromPoint( (const zECyl3D*)body, p ); }
 static double _zShape3DECylSignedDistFromPoint(const void *body, const zVec3D *p){
@@ -405,6 +432,7 @@ zShape3DCom zeo_shape3d_ecyl_com = {
   _zShape3DECylXform,
   _zShape3DECylXformInv,
   _zShape3DECylClosest,
+  _zShape3DECylSignedClosest,
   _zShape3DECylDistFromPoint,
   _zShape3DECylSignedDistFromPoint,
   _zShape3DECylPointIsInside,

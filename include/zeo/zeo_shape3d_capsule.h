@@ -69,6 +69,10 @@ __BEGIN_DECLS
  * puts it into \a closestpoint. When \a point is inside of \a capsule, it copies \a point to
  * \a closestpoint.
  *
+ * zCapsule3DSignedClosest() calculates the closest point from \a point on the boundary of \a capsule, and puts
+ * it into \a closestpoint, even if \a point is inside of \a capsule. If there are multiple closest points, one of
+ * them is chosen.
+ *
  * zCapsule3DDistFromPoint() calculates the distance from \a point to \a capsule.
  *
  * zCapsule3DSignedDistFromPoint() calculates the signed distance from a 3D point \a point to a 3D
@@ -80,12 +84,14 @@ __BEGIN_DECLS
  * \return
  * zCapsule3DClosest() and zCapsule3DDistFromPoint() return the distance from \a point to \a capsule,
  * which is zero if \a point is inside of \a capsule.
- * zCapsule3DSignedDistFromPoint() returns the signed distance from \a point to \a capsule.
+ * zCapsule3DSignedClosest() and zCapsule3DSignedDistFromPoint() return the signed distance from \a point
+ * to \a capsule.
  *
  * zCapsule3DPointIsInside() returns the true value if \a point is inside of \a capsule, or the false value
  * otherwise.
  */
 __ZEO_EXPORT double zCapsule3DClosest(const zCapsule3D *capsule, const zVec3D *point, zVec3D *closestpoint);
+__ZEO_EXPORT double zCapsule3DSignedClosest(const zCapsule3D *capsule, const zVec3D *point, zVec3D *closestpoint);
 __ZEO_EXPORT double zCapsule3DDistFromPoint(const zCapsule3D *capsule, const zVec3D *point);
 __ZEO_EXPORT double zCapsule3DSignedDistFromPoint(const zCapsule3D *capsule, const zVec3D *point);
 __ZEO_EXPORT bool zCapsule3DPointIsInside(const zCapsule3D *capsule, const zVec3D *point, double margin);

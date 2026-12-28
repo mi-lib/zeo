@@ -167,6 +167,8 @@ static void *_zShape3DSphereXformInv(const void *src, const zFrame3D *f, void *d
   return zSphere3DXformInv( (const zSphere3D*)src, f, (zSphere3D*)dest ); }
 static double _zShape3DSphereClosest(const void *body, const zVec3D *p, zVec3D *cp){
   return zSphere3DClosest( (const zSphere3D*)body, p, cp ); }
+static double _zShape3DSphereSignedClosest(const void *body, const zVec3D *p, zVec3D *cp){
+  return zSphere3DSignedClosest( (const zSphere3D*)body, p, cp ); }
 static double _zShape3DSphereDistFromPoint(const void *body, const zVec3D *p){
   return zSphere3DDistFromPoint( (const zSphere3D*)body, p ); }
 static double _zShape3DSphereSignedDistFromPoint(const void *body, const zVec3D *p){
@@ -201,6 +203,7 @@ zShape3DCom zeo_shape3d_sphere_com = {
   _zShape3DSphereXform,
   _zShape3DSphereXformInv,
   _zShape3DSphereClosest,
+  _zShape3DSphereSignedClosest,
   _zShape3DSphereDistFromPoint,
   _zShape3DSphereSignedDistFromPoint,
   _zShape3DSpherePointIsInside,

@@ -78,35 +78,38 @@ zEllips3D *zEllips3DXformInv(const zEllips3D *src, const zFrame3D *f, zEllips3D 
   return dest;
 }
 
-/* the closest point on the boundary of an axis-aligned ellipsoid, the signed distance from it and
- * the inside check of it. */
-ZEO_ELEM_ELLIPSXD_CLOSEST( 3 )
-ZEO_ELEM_ELLIPSXD_SIGNED_DIST( 3 )
+/* the closest point on the boundary of an axis-aligned ellipsoid and the inside check of it. */
+ZEO_ELEM_ELLIPSXD_SIGNED_CLOSEST( 3 )
 ZEO_ELEM_ELLIPSXD_IS_INSIDE( 3 )
 
-/* the closest point from a 3D point to a 3D ellipsoid. */
+/* the closest point from a 3D point to a 3D ellipsoid.
+ * The inside check precedes, since the iterative computation is not necessary for an inside point. */
 double zEllips3DClosest(const zEllips3D *ellips, const zVec3D *p, zVec3D *cp)
 {
-  zVec3D pl, cl;
-
-  zXform3DInv( &ellips->f, p, &pl );
-  if( zSqr( pl.c.x / zEllips3DRadiusX(ellips) ) + zSqr( pl.c.y / zEllips3DRadiusY(ellips) )
-    + zSqr( pl.c.z / zEllips3DRadiusZ(ellips) ) <= 1 ){ /* inside */
+  if( zEllips3DPointIsInside( ellips, p, 0 ) ){
     zVec3DCopy( p, cp );
     return 0;
   }
-  _zEllips3DClosest( ellips->radius.e, &pl, &cl );
+  return zEllips3DSignedClosest( ellips, p, cp );
+}
+
+/* the signed closest point from a 3D point to a 3D ellipsoid. */
+double zEllips3DSignedClosest(const zEllips3D *ellips, const zVec3D *p, zVec3D *cp)
+{
+  zVec3D pl, cl;
+  double d;
+
+  zXform3DInv( &ellips->f, p, &pl );
+  d = _zEllips3DSignedClosest( ellips->radius.e, &pl, &cl );
   zXform3D( &ellips->f, &cl, cp );
-  return zVec3DDist( p, cp );
+  return d;
 }
 
 /* signed distance from a point to a 3D ellipsoid. */
 double zEllips3DSignedDistFromPoint(const zEllips3D *ellips, const zVec3D *p)
 {
-  zVec3D pl;
-
-  zXform3DInv( &ellips->f, p, &pl );
-  return _zEllips3DSignedDist( ellips->radius.e, &pl );
+  zVec3D cp;
+  return zEllips3DSignedClosest( ellips, p, &cp );
 }
 
 /* distance from a point to a 3D ellipsoid. */
@@ -328,6 +331,8 @@ static void *_zShape3DEllipsXformInv(const void *src, const zFrame3D *f, void *d
   return zEllips3DXformInv( (const zEllips3D*)src, f, (zEllips3D*)dest ); }
 static double _zShape3DEllipsClosest(const void *body, const zVec3D *p, zVec3D *cp){
   return zEllips3DClosest( (const zEllips3D*)body, p, cp ); }
+static double _zShape3DEllipsSignedClosest(const void *body, const zVec3D *p, zVec3D *cp){
+  return zEllips3DSignedClosest( (const zEllips3D*)body, p, cp ); }
 static double _zShape3DEllipsDistFromPoint(const void *body, const zVec3D *p){
   return zEllips3DDistFromPoint( (const zEllips3D*)body, p ); }
 static double _zShape3DEllipsSignedDistFromPoint(const void *body, const zVec3D *p){
@@ -362,6 +367,7 @@ zShape3DCom zeo_shape3d_ellips_com = {
   _zShape3DEllipsXform,
   _zShape3DEllipsXformInv,
   _zShape3DEllipsClosest,
+  _zShape3DEllipsSignedClosest,
   _zShape3DEllipsDistFromPoint,
   _zShape3DEllipsSignedDistFromPoint,
   _zShape3DEllipsPointIsInside,

@@ -460,7 +460,8 @@
  * ********************************************************** */
 
 /* the closest point on the boundary of an axis-aligned ellipse (dim=2) or ellipsoid (dim=3), the
- * center of which is at the origin and the radii of which along the axes are r, to a point y.
+ * center of which is at the origin and the radii of which along the axes are r, to a point y. The signed
+ * distance from y, which is negative if y is inside, is returned.
  * The closest point x satisfies x_i = r_i^2 y_i / ( t + r_i^2 ) for a Lagrange multiplier t, which is
  * the root of S(t) = 1 in t > -rmin^2, where S(t) = sum_i ( r_i y_i / ( t + r_i^2 ) )^2 and rmin is
  * the minimum radius. The root is non-negative if y is outside, and non-positive if y is inside.
@@ -476,8 +477,8 @@
  * If y_i = 0 for every i of the minimum radius, S(t) may be less than one at t = -rmin^2. In this
  * case, the closest point is at t = -rmin^2, where x_i of the minimum radius is determined so that x
  * is on the boundary. */
-#define ZEO_ELEM_ELLIPSXD_CLOSEST(dim) \
-static void _zEllips##dim##DClosest(const double r[], const zVec##dim##D *y, zVec##dim##D *x) \
+#define ZEO_ELEM_ELLIPSXD_SIGNED_CLOSEST(dim) \
+static double _zEllips##dim##DSignedClosest(const double r[], const zVec##dim##D *y, zVec##dim##D *x) \
 { \
   double s, ds, d, u, sum, dsum, q, rmin2, a[dim]; \
   int i, imin, iter; \
@@ -511,20 +512,7 @@ static void _zEllips##dim##DClosest(const double r[], const zVec##dim##D *y, zVe
   } \
   if( s == 0 && y->e[imin] == 0 ) /* the degenerate case */ \
     x->e[imin] = sum < 1 ? sqrt( rmin2 * ( 1 - sum ) ) : 0; \
-}
-
-/* the signed distance from a point y to an axis-aligned ellipse (dim=2) or ellipsoid (dim=3) with
- * radii r, which is negative if y is inside. ZEO_ELEM_ELLIPSXD_CLOSEST(dim) is required. */
-#define ZEO_ELEM_ELLIPSXD_SIGNED_DIST(dim) \
-static double _zEllips##dim##DSignedDist(const double r[], const zVec##dim##D *y) \
-{ \
-  zVec##dim##D x; \
-  double q = 0, d; \
-  int i; \
-\
-  _zEllips##dim##DClosest( r, y, &x ); \
-  for( i=0; i<dim; i++ ) q += zSqr( y->e[i] / r[i] ); \
-  d = zVec##dim##DDist( y, &x ); \
+  d = zVec##dim##DDist( y, x ); \
   return q < 1 ? -d : d; \
 }
 
@@ -535,10 +523,11 @@ static double _zEllips##dim##DSignedDist(const double r[], const zVec##dim##D *y
  * offset, and E scaled by 1+m/rmin includes it, where rmin is the minimum radius. For a negative
  * margin -d, E scaled by 1-d/rmin is inside of the inner parallel body, and E shrunk along the axes by
  * d includes it. These follow from the triangle inequality of the support functions.
- * ZEO_ELEM_ELLIPSXD_SIGNED_DIST(dim) is required. */
+ * ZEO_ELEM_ELLIPSXD_SIGNED_CLOSEST(dim) is required. */
 #define ZEO_ELEM_ELLIPSXD_IS_INSIDE(dim) \
 static bool _zEllips##dim##DIsInside(const double r[], const zVec##dim##D *y, double margin) \
 { \
+  zVec##dim##D x; \
   double q, qm, rmin; \
   int i; \
 \
@@ -559,7 +548,7 @@ static bool _zEllips##dim##DIsInside(const double r[], const zVec##dim##D *y, do
     for( i=0; i<dim; i++ ) qm += zSqr( y->e[i] / ( r[i] + margin ) ); \
     if( qm >= 1 ) return false; \
   } \
-  return _zEllips##dim##DSignedDist( r, y ) < margin; \
+  return _zEllips##dim##DSignedClosest( r, y, &x ) < margin; \
 }
 
 #endif /* __ZEO_ELEMXD_H__ */

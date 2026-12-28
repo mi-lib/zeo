@@ -64,16 +64,24 @@ zSphere3D *zSphere3DXformInv(const zSphere3D *src, const zFrame3D *frame, zSpher
 /* closest point from a point to a sphere. */
 double zSphere3DClosest(const zSphere3D *sphere, const zVec3D *point, zVec3D *closestpoint)
 {
+  double d;
+
+  if( ( d = zSphere3DSignedClosest( sphere, point, closestpoint ) ) > 0 ) return d;
+  zVec3DCopy( point, closestpoint );
+  return 0;
+}
+
+/* signed closest point from a point to a sphere. */
+double zSphere3DSignedClosest(const zSphere3D *sphere, const zVec3D *point, zVec3D *closestpoint)
+{
   zVec3D d;
   double l;
 
   zVec3DSub( point, zSphere3DCenter(sphere), &d );
-  if( ( l = zVec3DNorm(&d) ) <= zSphere3DRadius(sphere) ){
-    zVec3DCopy( point, closestpoint );
-    return 0;
-  }
-  zVec3DMulDRC( &d, zSphere3DRadius(sphere)/l );
-  zVec3DAdd( zSphere3DCenter(sphere), &d, closestpoint );
+  if( ( l = zVec3DNorm( &d ) ) == 0 ) /* all points on the sphere are the closest */
+    zVec3DCat( zSphere3DCenter(sphere), zSphere3DRadius(sphere), ZVEC3DX, closestpoint );
+  else
+    zVec3DCat( zSphere3DCenter(sphere), zSphere3DRadius(sphere)/l, &d, closestpoint );
   return l - zSphere3DRadius(sphere);
 }
 

@@ -364,28 +364,56 @@ zBox3D *zBox3DXformInv(const zBox3D *src, const zFrame3D *frame, zBox3D *dest)
   return dest;
 }
 
+/* the closest point to a 3D box. The point is clamped in the frame of the box, and is outside of it if
+ * it is moved. If the point is inside of the box, the closest point on the boundary and the negative
+ * distance are found only when boundary is true. */
+static double _zBox3DClosest(const zBox3D *box, const zVec3D *p, bool boundary, zVec3D *cp)
+{
+  zVec3D pl;
+  double min, max, e, d;
+  int i, imax = zX;
+
+  zXform3DInv( &box->frame, p, &pl );
+  for( i=zX; i<=zZ; i++ ){
+    min =-0.5 * zBox3DSpan(box,(zAxis)i);
+    max = 0.5 * zBox3DSpan(box,(zAxis)i);
+    cp->e[i] = _zLimit( pl.e[i], min, max );
+  }
+  if( ( d = zVec3DDist( &pl, cp ) ) == 0 ){
+    if( !boundary ){
+      zVec3DCopy( p, cp );
+      return 0;
+    }
+    for( d=-HUGE_VAL, i=zX; i<=zZ; i++ )
+      if( ( e = fabs( pl.e[i] ) - 0.5 * zBox3DSpan(box,(zAxis)i) ) > d ){
+        d = e;
+        imax = i;
+      }
+    max = 0.5 * zBox3DSpan(box,(zAxis)imax);
+    cp->e[imax] = pl.e[imax] < 0 ? -max : max;
+  }
+  zXform3DDRC( &box->frame, cp );
+  return d;
+}
+
 /* the closest point from a 3D point to a 3D box. */
 double zBox3DClosest(const zBox3D *box, const zVec3D *p, zVec3D *cp)
 {
-  zVec3D _p;
-  double min, max;
-  zAxis axis;
+  return _zBox3DClosest( box, p, false, cp );
+}
 
-  zXform3DInv( &box->frame, p, &_p );
-  for( axis=zX; axis<=zZ; axis++ ){
-    min =-0.5 * zBox3DSpan(box,axis);
-    max = 0.5 * zBox3DSpan(box,axis);
-    cp->e[(int)axis] = _zLimit( _p.e[(int)axis], min, max );
-  }
-  zXform3DDRC( &box->frame, cp );
-  return zVec3DDist( p, cp );
+/* the signed closest point from a 3D point to a 3D box. */
+double zBox3DSignedClosest(const zBox3D *box, const zVec3D *p, zVec3D *cp)
+{
+  return _zBox3DClosest( box, p, true, cp );
 }
 
 /* distance from a point to a 3D box. */
 double zBox3DDistFromPoint(const zBox3D *box, const zVec3D *p)
 {
-  zVec3D cp;
-  return zBox3DClosest( box, p, &cp );
+  double d;
+
+  return ( d = zBox3DSignedDistFromPoint( box, p ) ) > 0 ? d : 0;
 }
 
 /* the excesses of the coordinates of a point over a 3D box in its frame. */

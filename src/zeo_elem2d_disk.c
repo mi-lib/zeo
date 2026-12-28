@@ -85,10 +85,8 @@ zEllips2D *zEllips2DCreate(zEllips2D *ellips, const zVec2D *c, double r1, double
   return ellips;
 }
 
-/* the closest point on the boundary of an axis-aligned ellipse, the signed distance from it and the
- * inside check of it. */
-ZEO_ELEM_ELLIPSXD_CLOSEST( 2 )
-ZEO_ELEM_ELLIPSXD_SIGNED_DIST( 2 )
+/* the closest point on the boundary of an axis-aligned ellipse and the inside check of it. */
+ZEO_ELEM_ELLIPSXD_SIGNED_CLOSEST( 2 )
 ZEO_ELEM_ELLIPSXD_IS_INSIDE( 2 )
 
 /* closest point to a 2D point on an ellipse. */
@@ -99,7 +97,7 @@ zVec2D *zEllips2DClosest(const zEllips2D *ellips, const zVec2D *p, zVec2D *cp)
   _zVec2DSub( p, zEllips2DCenter(ellips), &v );
   if( zSqr( v.c.x / zEllips2DRadius(ellips,0) ) + zSqr( v.c.y / zEllips2DRadius(ellips,1) ) <= 1 )
     return zVec2DCopy( p, cp ); /* inside */
-  _zEllips2DClosest( ellips->radius, &v, &vc );
+  _zEllips2DSignedClosest( ellips->radius, &v, &vc );
   _zVec2DAdd( &vc, zEllips2DCenter(ellips), cp );
   return cp;
 }
@@ -107,10 +105,10 @@ zVec2D *zEllips2DClosest(const zEllips2D *ellips, const zVec2D *p, zVec2D *cp)
 /* signed distance from a 2D point to a 2D ellipse. */
 double zEllips2DSignedDistFromPoint(const zEllips2D *ellips, const zVec2D *p)
 {
-  zVec2D v;
+  zVec2D v, vc;
 
   _zVec2DSub( p, zEllips2DCenter(ellips), &v );
-  return _zEllips2DSignedDist( ellips->radius, &v );
+  return _zEllips2DSignedClosest( ellips->radius, &v, &vc );
 }
 
 /* distance from a 2D ellipse to a 2D point. */

@@ -36,6 +36,8 @@ static void *_zShape3DNURBSXformInv(const void *src, const zFrame3D *f, void *de
   return zNURBS3DXformInv( (const zNURBS3D*)src, f, (zNURBS3D*)dest ); }
 static double _zShape3DNURBSClosest(const void *body, const zVec3D *p, zVec3D *cp){
   return zNURBS3DClosest( (const zNURBS3D*)body, p, cp, NULL, NULL ); }
+static double _zShape3DNURBSSignedClosest(const void *body, const zVec3D *p, zVec3D *cp){
+  return zNURBS3DSignedClosest( (const zNURBS3D*)body, p, cp, NULL, NULL ); }
 static double _zShape3DNURBSDistFromPoint(const void *body, const zVec3D *p){
   return zNURBS3DDistFromPoint( (const zNURBS3D*)body, p ); }
 static double _zShape3DNURBSSignedDistFromPoint(const void *body, const zVec3D *p){
@@ -72,6 +74,7 @@ zShape3DCom zeo_shape3d_nurbs_com = {
   _zShape3DNURBSXform,
   _zShape3DNURBSXformInv,
   _zShape3DNURBSClosest,
+  _zShape3DNURBSSignedClosest,
   _zShape3DNURBSDistFromPoint,
   _zShape3DNURBSSignedDistFromPoint,
   _zShape3DNURBSPointIsInside,

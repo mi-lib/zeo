@@ -137,6 +137,8 @@ static void *_zShape3DBoxXformInv(const void *src, const zFrame3D *f, void *dest
   return zBox3DXformInv( (const zBox3D*)src, f, (zBox3D*)dest ); }
 static double _zShape3DBoxClosest(const void *body, const zVec3D *p, zVec3D *cp){
   return zBox3DClosest( (const zBox3D*)body, p, cp ); }
+static double _zShape3DBoxSignedClosest(const void *body, const zVec3D *p, zVec3D *cp){
+  return zBox3DSignedClosest( (const zBox3D*)body, p, cp ); }
 static double _zShape3DBoxDistFromPoint(const void *body, const zVec3D *p){
   return zBox3DDistFromPoint( (const zBox3D*)body, p ); }
 static double _zShape3DBoxSignedDistFromPoint(const void *body, const zVec3D *p){
@@ -171,6 +173,7 @@ zShape3DCom zeo_shape3d_box_com = {
   _zShape3DBoxXform,
   _zShape3DBoxXformInv,
   _zShape3DBoxClosest,
+  _zShape3DBoxSignedClosest,
   _zShape3DBoxDistFromPoint,
   _zShape3DBoxSignedDistFromPoint,
   _zShape3DBoxPointIsInside,

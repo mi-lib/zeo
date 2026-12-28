@@ -24,11 +24,11 @@ void assert_const_box_sphere()
   const zAABox3D &ca = aabox;
   const zAABox2D &ca2d = aabox2d;
   zAssert( C++::zSphere3D (const),
-    zIsTiny( cs.closest( &p, &cp ) - 2 ) && zIsTiny( cs.signedDistanceFromPoint( &p ) - 2 ) && zIsTiny( cs.distanceFromPoint( &p ) - 2 ) &&
+    zIsTiny( cs.closest( &p, &cp ) - 2 ) && zIsTiny( cs.signedClosest( &p, &cp ) - 2 ) && cs.signedClosest( p, &cp ) > 0 && zIsTiny( cs.signedDistanceFromPoint( &p ) - 2 ) && zIsTiny( cs.distanceFromPoint( &p ) - 2 ) &&
     !cs.pointIsInside( &p ) && zIsTiny( cs.volume() - 4*zPI/3 ) && cs.baryInertia( 1, &inertia ) && cs.baryInertiaMass( 1, &inertia ) &&
     cs.xform( ZFRAME3DIDENT, &sphere2 ) && cs.xformInv( ZFRAME3DIDENT, &sphere2 ) );
   zAssert( C++::zBox3D (const),
-    zIsTiny( cb.closest( &p, &cp ) - 2 ) && zIsTiny( cb.signedDistanceFromPoint( &p ) - 2 ) && !cb.pointIsInside( &p ) &&
+    zIsTiny( cb.closest( &p, &cp ) - 2 ) && zIsTiny( cb.signedClosest( &p, &cp ) - 2 ) && cb.signedClosest( p, &cp ) > 0 && zIsTiny( cb.signedDistanceFromPoint( &p ) - 2 ) && !cb.pointIsInside( &p ) &&
     zIsTiny( cb.volume() - 8 ) && zIsTiny( cb.depth() * cb.width() * cb.height() - 8 ) && zIsTiny( cb.span( zX ) - 2 ) &&
     cb.center()->isTol( 0 ) && cb.axis( zX )->isEqual( zVec3D( 1, 0, 0 ) ) && zIsTiny( cb.vert( 0 ).norm() - sqrt(3) ) &&
     cb.toAABox3D() == ca && cb.xform( ZFRAME3DIDENT, &box2 ) );
@@ -54,7 +54,7 @@ void assert_const_poly()
   const zPH3D &c = ph;
   zAssert( C++::zPH3D (const),
     c.numVert() == 8 && c.numFace() == 12 && c.vert( 0 ) == ph.vert( 0 ) && c.face( 1 ) == ph.face( 1 ) && c.faceVert( 1, 2 ) == ph.faceVert( 1, 2 ) &&
-    zIsTiny( c.faceNorm( 0 )->norm() - 1 ) && zIsTiny( c.closest( p, &cp ) - 2 ) && zIsTiny( c.signedDistanceFromPoint( p ) - 2 ) && !c.pointIsInside( p ) &&
+    zIsTiny( c.faceNorm( 0 )->norm() - 1 ) && zIsTiny( c.closest( p, &cp ) - 2 ) && zIsTiny( c.signedClosest( p, &cp ) - 2 ) && c.signedClosest( &p, &cp ) > 0 && zIsTiny( c.signedDistanceFromPoint( p ) - 2 ) && !c.pointIsInside( p ) &&
     zIsTiny( c.volume() - 8 ) && c.barycenter().isTol( zTOL ) && c.aabb().volume() == 8 && c.contigVert( p ) );
 
   pg.alloc( 3, 1 );

@@ -73,6 +73,10 @@ __ZEO_EXPORT zCyl3D *zCyl3DXformInv(const zCyl3D *src, const zFrame3D *frame, zC
  * puts it into \a closestpoint. When \a point is inside of \a cyl, it copies \a point to
  * \a closestpoint.
  *
+ * zCyl3DSignedClosest() calculates the closest point from \a point on the boundary of \a cyl, and puts
+ * it into \a closestpoint, even if \a point is inside of \a cyl. If there are multiple closest points, one of
+ * them is chosen.
+ *
  * zCyl3DDistFromPoint() calculates the distance from \a point to \a cyl.
  *
  * zCyl3DSignedDistFromPoint() calculates the signed distance from a 3D point \a point to a 3D
@@ -84,12 +88,14 @@ __ZEO_EXPORT zCyl3D *zCyl3DXformInv(const zCyl3D *src, const zFrame3D *frame, zC
  * \return
  * zCyl3DClosest() and zCyl3DDistFromPoint() return the distance from \a point to \a cyl,
  * which is zero if \a point is inside of \a cyl.
- * zCyl3DSignedDistFromPoint() returns the signed distance from \a point to \a cyl.
+ * zCyl3DSignedClosest() and zCyl3DSignedDistFromPoint() return the signed distance from \a point
+ * to \a cyl.
  *
  * zCyl3DPointIsInside() returns the true value if \a point is inside of \a cyl, or the false value
  * otherwise.
  */
 __ZEO_EXPORT double zCyl3DClosest(const zCyl3D *cyl, const zVec3D *point, zVec3D *closestpoint);
+__ZEO_EXPORT double zCyl3DSignedClosest(const zCyl3D *cyl, const zVec3D *point, zVec3D *closestpoint);
 __ZEO_EXPORT double zCyl3DDistFromPoint(const zCyl3D *cyl, const zVec3D *point);
 __ZEO_EXPORT double zCyl3DSignedDistFromPoint(const zCyl3D *cyl, const zVec3D *point);
 __ZEO_EXPORT bool zCyl3DPointIsInside(const zCyl3D *cyl, const zVec3D *point, double margin);

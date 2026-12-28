@@ -4,7 +4,7 @@
  * zeo_shape3d - 3D shape
  */
 
-#include <zeo/zeo_shape3d.h>
+#include <zeo/zeo_shape3d_internal.h>
 
 /* initialize a 3D shape. */
 zShape3D *zShape3DInit(zShape3D *shape)
@@ -133,11 +133,46 @@ const zVec3D *zShape3DContigVert(const zShape3D *shape, const zVec3D *point, dou
   return zPH3DContigVert( zShape3DPH(shape), point, distance );
 }
 
+/* cylindrical coordinates of a point about the axis of a solid of revolution. */
+void _zAxisymCoord3DDecompPoint(_zAxisymCoord3D *coord, const zVec3D *bottom, const zVec3D *top, const zVec3D *point)
+{
+  zVec3D v;
+
+  _zVec3DSub( top, bottom, &coord->axis );
+  coord->l = zVec3DNormalizeDRC( &coord->axis, 0 );
+  _zVec3DSub( point, bottom, &v );
+  coord->d = _zVec3DInnerProd( &coord->axis, &v );
+  _zVec3DCat( &v, -coord->d, &coord->axis, &coord->radvec );
+  coord->r = _zVec3DNorm( &coord->radvec );
+}
+
+/* move a point in the radial and the axial directions of a solid of revolution.
+ * The radial component vector of a point close to the axis consists of the rounding error, and is not
+ * necessarily perpendicular to the axis. */
+zVec3D *_zAxisymCoord3DMovePoint(const _zAxisymCoord3D *coord, const zVec3D *point, double dr, double dd, zVec3D *moved)
+{
+  zVec3D s;
+
+  zVec3DCat( point, dd, &coord->axis, moved );
+  if( dr == 0 ) return moved;
+  if( coord->r > zTOL * ( coord->l + fabs( coord->d ) ) )
+    return zVec3DCatDRC( moved, dr / coord->r, &coord->radvec );
+  zVec3DOrthonormal( &coord->axis, &s );
+  return zVec3DCatDRC( moved, dr, &s );
+}
+
 /* closest point to a 3D shape. */
 double zShape3DClosest(const zShape3D *shape, const zVec3D *point, zVec3D *closestpoint)
 {
   if( _zShape3DIsEmpty( shape ) ) return HUGE_VAL;
   return shape->com->_closest( shape->body, point, closestpoint );
+}
+
+/* signed closest point to a 3D shape. */
+double zShape3DSignedClosest(const zShape3D *shape, const zVec3D *point, zVec3D *closestpoint)
+{
+  if( _zShape3DIsEmpty( shape ) ) return HUGE_VAL;
+  return shape->com->_signedclosest( shape->body, point, closestpoint );
 }
 
 /* distance from a point to a 3D shape. */

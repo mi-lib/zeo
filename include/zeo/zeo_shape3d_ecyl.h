@@ -67,6 +67,9 @@ __ZEO_EXPORT zECyl3D *zECyl3DXformInv(const zECyl3D *src, const zFrame3D *frame,
 
 /*! \brief the closest point to a 3D elliptic cylinder. */
 __ZEO_EXPORT double zECyl3DClosest(const zECyl3D *cyl, const zVec3D *point, zVec3D *closestpoint);
+/*! \brief the closest point on the boundary of a 3D elliptic cylinder, even if the point is inside of it.
+ * The signed distance is returned. If there are multiple closest points, one of them is chosen. */
+__ZEO_EXPORT double zECyl3DSignedClosest(const zECyl3D *cyl, const zVec3D *point, zVec3D *closestpoint);
 /*! \brief signed distance from a point to a 3D elliptic cylinder, which is negative if the point is
  * inside of it. */
 __ZEO_EXPORT double zECyl3DSignedDistFromPoint(const zECyl3D *cyl, const zVec3D *point);

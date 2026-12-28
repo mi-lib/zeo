@@ -4,7 +4,7 @@
  * zeo_shape3d_cyl - 3D shapes: cylinder.
  */
 
-#include <zeo/zeo_shape3d.h>
+#include <zeo/zeo_shape3d_internal.h>
 
 /* create a 3D cylinder. */
 zCyl3D *zCyl3DCreate(zCyl3D *cyl, const zVec3D *center1, const zVec3D *center2, double radius, int div)
@@ -62,92 +62,75 @@ zCyl3D *zCyl3DXformInv(const zCyl3D *src, const zFrame3D *frame, zCyl3D *dest)
   return dest;
 }
 
-static void _zCyl3DClosestPrep(const zCyl3D *cyl, const zVec3D *point, zVec3D *axis, zVec3D *v, double *l, double *r, double *d)
+/* the closest point to a 3D cylinder. The point is clamped in the radial and the axial directions, and is
+ * outside of the cylinder if it is moved. If the point is inside of the cylinder, the closest point on
+ * the boundary and the negative distance are found only when boundary is true. */
+static double _zCyl3DClosest(const zCyl3D *cyl, const zVec3D *point, bool boundary, zVec3D *closestpoint)
 {
-  zCyl3DAxis( cyl, axis );
-  _zVec3DSub( point, zCyl3DCenter(cyl,0), v );
-  *l = zVec3DNormalizeDRC( axis, 0 );
-  *r = zVec3DOuterProdNorm( v, axis );
-  *d = zVec3DInnerProd( axis, v ) ;
+  _zAxisymCoord3D coord;
+  double er, ed, dr, dd, d;
+
+  _zAxisymCoord3DDecompPoint( &coord, zCyl3DCenter(cyl,0), zCyl3DCenter(cyl,1), point );
+  er = coord.r - zCyl3DRadius(cyl);
+  dr = er > 0 ? -er : 0;
+  dd = _zLimit( coord.d, 0, coord.l ) - coord.d;
+  if( dr == 0 && dd == 0 ){
+    if( !boundary ){
+      zVec3DCopy( point, closestpoint );
+      return 0;
+    }
+    ed = _zMax( -coord.d, coord.d - coord.l );
+    if( er > ed ){ /* the side face is the closest */
+      dr = -er;
+      d = er;
+    } else{
+      dd = coord.d < 0.5 * coord.l ? -coord.d : coord.l - coord.d;
+      d = ed;
+    }
+  } else
+    d = sqrt( dr*dr + dd*dd );
+  _zAxisymCoord3DMovePoint( &coord, point, dr, dd, closestpoint );
+  return d;
 }
 
 /* the closest point to a 3D cylinder. */
 double zCyl3DClosest(const zCyl3D *cyl, const zVec3D *point, zVec3D *closestpoint)
 {
-  zVec3D axis, v, cr;
-  const zVec3D *c;
-  double l, r, d;
+  return _zCyl3DClosest( cyl, point, false, closestpoint );
+}
 
-  _zCyl3DClosestPrep( cyl, point, &axis, &v, &l, &r, &d );
-
-  if( d >= 0 && d <= l ){
-    if( r <= zCyl3DRadius(cyl) ){
-      zVec3DCopy( point, closestpoint );
-      return 0;
-    }
-    zVec3DMul( &axis, d, &cr );
-    zVec3DSubDRC( &v, &cr );
-    zVec3DCat( point, -(r-zCyl3DRadius(cyl))/zVec3DNorm(&v), &v, closestpoint );
-    return r - zCyl3DRadius(cyl);
-  }
-  if( d > l ){
-    d -= l;
-    c = zCyl3DCenter(cyl,1);
-  } else
-    c = zCyl3DCenter(cyl,0);
-
-  zVec3DCat( point, -d, &axis, closestpoint ); /* d is the signed axial distance from the end */
-  if( r <= zCyl3DRadius(cyl) ) return fabs( d );
-  zVec3DSub( closestpoint, c, &cr );
-  zVec3DCat( c, zCyl3DRadius(cyl)/r, &cr, closestpoint );
-  return sqrt( zSqr( r - zCyl3DRadius(cyl) ) + zSqr(d) );
+/* the signed closest point to a 3D cylinder. */
+double zCyl3DSignedClosest(const zCyl3D *cyl, const zVec3D *point, zVec3D *closestpoint)
+{
+  return _zCyl3DClosest( cyl, point, true, closestpoint );
 }
 
 /* distance from a point to a 3D cylinder. */
 double zCyl3DDistFromPoint(const zCyl3D *cyl, const zVec3D *point)
 {
-  zVec3D axis, v;
-  double l, r, d;
+  double d;
 
-  _zCyl3DClosestPrep( cyl, point, &axis, &v, &l, &r, &d );
-  if( d >= 0 && d <= l )
-    return r <= zCyl3DRadius(cyl) ? 0 : r - zCyl3DRadius(cyl);
-  if( d > l ) d -= l;
-  return r <= zCyl3DRadius(cyl) ?
-    fabs( d ) : sqrt( zSqr( r - zCyl3DRadius(cyl) ) + zSqr(d) );
+  return ( d = zCyl3DSignedDistFromPoint( cyl, point ) ) > 0 ? d : 0;
 }
 
-/* the radial and axial excesses of a point over a 3D cylinder. The signed distance is the maximum of
- * them if both of them are non-positive, and the norm of the positive excesses otherwise. */
-static void _zCyl3DExcess(const zCyl3D *cyl, const zVec3D *point, double *r, double *d)
-{
-  zVec3D axis, v;
-  double l;
-
-  _zCyl3DClosestPrep( cyl, point, &axis, &v, &l, r, d );
-  *r -= zCyl3DRadius(cyl);
-  *d = _zMax( -*d, *d - l );
-}
-
-/* signed distance from a point to a 3D cylinder. */
+/* signed distance from a point to a 3D cylinder. It is the maximum of the excesses of the radial and the
+ * axial coordinates if both of them are non-positive, and the norm of the positive ones otherwise. */
 double zCyl3DSignedDistFromPoint(const zCyl3D *cyl, const zVec3D *point)
 {
-  double r, d;
+  _zAxisymCoord3D coord;
+  double er, ed;
 
-  _zCyl3DExcess( cyl, point, &r, &d );
-  if( r <= 0 && d <= 0 ) return _zMax( r, d );
-  return sqrt( zSqr( _zMax( r, 0 ) ) + zSqr( _zMax( d, 0 ) ) );
+  _zAxisymCoord3DDecompPoint( &coord, zCyl3DCenter(cyl,0), zCyl3DCenter(cyl,1), point );
+  er = coord.r - zCyl3DRadius(cyl);
+  ed = _zMax( -coord.d, coord.d - coord.l );
+  if( er <= 0 && ed <= 0 ) return _zMax( er, ed );
+  return sqrt( zSqr( _zMax( er, 0 ) ) + zSqr( _zMax( ed, 0 ) ) );
 }
 
 /* check if a point is inside of a cylinder. */
 bool zCyl3DPointIsInside(const zCyl3D *cyl, const zVec3D *point, double margin)
 {
-  double r, d;
-
-  _zCyl3DExcess( cyl, point, &r, &d );
-  if( r >= margin || d >= margin ) return false;
-  if( r <= 0 && d <= 0 ) return _zMax( r, d ) < margin;
-  return zSqr( _zMax( r, 0 ) ) + zSqr( _zMax( d, 0 ) ) < margin * margin;
+  return zCyl3DSignedDistFromPoint( cyl, point ) < margin;
 }
 
 /* height of a 3D cylinder. */
@@ -306,6 +289,8 @@ static void *_zShape3DCylXformInv(const void *src, const zFrame3D *f, void *dest
   return zCyl3DXformInv( (const zCyl3D*)src, f, (zCyl3D*)dest ); }
 static double _zShape3DCylClosest(const void *body, const zVec3D *p, zVec3D *cp){
   return zCyl3DClosest( (const zCyl3D*)body, p, cp ); }
+static double _zShape3DCylSignedClosest(const void *body, const zVec3D *p, zVec3D *cp){
+  return zCyl3DSignedClosest( (const zCyl3D*)body, p, cp ); }
 static double _zShape3DCylDistFromPoint(const void *body, const zVec3D *p){
   return zCyl3DDistFromPoint( (const zCyl3D*)body, p ); }
 static double _zShape3DCylSignedDistFromPoint(const void *body, const zVec3D *p){
@@ -340,6 +325,7 @@ zShape3DCom zeo_shape3d_cyl_com = {
   _zShape3DCylXform,
   _zShape3DCylXformInv,
   _zShape3DCylClosest,
+  _zShape3DCylSignedClosest,
   _zShape3DCylDistFromPoint,
   _zShape3DCylSignedDistFromPoint,
   _zShape3DCylPointIsInside,

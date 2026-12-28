@@ -159,6 +159,7 @@ void assert_const_methods(void)
   ph.createBox( { 0, 0, 0 }, 2, 2, 2 );
   const zShape3D &box = ph;
   zAssert( C++::zShape3D (const methods), box.closest( p, &cp ) == 2 && cp.c.x == 1 && box.distanceFromPoint( &p ) == 2 &&
+    box.signedClosest( { 0.5, 0, 0 }, &cp ) == -0.5 && cp.c.x == 1 && box.signedClosest( &p, &cp ) == 2 &&
     box.signedDistanceFromPoint( { 0, 0, 0 } ) == -1 && box.pointIsInside( { 0, 0, 0 } ) && !box.pointIsInside( p ) && box.volume() == 8 &&
     zVec3DIsTiny( box.barycenter( &cp ) ) && box.inertia( 1, &inertia ) == &inertia && zEqual( box.inertiaMass( 8 ).c.xx, inertia.c.xx, zTOL ) &&
     zEqual( box.baryInertia( 1 ).c.xx, box.baryInertiaMass( 8 ).c.xx, zTOL ) );
@@ -173,7 +174,7 @@ void assert_empty(void)
   zMat3D i;
 
   zAssert( C++::zShape3D (empty shape), shape.closest( p, &cp ) == HUGE_VAL && shape.distanceFromPoint( p ) == HUGE_VAL &&
-    shape.signedDistanceFromPoint( p ) == HUGE_VAL && !shape.pointIsInside( p ) && !shape.contigVert( p ) &&
+    shape.signedClosest( p, &cp ) == HUGE_VAL && shape.signedDistanceFromPoint( p ) == HUGE_VAL && !shape.pointIsInside( p ) && !shape.contigVert( p ) &&
     shape.volume() == 0 && !shape.barycenter( &cp ) && !shape.inertia( 1, &i ) && !shape.inertiaMass( 1, &i ) &&
     !shape.baryInertia( 1, &i ) && !shape.baryInertiaMass( 1, &i ) );
 }

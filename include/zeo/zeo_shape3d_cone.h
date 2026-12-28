@@ -74,6 +74,10 @@ __ZEO_EXPORT zCone3D *zCone3DXformInv(const zCone3D *src, const zFrame3D *frame,
  * puts it into \a closestpoint. When \a point is inside of \a cone, it copies \a point to
  * \a closestpoint.
  *
+ * zCone3DSignedClosest() calculates the closest point from \a point on the boundary of \a cone, and puts
+ * it into \a closestpoint, even if \a point is inside of \a cone. If there are multiple closest points, one of
+ * them is chosen.
+ *
  * zCone3DDistFromPoint() calculates the distance from \a point to \a cone.
  *
  * zCone3DSignedDistFromPoint() calculates the signed distance from a 3D point \a point to a 3D
@@ -85,12 +89,14 @@ __ZEO_EXPORT zCone3D *zCone3DXformInv(const zCone3D *src, const zFrame3D *frame,
  * \return
  * zCone3DClosest() and zCone3DDistFromPoint() return the distance from \a point to \a cone,
  * which is zero if \a point is inside of \a cone.
- * zCone3DSignedDistFromPoint() returns the signed distance from \a point to \a cone.
+ * zCone3DSignedClosest() and zCone3DSignedDistFromPoint() return the signed distance from \a point
+ * to \a cone.
  *
  * zCone3DPointIsInside() returns the true value if \a point is inside of \a cone, or the false value
  * otherwise.
  */
 __ZEO_EXPORT double zCone3DClosest(const zCone3D *cone, const zVec3D *point, zVec3D *closestpoint);
+__ZEO_EXPORT double zCone3DSignedClosest(const zCone3D *cone, const zVec3D *point, zVec3D *closestpoint);
 __ZEO_EXPORT double zCone3DDistFromPoint(const zCone3D *cone, const zVec3D *point);
 __ZEO_EXPORT double zCone3DSignedDistFromPoint(const zCone3D *cone, const zVec3D *point);
 __ZEO_EXPORT bool zCone3DPointIsInside(const zCone3D *cone, const zVec3D *point, double margin);

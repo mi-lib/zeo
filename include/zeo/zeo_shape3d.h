@@ -24,6 +24,7 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zShape3DCom ){
   void *(* _xform)(const void*,const zFrame3D*,void*);
   void *(* _xforminv)(const void*,const zFrame3D*,void*);
   double (* _closest)(const void*,const zVec3D*,zVec3D*);
+  double (* _signedclosest)(const void*,const zVec3D*,zVec3D*);
   double (* _distfrompoint)(const void*,const zVec3D*);
   double (* _signeddistfrompoint)(const void*,const zVec3D*);
   bool (* _pointisinside)(const void*,const zVec3D*,double);
@@ -72,6 +73,8 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zShape3D ){
   const zVec3D *contigVert(const zVec3D &point, double *distance = NULL) const;
   double closest(const zVec3D *point, zVec3D *closestpoint) const;
   double closest(const zVec3D &point, zVec3D *closestpoint) const;
+  double signedClosest(const zVec3D *point, zVec3D *closestpoint) const;
+  double signedClosest(const zVec3D &point, zVec3D *closestpoint) const;
   double distanceFromPoint(const zVec3D *point) const;
   double distanceFromPoint(const zVec3D &point) const;
   double signedDistanceFromPoint(const zVec3D *point) const;
@@ -178,6 +181,9 @@ __ZEO_EXPORT const zVec3D *zShape3DContigVert(const zShape3D *shape, const zVec3
  *
  * zShape3DClosest() finds the closest point from a point \a point on a shape \a shape, and puts it
  * into \a closestpoint. If \a point is inside of \a shape, \a point itself is the closest point.
+ * zShape3DSignedClosest() finds the closest point from \a point on the boundary of \a shape, and puts it
+ * into \a closestpoint, even if \a point is inside of \a shape. If there are multiple closest points, one
+ * of them is chosen.
  * zShape3DDistFromPoint() computes the distance from \a point to \a shape.
  * zShape3DSignedDistFromPoint() computes the signed distance from \a point to \a shape, which is
  * negative if \a point is inside of \a shape.
@@ -188,16 +194,19 @@ __ZEO_EXPORT const zVec3D *zShape3DContigVert(const zShape3D *shape, const zVec3
  * \return
  * zShape3DClosest() and zShape3DDistFromPoint() return the distance from \a point to \a shape, which
  * is zero if \a point is inside of \a shape.
- * zShape3DSignedDistFromPoint() returns the signed distance from \a point to \a shape.
+ * zShape3DSignedClosest() and zShape3DSignedDistFromPoint() return the signed distance from \a point to \a shape.
  * zShape3DPointIsInside() returns the true value if \a p is inside of \a shape, or the false value otherwise.
  * If \a shape is empty, the distance is HUGE_VAL, \a closestpoint is not updated, and no point is inside.
  * \notes
- * For a NURBS surface, the sign of the distance is determined by the normal vector at the closest
+ * Since a NURBS surface is not necessarily closed, zShape3DClosest() and zShape3DSignedClosest() are
+ * identical for it. Both of them find the closest point on the surface and return the non-negative distance.
+ * The sign of zShape3DSignedDistFromPoint() for a NURBS surface is determined by the normal vector at the closest
  * point (see zNURBS3DSignedDistFromPoint()).
  * \sa
  * zPH3DPointIsInside
  */
 __ZEO_EXPORT double zShape3DClosest(const zShape3D *shape, const zVec3D *point, zVec3D *closestpoint);
+__ZEO_EXPORT double zShape3DSignedClosest(const zShape3D *shape, const zVec3D *point, zVec3D *closestpoint);
 __ZEO_EXPORT double zShape3DDistFromPoint(const zShape3D *shape, const zVec3D *point);
 __ZEO_EXPORT double zShape3DSignedDistFromPoint(const zShape3D *shape, const zVec3D *point);
 __ZEO_EXPORT bool zShape3DPointIsInside(const zShape3D *shape, const zVec3D *point, double margin);
@@ -417,6 +426,8 @@ inline const zVec3D *zShape3D::contigVert(const zVec3D *point, double *distance)
 inline const zVec3D *zShape3D::contigVert(const zVec3D &point, double *distance) const { return zShape3DContigVert( this, &point, distance ); }
 inline double zShape3D::closest(const zVec3D *point, zVec3D *closestpoint) const { return zShape3DClosest( this, point, closestpoint ); }
 inline double zShape3D::closest(const zVec3D &point, zVec3D *closestpoint) const { return zShape3DClosest( this, &point, closestpoint ); }
+inline double zShape3D::signedClosest(const zVec3D *point, zVec3D *closestpoint) const { return zShape3DSignedClosest( this, point, closestpoint ); }
+inline double zShape3D::signedClosest(const zVec3D &point, zVec3D *closestpoint) const { return zShape3DSignedClosest( this, &point, closestpoint ); }
 inline double zShape3D::distanceFromPoint(const zVec3D *point) const { return zShape3DDistFromPoint( this, point ); }
 inline double zShape3D::distanceFromPoint(const zVec3D &point) const { return zShape3DDistFromPoint( this, &point ); }
 inline double zShape3D::signedDistanceFromPoint(const zVec3D *point) const { return zShape3DSignedDistFromPoint( this, point ); }

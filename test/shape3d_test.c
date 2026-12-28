@@ -178,6 +178,7 @@ void assert_shape_empty(void)
   zShape3DInit( &empty );
   zShape3DInit( &shape );
   result = zShape3DClosest( &empty, &p, &cp ) == HUGE_VAL && zShape3DDistFromPoint( &empty, &p ) == HUGE_VAL &&
+    zShape3DSignedClosest( &empty, &p, &cp ) == HUGE_VAL &&
     zShape3DSignedDistFromPoint( &empty, &p ) == HUGE_VAL && !zShape3DPointIsInside( &empty, &p, 0 ) &&
     zShape3DVolume( &empty ) == 0 && !zShape3DBarycenter( &empty, &cp ) && !zShape3DInertia( &empty, 1, &inertia );
   zEchoOff();

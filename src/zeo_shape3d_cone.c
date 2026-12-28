@@ -4,7 +4,7 @@
  * zeo_shape3d_cone - 3D shapes: cone.
  */
 
-#include <zeo/zeo_shape3d.h>
+#include <zeo/zeo_shape3d_internal.h>
 
 /* create a 3D cone. */
 zCone3D *zCone3DCreate(zCone3D *cone, const zVec3D *center, const zVec3D *vert, double radius, int div)
@@ -61,96 +61,90 @@ zCone3D *zCone3DXformInv(const zCone3D *src, const zFrame3D *frame, zCone3D *des
   return dest;
 }
 
+/* compute the cylindrical coordinates of a point about the axis of a 3D cone, and check if the point is
+ * inside of the cone. */
+static bool _zCone3DDecompPoint(const zCone3D *cone, const zVec3D *point, _zAxisymCoord3D *coord)
+{
+  _zAxisymCoord3DDecompPoint( coord, zCone3DCenter(cone), zCone3DVert(cone), point );
+  return coord->d >= 0 &&
+    coord->d * zCone3DRadius(cone) + coord->r * coord->l <= coord->l * zCone3DRadius(cone);
+}
+
+/* displacement from a point to the closest point on the boundary of a 3D cone in the radial and the
+ * axial directions. It returns the distance, which is not signed.
+ * It is computed on the half plane which contains the axis and the point, where the section of the
+ * cone is a triangle and its boundary consists of the base and the slant edges. */
+static double _zCone3DBoundaryDisplacement(const zCone3D *cone, const _zAxisymCoord3D *coord, double *dr, double *dd)
+{
+  double l, r, d, rr, l2, t, rs, ds, dist2, dist2_slant;
+
+  l = coord->l;
+  r = coord->r;
+  d = coord->d;
+  rr = zCone3DRadius(cone);
+  /* the base edge */
+  *dr = r <= rr ? 0 : rr - r;
+  *dd = -d;
+  dist2 = zSqr(*dr) + d*d;
+  /* the slant edge from (0,rr) to (l,0) */
+  t = ( l2 = l*l + rr*rr ) > 0 ? zLimit( ( d*l - (r-rr)*rr ) / l2, 0, 1 ) : 0;
+  rs = ( 1 - t ) * rr - r;
+  ds = t * l - d;
+  if( ( dist2_slant = rs*rs + ds*ds ) < dist2 ){
+    *dr = rs;
+    *dd = ds;
+    dist2 = dist2_slant;
+  }
+  return sqrt( dist2 );
+}
+
+/* the closest point to a 3D cone. If the point is inside of the cone, the closest point on the boundary
+ * and the negative distance are found only when boundary is true. */
+static double _zCone3DClosest(const zCone3D *cone, const zVec3D *point, bool boundary, zVec3D *closestpoint)
+{
+  _zAxisymCoord3D coord;
+  double d, dr, dd;
+  bool is_inside;
+
+  if( ( is_inside = _zCone3DDecompPoint( cone, point, &coord ) ) && !boundary ){
+    zVec3DCopy( point, closestpoint );
+    return 0;
+  }
+  d = _zCone3DBoundaryDisplacement( cone, &coord, &dr, &dd );
+  _zAxisymCoord3DMovePoint( &coord, point, dr, dd, closestpoint );
+  return is_inside ? -d : d;
+}
+
 /* the closest point to a 3D cone. */
 double zCone3DClosest(const zCone3D *cone, const zVec3D *point, zVec3D *closestpoint)
 {
-  zVec3D axis, v, s, g;
-  double l, r, d;
+  return _zCone3DClosest( cone, point, false, closestpoint );
+}
 
-  zCone3DAxis( cone, &axis );
-  l = zVec3DNormalizeDRC( &axis, 0 );
-  zVec3DSub( point, zCone3DCenter(cone), &v );
-  d = zVec3DInnerProd( &axis, &v );
-  zVec3DCat( &v, -d, &axis, &s );
-  r = zVec3DNormalizeDRC( &s, 0 );
-  if( d < 0 ){
-    if( r < zCone3DRadius(cone) ){
-      zVec3DCat( point, -d, &axis, closestpoint );
-      return -d;
-    }
-  } else{
-    if( r < l*(d-l)/zCone3DRadius(cone) ){
-      zVec3DCopy( zCone3DVert(cone), closestpoint );
-      return sqrt( zSqr(d-l) + r*r );
-    }
-    if( d/l + r/zCone3DRadius(cone) <= 1 ){
-      zVec3DCopy( point, closestpoint );
-      return 0;
-    }
-    if( r <= l*d/zCone3DRadius(cone) + zCone3DRadius(cone) ){
-      zVec3DMul( &s, zCone3DRadius(cone), &g );
-      zVec3DCatDRC( &g, -l, &axis );
-      zVec3DNormalizeDRC( &g, 0 );
-      zVec3DSub( point, zCone3DVert(cone), &v );
-      zVec3DCat( zCone3DVert(cone), zVec3DInnerProd(&v,&g), &g, closestpoint );
-      return zVec3DDist( point, closestpoint );
-    }
-  }
-  zVec3DCat( zCone3DCenter(cone), zCone3DRadius(cone), &s, closestpoint );
-  return sqrt( d*d + zSqr(r-zCone3DRadius(cone)) );
+/* the signed closest point to a 3D cone. */
+double zCone3DSignedClosest(const zCone3D *cone, const zVec3D *point, zVec3D *closestpoint)
+{
+  return _zCone3DClosest( cone, point, true, closestpoint );
 }
 
 /* distance from a point to a 3D cone. */
 double zCone3DDistFromPoint(const zCone3D *cone, const zVec3D *point)
 {
-  zVec3D axis, v, s, g;
-  double l, r, d;
+  double d;
 
-  zCone3DAxis( cone, &axis );
-  l = zVec3DNormalizeDRC( &axis, 0 );
-  zVec3DSub( point, zCone3DCenter(cone), &v );
-  d = zVec3DInnerProd( &axis, &v );
-  zVec3DCat( &v, -d, &axis, &s );
-  r = zVec3DNormalizeDRC( &s, 0 );
-  if( d < 0 ){
-    if( r < zCone3DRadius(cone) ) return -d;
-  } else{
-    if( r < l*(d-l)/zCone3DRadius(cone) )
-      return sqrt( zSqr(d-l) + r*r );
-    if( d/l + r/zCone3DRadius(cone) <= 1 )
-      return 0;
-    if( r <= l*d/zCone3DRadius(cone) + zCone3DRadius(cone) ){
-      zVec3DMul( &s, zCone3DRadius(cone), &g );
-      zVec3DCatDRC( &g, -l, &axis );
-      zVec3DNormalizeDRC( &g, 0 );
-      zVec3DSub( point, zCone3DVert(cone), &v );
-      return zVec3DOuterProdNorm( &v, &g );
-    }
-  }
-  return sqrt( d*d + zSqr(r-zCone3DRadius(cone)) );
+  return ( d = zCone3DSignedDistFromPoint( cone, point ) ) > 0 ? d : 0;
 }
 
-/* signed distance from a point to a cone.
- * It is computed on the half plane which contains the axis and the point, where the section of the
- * cone is a triangle and its boundary consists of the base and the slant edges. */
+/* signed distance from a point to a 3D cone. */
 double zCone3DSignedDistFromPoint(const zCone3D *cone, const zVec3D *point)
 {
-  zVec3D axis, v;
-  double l, r, d, rr, l2, t, db, ds;
+  _zAxisymCoord3D coord;
+  double d, dr, dd;
+  bool is_inside;
 
-  zCone3DAxis( cone, &axis );
-  l = zVec3DNormalizeDRC( &axis, 0 );
-  zVec3DSub( point, zCone3DCenter(cone), &v );
-  d = zVec3DInnerProd( &axis, &v ); /* axial coordinate from the base */
-  r = zVec3DOuterProdNorm( &axis, &v ); /* radial coordinate */
-  rr = zCone3DRadius(cone);
-  /* distance from the base edge */
-  db = r <= rr ? fabs( d ) : sqrt( d*d + zSqr(r-rr) );
-  /* distance from the slant edge from (0,rr) to (l,0) */
-  t = ( l2 = l*l + rr*rr ) > 0 ? zLimit( ( d*l - (r-rr)*rr ) / l2, 0, 1 ) : 0;
-  ds = sqrt( zSqr( d - t*l ) + zSqr( r - rr + t*rr ) );
-  return d >= 0 && d*rr + r*l <= l*rr ? /* inside */
-    -_zMin( db, ds ) : _zMin( db, ds );
+  is_inside = _zCone3DDecompPoint( cone, point, &coord );
+  d = _zCone3DBoundaryDisplacement( cone, &coord, &dr, &dd );
+  return is_inside ? -d : d;
 }
 
 /* check if a point is inside of a cone. */
@@ -321,6 +315,8 @@ static void *_zShape3DConeXformInv(const void *src, const zFrame3D *f, void *des
   return zCone3DXformInv( (const zCone3D*)src, f, (zCone3D*)dest ); }
 static double _zShape3DConeClosest(const void *body, const zVec3D *p, zVec3D *cp){
   return zCone3DClosest( (const zCone3D*)body, p, cp ); }
+static double _zShape3DConeSignedClosest(const void *body, const zVec3D *p, zVec3D *cp){
+  return zCone3DSignedClosest( (const zCone3D*)body, p, cp ); }
 static double _zShape3DConeDistFromPoint(const void *body, const zVec3D *p){
   return zCone3DDistFromPoint( (const zCone3D*)body, p ); }
 static double _zShape3DConeSignedDistFromPoint(const void *body, const zVec3D *p){
@@ -355,6 +351,7 @@ zShape3DCom zeo_shape3d_cone_com = {
   _zShape3DConeXform,
   _zShape3DConeXformInv,
   _zShape3DConeClosest,
+  _zShape3DConeSignedClosest,
   _zShape3DConeDistFromPoint,
   _zShape3DConeSignedDistFromPoint,
   _zShape3DConePointIsInside,

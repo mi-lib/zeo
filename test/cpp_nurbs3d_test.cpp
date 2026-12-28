@@ -112,8 +112,9 @@ void assert_geometry(void)
   result = result && nurbs.vecTan( 0.1, 0.3, &p, &q, &cp ) == &p && zVec3DDist( &t1, &q ) < zTOL && zVec3DDist( &t2, &cp ) < zTOL;
   zAssert( C++::zNURBS3D::vecTSpace + vecNorm + vecTan, result );
   result = fabs( nurbs.closest( out, &cp, &u, &v ) - 2 ) < 1.0e-6 && zVec3DDist( &cp, &cp_ans ) < 1.0e-6 &&
-    nurbs.vec( u, v, &p ) && zVec3DDist( &p, &cp ) < zTOL && fabs( nurbs.closest( &out, &cp ) - 2 ) < 1.0e-6;
-  zAssert( C++::zNURBS3D::closest, result );
+    nurbs.vec( u, v, &p ) && zVec3DDist( &p, &cp ) < zTOL && fabs( nurbs.closest( &out, &cp ) - 2 ) < 1.0e-6 &&
+    nurbs.signedClosest( in, &cp ) == nurbs.closest( in, &p ) && nurbs.signedClosest( &in, &cp, &u, &v ) > 0 && zVec3DEqual( &cp, &p );
+  zAssert( C++::zNURBS3D::closest + signedClosest, result );
   zAssert( C++::zNURBS3D (distance), fabs( nurbs.distanceFromPoint( in ) - 0.5 ) < 1.0e-6 && nurbs.distanceFromPoint( &in ) == nurbs.distanceFromPoint( in ) &&
     fabs( nurbs.signedDistanceFromPoint( in ) + 0.5 ) < 1.0e-6 && nurbs.signedDistanceFromPoint( &out ) > 0 &&
     nurbs.pointIsInside( in ) && !nurbs.pointIsInside( &out ) && nurbs.pointIsInside( out, 2.1 ) );

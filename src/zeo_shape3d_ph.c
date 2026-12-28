@@ -236,6 +236,8 @@ static void *_zShape3DPHXformInv(const void *src, const zFrame3D *f, void *dest)
   return zPH3DXformInv( (const zPH3D*)src, f, (zPH3D*)dest ); }
 static double _zShape3DPHClosest(const void *body, const zVec3D *p, zVec3D *cp){
   return zPH3DClosest( (const zPH3D*)body, p, cp ); }
+static double _zShape3DPHSignedClosest(const void *body, const zVec3D *p, zVec3D *cp){
+  return zPH3DSignedClosest( (const zPH3D*)body, p, cp ); }
 static double _zShape3DPHDistFromPoint(const void *body, const zVec3D *p){
   return zPH3DDistFromPoint( (const zPH3D*)body, p ); }
 static double _zShape3DPHSignedDistFromPoint(const void *body, const zVec3D *p){
@@ -269,6 +271,7 @@ zShape3DCom zeo_shape3d_ph_com = {
   _zShape3DPHXform,
   _zShape3DPHXformInv,
   _zShape3DPHClosest,
+  _zShape3DPHSignedClosest,
   _zShape3DPHDistFromPoint,
   _zShape3DPHSignedDistFromPoint,
   _zShape3DPHPointIsInside,

@@ -261,6 +261,8 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zBox3D ){
   zBox3D *xformInv(const zFrame3D &frame, zBox3D &dest) const;
   double closest(const zVec3D *point, zVec3D *closestpoint) const;
   double closest(const zVec3D &point, zVec3D *closestpoint) const;
+  double signedClosest(const zVec3D *point, zVec3D *closestpoint) const;
+  double signedClosest(const zVec3D &point, zVec3D *closestpoint) const;
   double distanceFromPoint(const zVec3D *point) const;
   double distanceFromPoint(const zVec3D &point) const;
   double signedDistanceFromPoint(const zVec3D *point) const;
@@ -332,6 +334,10 @@ __ZEO_EXPORT zBox3D *zBox3DXformInv(const zBox3D *src, const zFrame3D *frame, zB
  * zBox3DClosest() calculates the closest point from a 3D point \a p to a box \a box, and puts it into
  * \a cp. When \a p is inside of \a box, it copies \a p to \a cp.
  *
+ * zBox3DSignedClosest() calculates the closest point from \a p on the boundary of \a box, and puts
+ * it into \a cp, even if \a p is inside of \a box. If there are multiple closest points, one of
+ * them is chosen.
+ *
  * zBox3DDistFromPoint() calculates the distance from a 3D point \a p to a box \a box.
  *
  * zBox3DSignedDistFromPoint() calculates the signed distance from \a p to \a box, which is negative
@@ -343,11 +349,13 @@ __ZEO_EXPORT zBox3D *zBox3DXformInv(const zBox3D *src, const zFrame3D *frame, zB
  * \return
  * zBox3DClosest() and zBox3DDistFromPoint() return the distance from \a p to \a box, which is zero
  * if \a p is inside of \a box.
- * zBox3DSignedDistFromPoint() returns the signed distance from \a p to \a box.
+ * zBox3DSignedClosest() and zBox3DSignedDistFromPoint() return the signed distance from \a p
+ * to \a box.
  *
  * zBox3DPointIsInside() returns the true value if \a p is inside of \a box, or the false value otherwise.
  */
 __ZEO_EXPORT double zBox3DClosest(const zBox3D *box, const zVec3D *p, zVec3D *cp);
+__ZEO_EXPORT double zBox3DSignedClosest(const zBox3D *box, const zVec3D *p, zVec3D *cp);
 __ZEO_EXPORT double zBox3DDistFromPoint(const zBox3D *box, const zVec3D *p);
 __ZEO_EXPORT double zBox3DSignedDistFromPoint(const zBox3D *box, const zVec3D *p);
 __ZEO_EXPORT bool zBox3DPointIsInside(const zBox3D *box, const zVec3D *p, double margin);
@@ -424,6 +432,8 @@ inline zBox3D *zBox3D::xformInv(const zFrame3D *frame, zBox3D *dest) const { ret
 inline zBox3D *zBox3D::xformInv(const zFrame3D &frame, zBox3D &dest) const { return zBox3DXformInv( this, &frame, &dest ); }
 inline double zBox3D::closest(const zVec3D *point, zVec3D *closestpoint) const { return zBox3DClosest( this, point, closestpoint ); }
 inline double zBox3D::closest(const zVec3D &point, zVec3D *closestpoint) const { return zBox3DClosest( this, &point, closestpoint ); }
+inline double zBox3D::signedClosest(const zVec3D *point, zVec3D *closestpoint) const { return zBox3DSignedClosest( this, point, closestpoint ); }
+inline double zBox3D::signedClosest(const zVec3D &point, zVec3D *closestpoint) const { return zBox3DSignedClosest( this, &point, closestpoint ); }
 inline double zBox3D::distanceFromPoint(const zVec3D *point) const { return zBox3DDistFromPoint( this, point ); }
 inline double zBox3D::distanceFromPoint(const zVec3D &point) const { return zBox3DDistFromPoint( this, &point ); }
 inline double zBox3D::signedDistanceFromPoint(const zVec3D *point) const { return zBox3DSignedDistFromPoint( this, point ); }

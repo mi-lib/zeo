@@ -548,6 +548,71 @@ void assert_shape3D_signed_dist(void)
   zAssert( zShape3DSignedDistFromPoint, result );
 }
 
+/* check the closest point on the boundary of a shape for a point both inside and outside of the shape. */
+static bool check_shape3D_signed_closest(const zShape3D *shape, const zVec3D *p)
+{
+  zVec3D cp, cp2;
+  double d, tol = 1.0e-9;
+
+  d = zShape3DSignedClosest( shape, p, &cp );
+  if( !zIsTol( d - zShape3DSignedDistFromPoint( shape, p ), tol ) ||
+      !zIsTol( zVec3DDist( p, &cp ) - fabs( d ), tol ) || /* to be false for NaN */
+      !zIsTol( zShape3DSignedDistFromPoint( shape, &cp ), tol ) ) return false;
+  if( zShape3DClosest( shape, p, &cp2 ) != zShape3DDistFromPoint( shape, p ) ) return false;
+  return d > 0 ?
+    zIsTol( zVec3DDist( &cp, &cp2 ), tol ) && zIsTol( zShape3DDistFromPoint( shape, p ) - d, tol ) :
+    zVec3DEqual( &cp2, p ) && zShape3DDistFromPoint( shape, p ) == 0;
+}
+
+/* the closest point on the boundary of a shape is at the distance of the absolute value of the signed
+ * distance. Points on the axes of shapes, for which it is not unique, are also examined. */
+void assert_shape3D_signed_closest(void)
+{
+  const char *name[] = { "box", "sphere", "cylinder", "capsule", "cone", "ellipsoid", "elliptic cylinder", "polyhedron", "sphere capsule" };
+  zShape3D shape[9];
+  zBox3D box;
+  zVec3D c1, c2, p;
+  int i, j, k;
+  bool result[9], ret = true;
+
+  for( k=0; k<9; k++ ) result[k] = true;
+  for( i=0; i<N/10; i++ ){
+    box3D_rand( &box );
+    vec3D_rand( &c1, 1 );
+    vec3D_rand( &c2, 1 );
+    zVec3DCatDRC( &c2, 1, ZVEC3DZ ); /* to keep the axis */
+    zShape3DBoxCreate( &shape[0], &c1, zBox3DAxis(&box,zX), zBox3DAxis(&box,zY), zBox3DAxis(&box,zZ), zRandF(1,3), zRandF(1,3), zRandF(1,3) );
+    zShape3DSphereCreate( &shape[1], &c1, zRandF(0.5,2), 0 );
+    zShape3DCylCreate( &shape[2], &c1, &c2, zRandF(0.5,2), 0 );
+    zShape3DCapsuleCreate( &shape[3], &c1, &c2, zRandF(0.5,2), 0 );
+    zShape3DConeCreate( &shape[4], &c1, &c2, zRandF(0.5,2), 0 );
+    zShape3DEllipsCreate( &shape[5], &c1, zBox3DAxis(&box,zX), zBox3DAxis(&box,zY), zBox3DAxis(&box,zZ), zRandF(0.5,2), zRandF(0.5,2), zRandF(0.5,2), 0 );
+    zShape3DECylCreate( &shape[6], &c1, &c2, zRandF(0.5,2), zRandF(0.5,2), zBox3DAxis(&box,zX), 0 );
+    zShape3DBoxCreate( &shape[7], &c1, zBox3DAxis(&box,zX), zBox3DAxis(&box,zY), zBox3DAxis(&box,zZ), 1, 2, 3 );
+    zShape3DToPH( &shape[7] );
+    zShape3DCapsuleCreate( &shape[8], &c1, &c1, zRandF(0.5,2), 0 );
+    for( j=-5; j<=25; j++ ){
+      if( j < 0 )
+        vec3D_rand( &p, 3 );
+      else
+      if( j <= 15 ){ /* on the axes of the solids of revolution, including both ends */
+        zVec3DMul( &c1, 1 - 0.1*(j-3), &p );
+        zVec3DCatDRC( &p, 0.1*(j-3), &c2 );
+      } else /* on an axis of the box and the ellipsoid */
+        zVec3DCat( &c1, 0.3*(j-20), zBox3DAxis(&box,(zAxis)(j%3)), &p );
+      for( k=0; k<9; k++ )
+        if( !check_shape3D_signed_closest( &shape[k], &p ) ) result[k] = false;
+    }
+    for( k=0; k<9; k++ ) zShape3DDestroy( &shape[k] );
+  }
+  for( k=0; k<9; k++ )
+    if( !result[k] ){
+      eprintf( "failure: %s\n", name[k] );
+      ret = false;
+    }
+  zAssert( zShape3DSignedClosest + zShape3DClosest + zShape3DDistFromPoint, ret );
+}
+
 /* the closest point on the boundary of a polyhedron is on its faces also for inside points, and its
  * distance is the absolute value of the signed distance. */
 void assert_ph3D_boundary_closest(void)
@@ -591,7 +656,7 @@ void assert_nurbs3D_signed_dist(void)
   zCyl3D cyl;
   zNURBS3D nurbs[5];
   zShape3D shape;
-  zVec3D c, c2, p, cp;
+  zVec3D c, c2, p, cp, cp2;
   double d, dref, u, v;
   int i, k;
   bool result_dist = true, result_inside = true, result_shape = true;
@@ -628,13 +693,15 @@ void assert_nurbs3D_signed_dist(void)
     shape.body = &nurbs[0];
     shape.com = &zeo_shape3d_nurbs_com;
     if( zShape3DSignedDistFromPoint( &shape, &p ) != zNURBS3DSignedDistFromPoint( &nurbs[0], &p ) ||
-        zShape3DDistFromPoint( &shape, &p ) != zNURBS3DDistFromPoint( &nurbs[0], &p ) ) result_shape = false;
+        zShape3DDistFromPoint( &shape, &p ) != zNURBS3DDistFromPoint( &nurbs[0], &p ) ||
+        zShape3DSignedClosest( &shape, &p, &cp ) != zNURBS3DClosest( &nurbs[0], &p, &cp2, NULL, NULL ) ||
+        !zVec3DEqual( &cp, &cp2 ) ) result_shape = false;
   }
   for( k=0; k<5; k++ ) zNURBS3DDestroy( &nurbs[k] );
   zShape3DInit( &shape ); /* the shape does not own the surface */
   zAssert( zNURBS3DDistFromPoint + zNURBS3DSignedDistFromPoint, result_dist );
   zAssert( zNURBS3DPointIsInside, result_inside );
-  zAssert( zShape3DDistFromPoint + zShape3DSignedDistFromPoint (NURBS), result_shape );
+  zAssert( zShape3DDistFromPoint + zShape3DSignedDistFromPoint + zShape3DSignedClosest (NURBS), result_shape );
 }
 
 /* the closest points on the side of a cone near the vertex are found, though the distance decreases only
@@ -770,6 +837,7 @@ int main(void)
   assert_inside_ellips();
   assert_signed_dist_thin();
   assert_shape3D_signed_dist();
+  assert_shape3D_signed_closest();
   assert_ph3D_boundary_closest();
   assert_nurbs3D_signed_dist();
   assert_nurbs3D_closest_pole();

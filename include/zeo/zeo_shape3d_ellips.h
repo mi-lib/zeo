@@ -88,6 +88,10 @@ __ZEO_EXPORT zEllips3D *zEllips3DXformInv(const zEllips3D *src, const zFrame3D *
  * point \a p to a 3D ellipsoid \a ellips, and puts it into \a cp.
  * When \a p is inside of \a ellips, it copies \a p to \a cp.
  *
+ * zEllips3DSignedClosest() calculates the closest point from \a p on the boundary of \a ellips, and puts
+ * it into \a cp, even if \a p is inside of \a ellips. If there are multiple closest points, one of
+ * them is chosen.
+ *
  * zEllips3DSignedDistFromPoint() calculates the signed distance from a 3D point \a p to a 3D
  * ellipsoid \a ellips, which is negative if \a p is inside of \a ellips.
  *
@@ -101,12 +105,14 @@ __ZEO_EXPORT zEllips3D *zEllips3DXformInv(const zEllips3D *src, const zFrame3D *
  * \return
  * zEllips3DClosest() and zEllips3DDistFromPoint() return the distance from \a p to \a ellips, which
  * is zero if \a p is inside of \a ellips.
- * zEllips3DSignedDistFromPoint() returns the signed distance from \a p to \a ellips.
+ * zEllips3DSignedClosest() and zEllips3DSignedDistFromPoint() return the signed distance from \a p
+ * to \a ellips.
  *
  * zEllips3DPointIsInside() returns the true value if \a p is
  * inside of \a ellips, or the false value otherwise.
  */
 __ZEO_EXPORT double zEllips3DClosest(const zEllips3D *ellips, const zVec3D *p, zVec3D *cp);
+__ZEO_EXPORT double zEllips3DSignedClosest(const zEllips3D *ellips, const zVec3D *p, zVec3D *cp);
 __ZEO_EXPORT double zEllips3DSignedDistFromPoint(const zEllips3D *ellips, const zVec3D *p);
 __ZEO_EXPORT double zEllips3DDistFromPoint(const zEllips3D *ellips, const zVec3D *p);
 __ZEO_EXPORT bool zEllips3DPointIsInside(const zEllips3D *ellips, const zVec3D *p, double margin);

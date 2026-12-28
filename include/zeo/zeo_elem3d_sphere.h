@@ -46,6 +46,8 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zSphere3D ){
   zSphere3D *xformInv(const zFrame3D &frame, zSphere3D &dest) const;
   double closest(const zVec3D *point, zVec3D *closestpoint) const;
   double closest(const zVec3D &point, zVec3D *closestpoint) const;
+  double signedClosest(const zVec3D *point, zVec3D *closestpoint) const;
+  double signedClosest(const zVec3D &point, zVec3D *closestpoint) const;
   double signedDistanceFromPoint(const zVec3D *point) const;
   double signedDistanceFromPoint(const zVec3D &point) const;
   double distanceFromPoint(const zVec3D *point) const;
@@ -104,6 +106,10 @@ __ZEO_EXPORT zSphere3D *zSphere3DXformInv(const zSphere3D *src, const zFrame3D *
  * zSphere3DClosest() calculates the closest point from a 3D point \a point to a 3D sphere \a sphere and
  * puts it into \a closestpoint. When \a point is inside of \a sphere, it copies \a point to \a closestpoint.
  *
+ * zSphere3DSignedClosest() calculates the closest point from \a point on the boundary of \a sphere, and puts
+ * it into \a closestpoint, even if \a point is inside of \a sphere. If there are multiple closest points, one of
+ * them is chosen.
+ *
  * zSphere3DSignedDistFromPoint() calculates the signed distance from a 3D point \a point to a 3D
  * sphere \a sphere, which is negative if \a point is inside of \a sphere.
  *
@@ -115,12 +121,14 @@ __ZEO_EXPORT zSphere3D *zSphere3DXformInv(const zSphere3D *src, const zFrame3D *
  * be inside if the signed distance from the boundary, which is negative inside, is less than \a margin.
  * \return
  * zSphere3DClosest() and zSphere3DDistFromPoint() return the distance from \a point to \a sphere.
- * zSphere3DSignedDistFromPoint() returns the signed distance from \a point to \a sphere.
+ * zSphere3DSignedClosest() and zSphere3DSignedDistFromPoint() return the signed distance from \a point
+ * to \a sphere.
  *
  * zSphere3DPointIsInside() returns the true value if \a point is inside of \a sphere, or the false value
  * otherwise.
  */
 __ZEO_EXPORT double zSphere3DClosest(const zSphere3D *sphere, const zVec3D *point, zVec3D *closestpoint);
+__ZEO_EXPORT double zSphere3DSignedClosest(const zSphere3D *sphere, const zVec3D *point, zVec3D *closestpoint);
 __ZEO_EXPORT double zSphere3DSignedDistFromPoint(const zSphere3D *sphere, const zVec3D *point);
 __ZEO_EXPORT double zSphere3DDistFromPoint(const zSphere3D *sphere, const zVec3D *point);
 __ZEO_EXPORT bool zSphere3DPointIsInside(const zSphere3D *sphere, const zVec3D *point, double margin);
@@ -180,6 +188,8 @@ inline zSphere3D *zSphere3D::xformInv(const zFrame3D *frame, zSphere3D *dest) co
 inline zSphere3D *zSphere3D::xformInv(const zFrame3D &frame, zSphere3D &dest) const { return zSphere3DXformInv( this, &frame, &dest ); }
 inline double zSphere3D::closest(const zVec3D *point, zVec3D *closestpoint) const { return zSphere3DClosest( this, point, closestpoint ); }
 inline double zSphere3D::closest(const zVec3D &point, zVec3D *closestpoint) const { return zSphere3DClosest( this, &point, closestpoint ); }
+inline double zSphere3D::signedClosest(const zVec3D *point, zVec3D *closestpoint) const { return zSphere3DSignedClosest( this, point, closestpoint ); }
+inline double zSphere3D::signedClosest(const zVec3D &point, zVec3D *closestpoint) const { return zSphere3DSignedClosest( this, &point, closestpoint ); }
 inline double zSphere3D::signedDistanceFromPoint(const zVec3D *point) const { return zSphere3DSignedDistFromPoint( this, point ); }
 inline double zSphere3D::signedDistanceFromPoint(const zVec3D &point) const { return zSphere3DSignedDistFromPoint( this, &point ); }
 inline double zSphere3D::distanceFromPoint(const zVec3D *point) const { return zSphere3DDistFromPoint( this, point ); }

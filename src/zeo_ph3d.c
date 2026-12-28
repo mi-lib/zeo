@@ -242,15 +242,20 @@ double zPH3DDistFromPoint(const zPH3D *ph, const zVec3D *point)
   return zPH3DClosest( ph, point, &cp );
 }
 
+/* the signed closest point to a 3D polyhedron. */
+double zPH3DSignedClosest(const zPH3D *ph, const zVec3D *point, zVec3D *closestpoint)
+{
+  double d;
+
+  d = zPH3DBoundaryClosest( ph, point, closestpoint );
+  return _zPH3DWindingIsInside( ph, point ) ? -d : d;
+}
+
 /* signed distance from a point to a 3D polyhedron. */
 double zPH3DSignedDistFromPoint(const zPH3D *ph, const zVec3D *point)
 {
   zVec3D cp;
-  double d;
-
-  if( zPH3DFaceNum(ph) == 0 ) return HUGE_VAL;
-  d = zPH3DBoundaryClosest( ph, point, &cp );
-  return _zPH3DWindingIsInside( ph, point ) ? -d : d;
+  return zPH3DSignedClosest( ph, point, &cp );
 }
 
 /* check if a point is inside of a polyhedron. */

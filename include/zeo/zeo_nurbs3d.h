@@ -107,6 +107,8 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zNURBS3D ){
   zVec3D *vecNorm(double u, double v, zVec3D *p, zVec3D *n) const;
   double closest(const zVec3D *point, zVec3D *closestpoint, double *u = NULL, double *v = NULL) const;
   double closest(const zVec3D &point, zVec3D *closestpoint, double *u = NULL, double *v = NULL) const;
+  double signedClosest(const zVec3D *point, zVec3D *closestpoint, double *u = NULL, double *v = NULL) const;
+  double signedClosest(const zVec3D &point, zVec3D *closestpoint, double *u = NULL, double *v = NULL) const;
   double distanceFromPoint(const zVec3D *point) const;
   double distanceFromPoint(const zVec3D &point) const;
   double signedDistanceFromPoint(const zVec3D *point) const;
@@ -300,6 +302,9 @@ __ZEO_EXPORT zVec3D *zNURBS3DVecTSpace(const zNURBS3D *nurbs, double u, double v
  * \a nurbs from a point \a p. The result is put into \a cp.
  * If \a u and \a v are non-null, the corresponding parameters are
  * stored.
+ *
+ * zNURBS3DSignedClosest() is identical with zNURBS3DClosest(), since a NURBS surface is not necessarily
+ * closed. Note that the distance it returns is not signed.
  * \return
  * zNURBS3DClosest() returns the distance between \a p and \a cp. If \a nurbs is empty, it returns
  * HUGE_VAL and does not update \a cp. If it fails to allocate memory, it also returns HUGE_VAL.
@@ -308,6 +313,7 @@ __ZEO_EXPORT zVec3D *zNURBS3DVecTSpace(const zNURBS3D *nurbs, double u, double v
  * negative weights, the closest one might be missed on rare occasions.
  */
 __ZEO_EXPORT double zNURBS3DClosest(const zNURBS3D *nurbs, const zVec3D *p, zVec3D *cp, double *u, double *v);
+#define zNURBS3DSignedClosest(nurbs,p,cp,u,v) zNURBS3DClosest( nurbs, p, cp, u, v )
 
 /*! \brief distance from a point to a NURBS surface.
  *
@@ -486,6 +492,8 @@ inline zVec3D *zNURBS3D::vecTan(double t, zVec3D *p, zVec3D *tangent) const { re
 inline zVec3D *zNURBS3D::vecNorm(double u, double v, zVec3D *p, zVec3D *n) const { return zNURBS3DVecNorm( this, u, v, p, n ); }
 inline double zNURBS3D::closest(const zVec3D *point, zVec3D *closestpoint, double *u, double *v) const { return zNURBS3DClosest( this, point, closestpoint, u, v ); }
 inline double zNURBS3D::closest(const zVec3D &point, zVec3D *closestpoint, double *u, double *v) const { return zNURBS3DClosest( this, &point, closestpoint, u, v ); }
+inline double zNURBS3D::signedClosest(const zVec3D *point, zVec3D *closestpoint, double *u, double *v) const { return zNURBS3DSignedClosest( this, point, closestpoint, u, v ); }
+inline double zNURBS3D::signedClosest(const zVec3D &point, zVec3D *closestpoint, double *u, double *v) const { return zNURBS3DSignedClosest( this, &point, closestpoint, u, v ); }
 inline double zNURBS3D::distanceFromPoint(const zVec3D *point) const { return zNURBS3DDistFromPoint( this, point ); }
 inline double zNURBS3D::distanceFromPoint(const zVec3D &point) const { return zNURBS3DDistFromPoint( this, &point ); }
 inline double zNURBS3D::signedDistanceFromPoint(const zVec3D *point) const { return zNURBS3DSignedDistFromPoint( this, point ); }

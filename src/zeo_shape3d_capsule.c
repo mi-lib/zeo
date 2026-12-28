@@ -18,78 +18,63 @@ static zSphere3D *_zCapsule3DToSphere3D(const zCapsule3D *capsule, zSphere3D *sp
   return zSphere3DCreate( sphere, zCapsule3DCenter(capsule,0), zCapsule3DRadius(capsule), zCapsule3DDiv(capsule) );
 }
 
-static void _zCapsule3DClosestPrep(const zCapsule3D *capsule, const zVec3D *point, zVec3D *axis, zVec3D *v, double *l, double *r, double *d)
+/* the vector from the closest point on the axis segment of a 3D capsule to a point. A capsule is the set of
+ * points within the radius from the segment. It returns the norm of the vector. */
+static double _zCapsule3DVecFromAxis(const zCapsule3D *capsule, const zVec3D *point, zVec3D *axis, zVec3D *v)
 {
+  double l2;
+
   zCapsule3DAxis( capsule, axis );
-  _zVec3DSub( point, zCapsule3DCenter(capsule,0), v );
-  if( _zCapsule3DIsSphere( capsule ) ){
-    *l = *r = 0;
-    *d = -1; /* the closest point on the axis is regarded as the center of the bottom */
-    return;
-  }
-  *l = zVec3DNormalizeDRC( axis, 0 );
-  *r = zVec3DOuterProdNorm( v, axis );
-  *d = zVec3DInnerProd( axis, v ) ;
+  zVec3DSub( point, zCapsule3DCenter(capsule,0), v );
+  if( ( l2 = zVec3DSqrNorm( axis ) ) > 0 ) /* the capsule is a sphere otherwise */
+    zVec3DCatDRC( v, -zLimit( zVec3DInnerProd( axis, v ) / l2, 0, 1 ), axis );
+  return zVec3DNorm( v );
 }
 
 /* the closest point to a 3D capsule. */
 double zCapsule3DClosest(const zCapsule3D *capsule, const zVec3D *point, zVec3D *closestpoint)
 {
-  zVec3D axis, v, cr;
-  const zVec3D *c;
-  double l, r, d;
+  double d;
 
-  _zCapsule3DClosestPrep( capsule, point, &axis, &v, &l, &r, &d );
-  if( d >= 0 && d <= l ){
-    if( r <= zCapsule3DRadius(capsule) ){
-      zVec3DCopy( point, closestpoint );
-      return 0;
-    }
-    zVec3DMul( &axis, d, &cr );
-    zVec3DSubDRC( &v, &cr );
-    zVec3DCat( point, -(r-zCapsule3DRadius(capsule))/zVec3DNorm(&v), &v, closestpoint );
-    return r - zCapsule3DRadius(capsule);
+  if( ( d = zCapsule3DSignedClosest( capsule, point, closestpoint ) ) > 0 ) return d;
+  zVec3DCopy( point, closestpoint );
+  return 0;
+}
+
+/* the signed closest point to a 3D capsule. */
+double zCapsule3DSignedClosest(const zCapsule3D *capsule, const zVec3D *point, zVec3D *closestpoint)
+{
+  zVec3D axis, v, s;
+  double r, l;
+
+  r = _zCapsule3DVecFromAxis( capsule, point, &axis, &v );
+  if( r > zTOL * ( ( l = zVec3DNorm( &axis ) ) + zCapsule3DRadius(capsule) ) ){
+    zVec3DCat( point, zCapsule3DRadius(capsule)/r - 1, &v, closestpoint );
+  } else{ /* the point is on the axis; a direction perpendicular to the axis is chosen */
+    if( l > 0 ){
+      zVec3DDivDRC( &axis, l );
+      zVec3DOrthonormal( &axis, &s );
+    } else
+      zVec3DCopy( ZVEC3DX, &s );
+    zVec3DCat( point, zCapsule3DRadius(capsule) - r, &s, closestpoint );
   }
-  if( d > l ){
-    c = zCapsule3DCenter(capsule,1);
-  } else
-    c = zCapsule3DCenter(capsule,0);
-  zVec3DSub( point, c, &cr );
-  if( ( r = zVec3DNorm( &cr ) ) <= zCapsule3DRadius(capsule) ){
-    zVec3DCopy( point, closestpoint );
-    return 0;
-  }
-  zVec3DCat( c, zCapsule3DRadius(capsule)/r, &cr, closestpoint );
   return r - zCapsule3DRadius(capsule);
 }
 
 /* distance from a point to a 3D capsule. */
 double zCapsule3DDistFromPoint(const zCapsule3D *capsule, const zVec3D *point)
 {
-  zVec3D axis, v;
-  double l, r, d;
+  double d;
 
-  _zCapsule3DClosestPrep( capsule, point, &axis, &v, &l, &r, &d );
-  if( d >= 0 && d <= l )
-    return r <= zCapsule3DRadius(capsule) ? 0 : r - zCapsule3DRadius(capsule);
-  if( d > l )
-    return ( r = zVec3DDist( point, zCapsule3DCenter(capsule,1) ) ) < zCapsule3DRadius(capsule) ? 0 : r - zCapsule3DRadius(capsule);
-  return ( r = zVec3DDist( point, zCapsule3DCenter(capsule,0) ) ) < zCapsule3DRadius(capsule) ? 0 : r - zCapsule3DRadius(capsule);
+  return ( d = zCapsule3DSignedDistFromPoint( capsule, point ) ) > 0 ? d : 0;
 }
 
-/* signed distance from a point to a 3D capsule, which is the distance from the point to the axis
- * segment minus the radius. */
+/* signed distance from a point to a 3D capsule. */
 double zCapsule3DSignedDistFromPoint(const zCapsule3D *capsule, const zVec3D *point)
 {
   zVec3D axis, v;
-  double l, r, d;
 
-  _zCapsule3DClosestPrep( capsule, point, &axis, &v, &l, &r, &d );
-  if( d > l )
-    r = zVec3DDist( point, zCapsule3DCenter(capsule,1) );
-  else if( d < 0 )
-    r = zVec3DDist( point, zCapsule3DCenter(capsule,0) );
-  return r - zCapsule3DRadius(capsule);
+  return _zCapsule3DVecFromAxis( capsule, point, &axis, &v ) - zCapsule3DRadius(capsule);
 }
 
 /* check if a point is inside of a capsule. */
@@ -295,6 +280,8 @@ static void *_zShape3DCapsuleXformInv(const void *src, const zFrame3D *f, void *
   return zCapsule3DXformInv( (const zCapsule3D*)src, f, (zCapsule3D*)dest ); }
 static double _zShape3DCapsuleClosest(const void *body, const zVec3D *p, zVec3D *cp){
   return zCapsule3DClosest( (const zCapsule3D*)body, p, cp ); }
+static double _zShape3DCapsuleSignedClosest(const void *body, const zVec3D *p, zVec3D *cp){
+  return zCapsule3DSignedClosest( (const zCapsule3D*)body, p, cp ); }
 static double _zShape3DCapsuleDistFromPoint(const void *body, const zVec3D *p){
   return zCapsule3DDistFromPoint( (const zCapsule3D*)body, p ); }
 static double _zShape3DCapsuleSignedDistFromPoint(const void *body, const zVec3D *p){
@@ -329,6 +316,7 @@ zShape3DCom zeo_shape3d_capsule_com = {
   _zShape3DCapsuleXform,
   _zShape3DCapsuleXformInv,
   _zShape3DCapsuleClosest,
+  _zShape3DCapsuleSignedClosest,
   _zShape3DCapsuleDistFromPoint,
   _zShape3DCapsuleSignedDistFromPoint,
   _zShape3DCapsulePointIsInside,
