@@ -2465,3 +2465,1208 @@ bool zCC3DCheck(zCC3D *cc)
   zArrayFree( &queue );
   return ret;
 }
+
+/* ********************************************************** */
+/* convex decomposition of a polyhedron
+ * ********************************************************** */
+
+/* Algorithm:
+ * The polyhedron is represented by solid cells of a cell complex, which are convex and exactly fill
+ * it. A part is a set of connected cells. It is divided by a plane recursively until it is convex,
+ * namely, the volume of its convex hull is equal to its own volume. Then, adjacent parts are merged
+ * as long as the union of them is convex.
+ *
+ * The planes are chosen among the extensions of the two faces adjacent to a reflex edge and the
+ * bisector of them, all of which resolve the edge (B. Chazelle, 1984). The best one is that which
+ * minimizes the sum of the volumes of the convex hulls of the resultant parts. It is evaluated without
+ * actually cutting cells. Since the number of the planes is finite and a plane does not cross the parts
+ * already divided by it, the division terminates. If no plane divides a non-convex part, for example,
+ * due to an edge shared by more than two faces, it is separated into cells.
+ */
+
+/* maximum number of planes to be evaluated for each part. */
+#define _ZEO_PH3D_DECOMP_PLANE_NUM 64
+
+/* weight of the bisector of a reflex edge with respect to the extensions of the adjacent faces, which are
+ * preferred if they are even. */
+#define _ZEO_PH3D_DECOMP_BISECT_WEIGHT 0.5
+
+/* tolerance to regard costs of planes as equal, which prevents rounding errors from affecting the choice. */
+#define _ZEO_PH3D_DECOMP_COST_RTOL 1.0e-10
+
+/* tolerance of the thickness between a part and its convex hull with respect to that of the cell
+ * complex. */
+#define _ZEO_PH3D_DECOMP_RTOL 10
+
+/* a candidate of the cutting plane */
+typedef struct{
+  zVec3D p;      /* a point on the plane */
+  zVec3D norm;   /* normal vector */
+  double d;      /* signed distance from the center of the polyhedron along the normal vector */
+  double weight; /* weighted sum of the lengths of reflex edges resolved by the plane in the current part */
+  double cost;   /* sum of the volumes of the convex hulls after the cut */
+} _zPH3DDecompPlane;
+
+/* a reflex edge */
+typedef struct{
+  zVec3D v[2];
+  int plane[3]; /* planes that resolve the edge */
+} _zPH3DDecompEdge;
+
+/* a part, namely, a set of cells */
+typedef struct{
+  zIndexStruct cell; /* cells */
+  zIndexStruct edge; /* reflex edges to be resolved */
+  zPH3D hull;        /* convex hull */
+  double vol;        /* volume of the cells */
+  double lim;        /* tolerance of the difference of the volumes of the convex hull and the cells */
+} _zPH3DDecompPart;
+
+/* a pair of adjacent parts */
+typedef struct{
+  int i, j;
+  bool convex; /* if the union of the parts is convex */
+  double vol;  /* volume of the union */
+} _zPH3DDecompPair;
+
+ZEDA_DEF_ARRAY_CLASS( _zPH3DDecompPlaneArray, _zPH3DDecompPlane );
+ZEDA_DEF_ARRAY_CLASS( _zPH3DDecompEdgeArray, _zPH3DDecompEdge );
+ZEDA_DEF_ARRAY_CLASS( _zPH3DDecompPartArray, _zPH3DDecompPart );
+ZEDA_DEF_ARRAY_CLASS( _zPH3DDecompPairArray, _zPH3DDecompPair );
+
+/* the current part in the form for fast evaluation of cuts. Vertices and cells are renumbered in it. */
+typedef struct{
+  int cellnum;          /* number of cells */
+  zVec3DArray vert;     /* vertices */
+  zIndexStruct org;     /* original identifiers of vertices */
+  zIndexStruct cvhead;  /* heads of the vertices of cells in cv */
+  zIndexStruct cv;      /* vertices of cells */
+  zIndexStruct cehead;  /* heads of the edges of cells in ce */
+  zIndexStruct ce;      /* pairs of vertices of edges of cells on the boundary of the part */
+  zIndexStruct wall;    /* walls between cells: a pair of cells, the number of vertices, vertices ... */
+  zIndexStruct bound;   /* flags of vertices on the boundary of the part */
+  double vol;           /* volume */
+} _zPH3DDecompMesh;
+
+/* workspace of decomposition */
+typedef struct{
+  zCC3D cc;
+  zVec3D center;                 /* center of the polyhedron */
+  _zPH3DDecompPlaneArray plane;  /* planes to resolve reflex edges */
+  _zPH3DDecompEdgeArray edge;    /* reflex edges */
+  _zPH3DDecompPartArray stack;   /* parts to be processed */
+  _zPH3DDecompPartArray part;    /* convex parts */
+  _zPH3DDecompMesh mesh;
+  zIndexStruct vmap;             /* identifiers in the current part of vertices (-1 if not in it) */
+  zIndexStruct cmap;             /* identifiers in the current part of cells (-1 if not in it) */
+  zIndexStruct queue;            /* half-edges to be visited */
+  zIndexStruct cand;             /* candidates of the cutting plane */
+  zIndexStruct uf;               /* disjoint sets of cells on both sides of a plane */
+  zIndexStruct next;             /* linked lists of cells of connected components */
+  zIndexStruct mark;             /* marks of vertices */
+  zVec3DArray point;             /* points of which the convex hull is computed */
+  double *dist;                  /* signed distances of vertices from a plane */
+  int distnum;
+} _zPH3DDecompWS;
+
+/* ********************************************************** */
+/* convex decomposition: memory management
+ * ********************************************************** */
+
+/* push a 3D vector to an array. */
+static bool _zPH3DDecompPushVec(zVec3DArray *array, const zVec3D *v)
+{
+  zVec3D *cp;
+
+  if( zArraySize(array) < zArrayCapacity(array) ){
+    zArraySetSize( array, zArraySize(array)+1 );
+    cp = zArrayHead(array);
+  } else{
+    _zCC3DArrayPush( array, zVec3D, cp );
+    if( !cp ) return false;
+  }
+  zVec3DCopy( v, cp );
+  return true;
+}
+
+/* set the size of an array of integers and fill it with a value. */
+static bool _zPH3DDecompFill(zIndexStruct *array, int size, int val)
+{
+  int i;
+
+  zArrayExpand( array, int, size );
+  if( zArraySize(array) != size ) return false;
+  for( i=0; i<size; i++ ) zIndexSetElemNC( array, i, val );
+  return true;
+}
+
+/* extend an array of integers up to a size, where the new ones are filled with -1. */
+static bool _zPH3DDecompExtend(zIndexStruct *array, int size)
+{
+  while( zArraySize(array) < size )
+    if( !_zCC3DIndexPush( array, -1 ) ) return false;
+  return true;
+}
+
+/* free a part. */
+static void _zPH3DDecompPartFree(_zPH3DDecompPart *part)
+{
+  zArrayFree( &part->cell );
+  zArrayFree( &part->edge );
+  zPH3DDestroy( &part->hull );
+}
+
+/* push an empty part to an array. */
+static _zPH3DDecompPart *_zPH3DDecompPartPush(_zPH3DDecompPartArray *array)
+{
+  _zPH3DDecompPart *part;
+
+  _zCC3DArrayPush( array, _zPH3DDecompPart, part );
+  if( !part ) return NULL;
+  zArrayInit( &part->cell );
+  zArrayInit( &part->edge );
+  zPH3DInit( &part->hull );
+  part->vol = part->lim = 0;
+  return part;
+}
+
+/* free an array of parts. */
+static void _zPH3DDecompPartArrayFree(_zPH3DDecompPartArray *array)
+{
+  int i;
+
+  for( i=0; i<zArraySize(array); i++ )
+    _zPH3DDecompPartFree( zArrayElemNC(array,i) );
+  zArrayFree( array );
+}
+
+/* initialize a workspace. */
+static void _zPH3DDecompWSInit(_zPH3DDecompWS *ws)
+{
+  zCC3DInit( &ws->cc );
+  zVec3DZero( &ws->center );
+  zArrayInit( &ws->plane );
+  zArrayInit( &ws->edge );
+  zArrayInit( &ws->stack );
+  zArrayInit( &ws->part );
+  ws->mesh.cellnum = 0;
+  zArrayInit( &ws->mesh.vert );
+  zArrayInit( &ws->mesh.org );
+  zArrayInit( &ws->mesh.cvhead );
+  zArrayInit( &ws->mesh.cv );
+  zArrayInit( &ws->mesh.cehead );
+  zArrayInit( &ws->mesh.ce );
+  zArrayInit( &ws->mesh.wall );
+  zArrayInit( &ws->mesh.bound );
+  ws->mesh.vol = 0;
+  zArrayInit( &ws->vmap );
+  zArrayInit( &ws->cmap );
+  zArrayInit( &ws->queue );
+  zArrayInit( &ws->cand );
+  zArrayInit( &ws->uf );
+  zArrayInit( &ws->next );
+  zArrayInit( &ws->mark );
+  zArrayInit( &ws->point );
+  ws->dist = NULL;
+  ws->distnum = 0;
+}
+
+/* destroy a workspace. */
+static void _zPH3DDecompWSDestroy(_zPH3DDecompWS *ws)
+{
+  zCC3DDestroy( &ws->cc );
+  zArrayFree( &ws->plane );
+  zArrayFree( &ws->edge );
+  _zPH3DDecompPartArrayFree( &ws->stack );
+  _zPH3DDecompPartArrayFree( &ws->part );
+  zArrayFree( &ws->mesh.vert );
+  zArrayFree( &ws->mesh.org );
+  zArrayFree( &ws->mesh.cvhead );
+  zArrayFree( &ws->mesh.cv );
+  zArrayFree( &ws->mesh.cehead );
+  zArrayFree( &ws->mesh.ce );
+  zArrayFree( &ws->mesh.wall );
+  zArrayFree( &ws->mesh.bound );
+  zArrayFree( &ws->vmap );
+  zArrayFree( &ws->cmap );
+  zArrayFree( &ws->queue );
+  zArrayFree( &ws->cand );
+  zArrayFree( &ws->uf );
+  zArrayFree( &ws->next );
+  zArrayFree( &ws->mark );
+  zArrayFree( &ws->point );
+  zFree( ws->dist );
+}
+
+/* ********************************************************** */
+/* convex decomposition: reflex edges and planes to resolve them
+ * ********************************************************** */
+
+/* an edge of a face of the polyhedron */
+typedef struct{
+  int v[2]; /* vertices in ascending order */
+  int face; /* face */
+  int opp;  /* the opposite vertex of the face */
+  int dir;  /* 0 if the edge runs from v[0] to v[1] in the face, or 1 otherwise */
+} _zPH3DDecompFaceEdge;
+
+/* compare edges of faces, where those between the same vertices are aligned. */
+static int _zPH3DDecompFaceEdgeCmp(const void *p1, const void *p2)
+{
+  const _zPH3DDecompFaceEdge *e1 = (const _zPH3DDecompFaceEdge *)p1;
+  const _zPH3DDecompFaceEdge *e2 = (const _zPH3DDecompFaceEdge *)p2;
+
+  if( e1->v[0] != e2->v[0] ) return e1->v[0] < e2->v[0] ? -1 : 1;
+  if( e1->v[1] != e2->v[1] ) return e1->v[1] < e2->v[1] ? -1 : 1;
+  return e1->dir - e2->dir;
+}
+
+/* add a plane, where the normal vector is directed so that the first component that is not tiny is
+ * positive. */
+static bool _zPH3DDecompAddPlane(_zPH3DDecompWS *ws, const zVec3D *p, const zVec3D *norm)
+{
+  _zPH3DDecompPlane *plane;
+  zVec3D d;
+  int k;
+
+  _zCC3DArrayPush( &ws->plane, _zPH3DDecompPlane, plane );
+  if( !plane ) return false;
+  zVec3DCopy( p, &plane->p );
+  zVec3DCopy( norm, &plane->norm );
+  for( k=0; k<2 && fabs(norm->e[k]) < zTOL; k++ );
+  if( norm->e[k] < 0 ) zVec3DRevDRC( &plane->norm );
+  zVec3DSub( p, &ws->center, &d );
+  plane->d = zVec3DInnerProd( &plane->norm, &d );
+  plane->weight = plane->cost = 0;
+  return true;
+}
+
+/* add a reflex edge between two faces and planes to resolve it. */
+static bool _zPH3DDecompAddEdge(_zPH3DDecompWS *ws, const zVec3D *v0, const zVec3D *v1, const zTri3D *f0, const zTri3D *f1)
+{
+  _zPH3DDecompEdge *edge;
+  zVec3D norm;
+  int k;
+
+  _zCC3DArrayPush( &ws->edge, _zPH3DDecompEdge, edge );
+  if( !edge ) return false;
+  zVec3DCopy( v0, &edge->v[0] );
+  zVec3DCopy( v1, &edge->v[1] );
+  for( k=0; k<3; k++ ) edge->plane[k] = zArraySize(&ws->plane) + k;
+  zVec3DSub( zTri3DNorm(f0), zTri3DNorm(f1), &norm );
+  zVec3DNormalizeNCDRC( &norm );
+  return _zPH3DDecompAddPlane( ws, v0, zTri3DNorm(f0) ) &&
+         _zPH3DDecompAddPlane( ws, v0, zTri3DNorm(f1) ) &&
+         _zPH3DDecompAddPlane( ws, v0, &norm );
+}
+
+/* find reflex edges of a polyhedron. */
+static bool _zPH3DDecompFindEdge(_zPH3DDecompWS *ws, const zPH3D *ph)
+{
+  _zPH3DDecompFaceEdge *fe, *e;
+  const zTri3D *f0, *f1;
+  zVec3D d;
+  int i, j, n, a, b;
+  bool ret = false;
+
+  n = 3 * zPH3DFaceNum(ph);
+  if( !( fe = zAlloc( _zPH3DDecompFaceEdge, n ) ) ){
+    ZALLOCERROR();
+    return false;
+  }
+  for( e=fe, i=0; i<zPH3DFaceNum(ph); i++ )
+    for( j=0; j<3; j++, e++ ){
+      a = zPH3DFaceVert(ph,i,j) - zPH3DVertBuf(ph);
+      b = zPH3DFaceVert(ph,i,(j+1)%3) - zPH3DVertBuf(ph);
+      e->v[0] = zMin( a, b );
+      e->v[1] = zMax( a, b );
+      e->dir = a < b ? 0 : 1;
+      e->face = i;
+      e->opp = zPH3DFaceVert(ph,i,(j+2)%3) - zPH3DVertBuf(ph);
+    }
+  qsort( fe, n, sizeof(_zPH3DDecompFaceEdge), _zPH3DDecompFaceEdgeCmp );
+  for( i=0; i<n; i=j ){
+    for( j=i+1; j<n && fe[i].v[0] == fe[j].v[0] && fe[i].v[1] == fe[j].v[1]; j++ );
+    /* faces around an edge shared by more than two are not paired */
+    if( j - i != 2 ) continue;
+    f0 = zPH3DFace(ph,fe[i].face);
+    f1 = zPH3DFace(ph,fe[i+1].face);
+    zVec3DSub( zPH3DVert(ph,fe[i+1].opp), zPH3DVert(ph,fe[i].v[0]), &d );
+    if( zVec3DInnerProd( zTri3DNorm(f0), &d ) <= ws->cc.tol ) continue;
+    if( !_zPH3DDecompAddEdge( ws, zPH3DVert(ph,fe[i].v[0]), zPH3DVert(ph,fe[i].v[1]), f0, f1 ) ) goto TERMINATE;
+  }
+  ret = true;
+ TERMINATE:
+  zFree( fe );
+  return ret;
+}
+
+/* an index of a plane sorted by the distance from the center */
+typedef struct{
+  double d;
+  int id;
+} _zPH3DDecompPlaneOrder;
+
+static int _zPH3DDecompPlaneOrderCmp(const void *p1, const void *p2)
+{
+  const _zPH3DDecompPlaneOrder *o1 = (const _zPH3DDecompPlaneOrder *)p1;
+  const _zPH3DDecompPlaneOrder *o2 = (const _zPH3DDecompPlaneOrder *)p2;
+
+  if( o1->d != o2->d ) return o1->d < o2->d ? -1 : 1;
+  return o1->id - o2->id;
+}
+
+/* unify identical planes, which are referred from edges by the smallest identifier of them. */
+static bool _zPH3DDecompUnifyPlane(_zPH3DDecompWS *ws, double size)
+{
+  _zPH3DDecompPlaneOrder *order;
+  const _zPH3DDecompPlane *p1, *p2;
+  zVec3D dn;
+  int i, j, n, *map;
+
+  if( ( n = zArraySize(&ws->plane) ) == 0 ) return true;
+  order = zAlloc( _zPH3DDecompPlaneOrder, n );
+  map = zAlloc( int, n );
+  if( !order || !map ){
+    ZALLOCERROR();
+    zFree( order );
+    zFree( map );
+    return false;
+  }
+  for( i=0; i<n; i++ ){
+    order[i].d = zArrayElemNC(&ws->plane,i)->d;
+    order[i].id = i;
+    map[i] = -1;
+  }
+  qsort( order, n, sizeof(_zPH3DDecompPlaneOrder), _zPH3DDecompPlaneOrderCmp );
+  for( i=0; i<n; i++ ){
+    if( map[order[i].id] >= 0 ) continue;
+    map[order[i].id] = order[i].id;
+    p1 = zArrayElemNC(&ws->plane,order[i].id);
+    for( j=i+1; j<n && order[j].d - order[i].d <= ws->cc.tol; j++ ){
+      if( map[order[j].id] >= 0 ) continue;
+      p2 = zArrayElemNC(&ws->plane,order[j].id);
+      zVec3DSub( &p1->norm, &p2->norm, &dn );
+      if( zVec3DNorm( &dn ) * size <= ws->cc.tol ) map[order[j].id] = order[i].id;
+    }
+  }
+  for( i=0; i<zArraySize(&ws->edge); i++ )
+    for( j=0; j<3; j++ )
+      zArrayElemNC(&ws->edge,i)->plane[j] = map[zArrayElemNC(&ws->edge,i)->plane[j]];
+  zFree( order );
+  zFree( map );
+  return true;
+}
+
+/* ********************************************************** */
+/* convex decomposition: the current part
+ * ********************************************************** */
+
+/* identifier of a vertex in the current part, which is added to it if necessary (-1 if failed). */
+static int _zPH3DDecompMeshVert(_zPH3DDecompWS *ws, int v)
+{
+  int id;
+
+  if( ( id = zIndexElemNC(&ws->vmap,v) ) >= 0 ) return id;
+  id = zArraySize(&ws->mesh.vert);
+  if( !_zPH3DDecompPushVec( &ws->mesh.vert, zCC3DVert(&ws->cc,v) ) ||
+      !_zCC3DIndexPush( &ws->mesh.org, v ) || !_zCC3DIndexPush( &ws->mesh.bound, 0 ) ) return -1;
+  zIndexSetElemNC( &ws->vmap, v, id );
+  return id;
+}
+
+/* check if the face to which a half-edge belongs is on the boundary of the current part. */
+static bool _zPH3DDecompHEIsOnBoundary(_zPH3DDecompWS *ws, const zCC3DHalfEdge *h)
+{
+  int c;
+
+  c = zCC3DFace(&ws->cc,h->face)->cell[1-h->side];
+  return c < 0 || zIndexElemNC(&ws->cmap,c) < 0;
+}
+
+/* add a face of the i-th cell to the current part. A face on the boundary is added to the volume, and
+ * the other is registered as a wall from the cell with the smaller identifier. */
+static bool _zPH3DDecompMeshFace(_zPH3DDecompWS *ws, int i, int h0)
+{
+  _zPH3DDecompMesh *mesh;
+  zCC3DHalfEdge *h;
+  zVec3D *ref, *p0, *p1, *p2, d0, d1, d2, n;
+  int g, j, k, a, num = 0;
+
+  mesh = &ws->mesh;
+  h = _zCC3DHE(&ws->cc,h0);
+  if( _zPH3DDecompHEIsOnBoundary( ws, h ) ){
+    ref = zArrayElemNC(&mesh->vert,0);
+    p0 = zCC3DVert(&ws->cc,h->org);
+    zVec3DSub( p0, ref, &d0 );
+    for( g=h->next; _zCC3DHE(&ws->cc,g)->next!=h0; g=_zCC3DHE(&ws->cc,g)->next ){
+      p1 = zCC3DVert(&ws->cc,_zCC3DHE(&ws->cc,g)->org);
+      p2 = zCC3DVert(&ws->cc,_zCC3DHE(&ws->cc,_zCC3DHE(&ws->cc,g)->next)->org);
+      zVec3DSub( p1, ref, &d1 );
+      zVec3DSub( p2, ref, &d2 );
+      zVec3DOuterProd( &d1, &d2, &n );
+      mesh->vol += zVec3DInnerProd( &d0, &n ) / 6;
+    }
+    g = h0;
+    do{
+      zIndexSetElemNC( &mesh->bound, zIndexElemNC(&ws->vmap,_zCC3DHE(&ws->cc,g)->org), 1 );
+    } while( ( g = _zCC3DHE(&ws->cc,g)->next ) != h0 );
+    return true;
+  }
+  j = zIndexElemNC( &ws->cmap, zCC3DFace(&ws->cc,h->face)->cell[1-h->side] );
+  if( i > j ) return true;
+  if( !_zCC3DIndexPush( &mesh->wall, i ) || !_zCC3DIndexPush( &mesh->wall, j ) ) return false;
+  k = zArraySize(&mesh->wall);
+  if( !_zCC3DIndexPush( &mesh->wall, 0 ) ) return false;
+  g = h0;
+  do{
+    a = zIndexElemNC( &ws->vmap, _zCC3DHE(&ws->cc,g)->org );
+    if( !_zCC3DIndexPush( &mesh->wall, a ) ) return false;
+    num++;
+  } while( ( g = _zCC3DHE(&ws->cc,g)->next ) != h0 );
+  zIndexSetElemNC( &mesh->wall, k, num );
+  return true;
+}
+
+/* add the i-th cell to the current part. */
+static bool _zPH3DDecompMeshCell(_zPH3DDecompWS *ws, int i, int c)
+{
+  _zPH3DDecompMesh *mesh;
+  zCC3DHalfEdge *h;
+  int stamp, k, g, a, b, s[2];
+
+  mesh = &ws->mesh;
+  zArraySetSize( &ws->queue, 0 );
+  stamp = ++ws->cc._stamp;
+  g = zCC3DCell(&ws->cc,c)->he;
+  _zCC3DHE(&ws->cc,g)->_aux = stamp;
+  if( !_zCC3DIndexPush( &ws->queue, g ) ) return false;
+  for( k=0; k<zArraySize(&ws->queue); k++ ){
+    h = _zCC3DHE(&ws->cc,zIndexElemNC(&ws->queue,k));
+    s[0] = h->next;
+    s[1] = h->twin;
+    for( a=0; a<2; a++ )
+      if( _zCC3DHE(&ws->cc,s[a])->_aux != stamp ){
+        _zCC3DHE(&ws->cc,s[a])->_aux = stamp;
+        if( !_zCC3DIndexPush( &ws->queue, s[a] ) ) return false;
+      }
+  }
+  /* vertices, where mark has the last cell to which the vertex was added */
+  for( k=0; k<zArraySize(&ws->queue); k++ ){
+    if( ( a = _zPH3DDecompMeshVert( ws, _zCC3DHE(&ws->cc,zIndexElemNC(&ws->queue,k))->org ) ) < 0 ) return false;
+    if( !_zPH3DDecompExtend( &ws->mark, a+1 ) ) return false;
+    if( zIndexElemNC(&ws->mark,a) == i ) continue;
+    zIndexSetElemNC( &ws->mark, a, i );
+    if( !_zCC3DIndexPush( &mesh->cv, a ) ) return false;
+  }
+  for( k=0; k<zArraySize(&ws->queue); k++ ){
+    g = zIndexElemNC(&ws->queue,k);
+    h = _zCC3DHE(&ws->cc,g);
+    /* a face, which is represented by a half-edge registered to the face */
+    if( zCC3DFace(&ws->cc,h->face)->he[h->side] == g && !_zPH3DDecompMeshFace( ws, i, g ) ) return false;
+    /* an edge */
+    a = zIndexElemNC( &ws->vmap, h->org );
+    b = zIndexElemNC( &ws->vmap, _zCC3DHE(&ws->cc,h->next)->org );
+    if( a < b && ( _zPH3DDecompHEIsOnBoundary( ws, h ) || _zPH3DDecompHEIsOnBoundary( ws, _zCC3DHE(&ws->cc,h->twin) ) ) )
+      if( !_zCC3DIndexPush( &mesh->ce, a ) || !_zCC3DIndexPush( &mesh->ce, b ) ) return false;
+  }
+  return true;
+}
+
+/* make the current part from a set of cells. */
+static bool _zPH3DDecompMeshCreate(_zPH3DDecompWS *ws, const zIndexStruct *cell)
+{
+  _zPH3DDecompMesh *mesh;
+  int i;
+  bool ret = false;
+
+  mesh = &ws->mesh;
+  mesh->cellnum = zArraySize(cell);
+  zArraySetSize( &mesh->vert, 0 );
+  zArraySetSize( &mesh->org, 0 );
+  zArraySetSize( &mesh->cvhead, 0 );
+  zArraySetSize( &mesh->cv, 0 );
+  zArraySetSize( &mesh->cehead, 0 );
+  zArraySetSize( &mesh->ce, 0 );
+  zArraySetSize( &mesh->wall, 0 );
+  zArraySetSize( &mesh->bound, 0 );
+  zArraySetSize( &ws->mark, 0 );
+  mesh->vol = 0;
+  if( !_zPH3DDecompExtend( &ws->vmap, zCC3DVertNum(&ws->cc) ) ||
+      !_zPH3DDecompExtend( &ws->cmap, zCC3DCellNum(&ws->cc) ) ) return false;
+  for( i=0; i<mesh->cellnum; i++ )
+    zIndexSetElemNC( &ws->cmap, zIndexElemNC(cell,i), i );
+  for( i=0; i<mesh->cellnum; i++ )
+    if( !_zCC3DIndexPush( &mesh->cvhead, zArraySize(&mesh->cv) ) ||
+        !_zCC3DIndexPush( &mesh->cehead, zArraySize(&mesh->ce) ) ||
+        !_zPH3DDecompMeshCell( ws, i, zIndexElemNC(cell,i) ) ) goto TERMINATE;
+  if( !_zCC3DIndexPush( &mesh->cvhead, zArraySize(&mesh->cv) ) ||
+      !_zCC3DIndexPush( &mesh->cehead, zArraySize(&mesh->ce) ) ) goto TERMINATE;
+  if( zArraySize(&mesh->vert) > ws->distnum ){
+    zFree( ws->dist );
+    ws->distnum = 2 * zArraySize(&mesh->vert);
+    if( !( ws->dist = zAlloc( double, ws->distnum ) ) ){
+      ZALLOCERROR();
+      ws->distnum = 0;
+      goto TERMINATE;
+    }
+  }
+  ret = true;
+ TERMINATE:
+  for( i=0; i<mesh->cellnum; i++ )
+    zIndexSetElemNC( &ws->cmap, zIndexElemNC(cell,i), -1 );
+  for( i=0; i<zArraySize(&mesh->org); i++ )
+    zIndexSetElemNC( &ws->vmap, zIndexElemNC(&mesh->org,i), -1 );
+  return ret;
+}
+
+/* ********************************************************** */
+/* convex decomposition: connected components
+ * ********************************************************** */
+
+/* find the root of a disjoint set. */
+static int _zPH3DDecompRoot(zIndexStruct *uf, int i)
+{
+  while( zIndexElemNC(uf,i) != i ){
+    zIndexSetElemNC( uf, i, zIndexElemNC(uf,zIndexElemNC(uf,i)) );
+    i = zIndexElemNC(uf,i);
+  }
+  return i;
+}
+
+/* unify two disjoint sets, where the smaller root remains. */
+static void _zPH3DDecompUnite(zIndexStruct *uf, int i, int j)
+{
+  i = _zPH3DDecompRoot( uf, i );
+  j = _zPH3DDecompRoot( uf, j );
+  if( i < j )
+    zIndexSetElemNC( uf, j, i );
+  else
+    zIndexSetElemNC( uf, i, j );
+}
+
+/* make each set a linked list that starts from its root. The first half of next has the next ones, and
+ * the second half has the tails of the lists. A node with the disabled mark -2 is skipped. */
+static void _zPH3DDecompLink(zIndexStruct *uf, zIndexStruct *next)
+{
+  int i, r, n;
+
+  n = zArraySize(uf);
+  for( i=0; i<n; i++ ){
+    if( zIndexElemNC(next,i) == -2 ) continue;
+    if( ( r = _zPH3DDecompRoot( uf, i ) ) != i )
+      zIndexSetElemNC( next, zIndexElemNC(next,n+r), i );
+    zIndexSetElemNC( next, i, -1 );
+    zIndexSetElemNC( next, n+r, i );
+  }
+}
+
+/* separate the cells of the current part into connected components. */
+static bool _zPH3DDecompComponent(_zPH3DDecompWS *ws)
+{
+  int i, k;
+
+  if( !_zPH3DDecompFill( &ws->uf, ws->mesh.cellnum, 0 ) || !_zPH3DDecompFill( &ws->next, 2*ws->mesh.cellnum, -1 ) ) return false;
+  for( i=0; i<ws->mesh.cellnum; i++ ) zIndexSetElemNC( &ws->uf, i, i );
+  for( k=0; k<zArraySize(&ws->mesh.wall); k+=3+zIndexElemNC(&ws->mesh.wall,k+2) )
+    _zPH3DDecompUnite( &ws->uf, zIndexElemNC(&ws->mesh.wall,k), zIndexElemNC(&ws->mesh.wall,k+1) );
+  _zPH3DDecompLink( &ws->uf, &ws->next );
+  return true;
+}
+
+/* ********************************************************** */
+/* convex decomposition: evaluation of cuts
+ * ********************************************************** */
+
+/* check if all points in the workspace are on a line. */
+static bool _zPH3DDecompPointIsCollinear(_zPH3DDecompWS *ws)
+{
+  zVec3D *p, *q = NULL, d, e;
+  double l, lmax = ws->cc.tol;
+  int i;
+
+  if( zArraySize(&ws->point) < 3 ) return true;
+  p = zArrayElemNC(&ws->point,0);
+  for( i=1; i<zArraySize(&ws->point); i++ )
+    if( ( l = zVec3DDist( p, zArrayElemNC(&ws->point,i) ) ) > lmax ){
+      lmax = l;
+      q = zArrayElemNC(&ws->point,i);
+    }
+  if( !q ) return true;
+  zVec3DSub( q, p, &d );
+  for( i=1; i<zArraySize(&ws->point); i++ ){
+    zVec3DSub( zArrayElemNC(&ws->point,i), p, &e );
+    if( zVec3DOuterProdNorm( &d, &e ) > ws->cc.tol * lmax ) return false;
+  }
+  return true;
+}
+
+/* volume and tolerance of the convex hull of the points in the workspace, which are zero if the points
+ * are degenerate. */
+static double _zPH3DDecompHull(_zPH3DDecompWS *ws, zPH3D *hull, double *lim)
+{
+  zVec3DData data;
+  double area = 0;
+  int i;
+
+  zPH3DInit( hull );
+  *lim = 0;
+  if( _zPH3DDecompPointIsCollinear( ws ) ) return 0;
+  zVec3DDataAssignArrayDirect( &data, zArrayBuf(&ws->point), zArraySize(&ws->point) );
+  if( !zVec3DDataConvexHull( &data, hull ) ) zPH3DInit( hull );
+  zVec3DDataDestroy( &data );
+  for( i=0; i<zPH3DFaceNum(hull); i++ )
+    area += zTri3DArea( zPH3DFace(hull,i) );
+  *lim = _ZEO_PH3D_DECOMP_RTOL * ws->cc.tol * area;
+  return zPH3DVolume( hull );
+}
+
+/* signed distances of vertices of the current part from a plane. It returns the false value if the plane
+ * does not cross the part. */
+static bool _zPH3DDecompDist(_zPH3DDecompWS *ws, const zVec3D *p, const zVec3D *norm)
+{
+  zVec3D d;
+  double tol;
+  int i;
+  bool behind = false, front = false;
+
+  tol = 2 * ws->cc.tol; /* safely larger than that of cuts of cells */
+  for( i=0; i<zArraySize(&ws->mesh.vert); i++ ){
+    zVec3DSub( zArrayElemNC(&ws->mesh.vert,i), p, &d );
+    ws->dist[i] = zVec3DInnerProd( norm, &d );
+    if( ws->dist[i] > tol ) front = true; else
+    if( ws->dist[i] <-tol ) behind = true; else
+      ws->dist[i] = 0;
+  }
+  return behind && front;
+}
+
+/* separate the cells of the current part cut by a plane into connected components, where the parts of
+ * the i-th cell behind and in front of the plane are the 2i-th and the 2i+1-th nodes. */
+static bool _zPH3DDecompCutComponent(_zPH3DDecompWS *ws)
+{
+  _zPH3DDecompMesh *mesh;
+  int i, k, n;
+  bool side[2];
+
+  mesh = &ws->mesh;
+  n = 2 * mesh->cellnum;
+  if( !_zPH3DDecompFill( &ws->uf, n, 0 ) || !_zPH3DDecompFill( &ws->next, 2*n, -1 ) ) return false;
+  for( i=0; i<n; i++ ) zIndexSetElemNC( &ws->uf, i, i );
+  for( i=0; i<mesh->cellnum; i++ ){
+    side[0] = side[1] = false;
+    for( k=zIndexElemNC(&mesh->cvhead,i); k<zIndexElemNC(&mesh->cvhead,i+1); k++ ){
+      if( ws->dist[zIndexElemNC(&mesh->cv,k)] < 0 ) side[0] = true;
+      if( ws->dist[zIndexElemNC(&mesh->cv,k)] > 0 ) side[1] = true;
+    }
+    if( !side[0] ) zIndexSetElemNC( &ws->next, 2*i, -2 );
+    if( !side[1] ) zIndexSetElemNC( &ws->next, 2*i+1, -2 );
+  }
+  for( k=0; k<zArraySize(&mesh->wall); k+=3+n ){
+    n = zIndexElemNC(&mesh->wall,k+2);
+    side[0] = side[1] = false;
+    for( i=0; i<n; i++ ){
+      if( ws->dist[zIndexElemNC(&mesh->wall,k+3+i)] < 0 ) side[0] = true;
+      if( ws->dist[zIndexElemNC(&mesh->wall,k+3+i)] > 0 ) side[1] = true;
+    }
+    for( i=0; i<2; i++ )
+      if( side[i] )
+        _zPH3DDecompUnite( &ws->uf, 2*zIndexElemNC(&mesh->wall,k)+i, 2*zIndexElemNC(&mesh->wall,k+1)+i );
+  }
+  _zPH3DDecompLink( &ws->uf, &ws->next );
+  return true;
+}
+
+/* add vertices of a node (see _zPH3DDecompCutComponent()) on the boundary of the current part to the
+ * points of which the convex hull is computed. mark has the last component to which a vertex was added. */
+static bool _zPH3DDecompCutPoint(_zPH3DDecompWS *ws, int node, int root)
+{
+  _zPH3DDecompMesh *mesh;
+  zVec3D *p0, *p1, p;
+  double d0, d1;
+  int i, k, a, b, sign;
+
+  mesh = &ws->mesh;
+  i = node / 2;
+  sign = node % 2 ? 1 : -1;
+  for( k=zIndexElemNC(&mesh->cvhead,i); k<zIndexElemNC(&mesh->cvhead,i+1); k++ ){
+    a = zIndexElemNC(&mesh->cv,k);
+    if( zIndexElemNC(&mesh->bound,a) == 0 || zIndexElemNC(&ws->mark,a) == root || sign * ws->dist[a] < 0 ) continue;
+    zIndexSetElemNC( &ws->mark, a, root );
+    if( !_zPH3DDecompPushVec( &ws->point, zArrayElemNC(&mesh->vert,a) ) ) return false;
+  }
+  for( k=zIndexElemNC(&mesh->cehead,i); k<zIndexElemNC(&mesh->cehead,i+1); k+=2 ){
+    a = zIndexElemNC(&mesh->ce,k);
+    b = zIndexElemNC(&mesh->ce,k+1);
+    d0 = ws->dist[a];
+    d1 = ws->dist[b];
+    if( d0 * d1 >= 0 ) continue;
+    p0 = zArrayElemNC(&mesh->vert,a);
+    p1 = zArrayElemNC(&mesh->vert,b);
+    zVec3DMul( p0, d1/(d1-d0), &p );
+    zVec3DCatDRC( &p, -d0/(d1-d0), p1 );
+    if( !_zPH3DDecompPushVec( &ws->point, &p ) ) return false;
+  }
+  return true;
+}
+
+/* sum of the volumes of the convex hulls of the connected components after a cut of the current part by a
+ * plane. The computation is terminated if the sum exceeds a limit. It returns HUGE_VAL if the plane does
+ * not cross the part, and a negative value if it fails. */
+static double _zPH3DDecompEvalCut(_zPH3DDecompWS *ws, const _zPH3DDecompPlane *plane, double limit)
+{
+  zPH3D hull;
+  double cost = 0, lim;
+  int i, k;
+
+  if( !_zPH3DDecompDist( ws, &plane->p, &plane->norm ) ) return HUGE_VAL;
+  if( !_zPH3DDecompCutComponent( ws ) || !_zPH3DDecompFill( &ws->mark, zArraySize(&ws->mesh.vert), -1 ) ) return -1;
+  for( i=0; i<zArraySize(&ws->uf) && cost<limit; i++ ){
+    if( zIndexElemNC(&ws->next,i) == -2 || zIndexElemNC(&ws->uf,i) != i ) continue;
+    zArraySetSize( &ws->point, 0 );
+    for( k=i; k>=0; k=zIndexElemNC(&ws->next,k) )
+      if( !_zPH3DDecompCutPoint( ws, k, i ) ) return -1;
+    cost += _zPH3DDecompHull( ws, &hull, &lim );
+    zPH3DDestroy( &hull );
+  }
+  return cost;
+}
+
+/* choose up to a certain number of planes that resolve reflex edges in the current part in the order of
+ * the total length of them. Edges out of the part are removed from it. */
+static bool _zPH3DDecompCandEdge(_zPH3DDecompWS *ws, _zPH3DDecompPart *part)
+{
+  _zPH3DDecompPlaneOrder *order;
+  _zPH3DDecompEdge *edge;
+  _zPH3DDecompPlane *plane;
+  zAABox3D box;
+  double best = HUGE_VAL;
+  int i, j, k, n, num;
+  bool ret = false;
+
+  zVec3DCopy( zArrayElemNC(&ws->mesh.vert,0), &box.min );
+  zVec3DCopy( zArrayElemNC(&ws->mesh.vert,0), &box.max );
+  for( i=1; i<zArraySize(&ws->mesh.vert); i++ )
+    zAABox3DEnlarge( &box, zArrayElemNC(&ws->mesh.vert,i) );
+  zArraySetSize( &ws->cand, 0 );
+  for( n=0, i=0; i<zArraySize(&part->edge); i++ ){
+    edge = zArrayElemNC( &ws->edge, zIndexElemNC(&part->edge,i) );
+    for( k=0; k<3; k++ )
+      if( zMax( edge->v[0].e[k], edge->v[1].e[k] ) < box.min.e[k] - ws->cc.tol ||
+          zMin( edge->v[0].e[k], edge->v[1].e[k] ) > box.max.e[k] + ws->cc.tol ) break;
+    if( k < 3 ) continue;
+    zIndexSetElemNC( &part->edge, n, zIndexElemNC(&part->edge,i) );
+    n++;
+    for( j=0; j<3; j++ ){
+      plane = zArrayElemNC( &ws->plane, edge->plane[j] );
+      if( plane->weight == 0 && !_zCC3DIndexPush( &ws->cand, edge->plane[j] ) ) return false;
+      plane->weight += ( j < 2 ? 1 : _ZEO_PH3D_DECOMP_BISECT_WEIGHT ) * zVec3DDist( &edge->v[0], &edge->v[1] );
+    }
+  }
+  zArraySetSize( &part->edge, n );
+  if( ( n = zArraySize(&ws->cand) ) == 0 ) return true;
+  if( !( order = zAlloc( _zPH3DDecompPlaneOrder, n ) ) ){
+    ZALLOCERROR();
+    return false;
+  }
+  for( i=0; i<n; i++ ){
+    order[i].id = zIndexElemNC(&ws->cand,i);
+    plane = zArrayElemNC( &ws->plane, order[i].id );
+    order[i].d = -plane->weight;
+    plane->weight = 0;
+  }
+  qsort( order, n, sizeof(_zPH3DDecompPlaneOrder), _zPH3DDecompPlaneOrderCmp );
+  zArraySetSize( &ws->cand, 0 );
+  for( num=0, i=0; i<n && num<_ZEO_PH3D_DECOMP_PLANE_NUM; i++ ){
+    plane = zArrayElemNC( &ws->plane, order[i].id );
+    if( ( plane->cost = _zPH3DDecompEvalCut( ws, plane, best ) ) < 0 ) goto TERMINATE;
+    if( plane->cost == HUGE_VAL ) continue;
+    best = zMin( best, plane->cost );
+    if( !_zCC3DIndexPush( &ws->cand, order[i].id ) ) goto TERMINATE;
+    num++;
+  }
+  ret = true;
+ TERMINATE:
+  zFree( order );
+  return ret;
+}
+
+/* ********************************************************** */
+/* convex decomposition: division of parts
+ * ********************************************************** */
+
+/* side of a plane on which the farthest vertex of a cell from it lies: 0 if behind the plane, or 1 if in
+ * front of it. */
+static int _zPH3DDecompCellSide(_zPH3DDecompWS *ws, int c, const zPlane3D *plane)
+{
+  zCC3DFace *f;
+  double d, dmin = 0, dmax = 0;
+  int i, s, h;
+
+  for( i=0; i<zCC3DFaceNum(&ws->cc); i++ ){
+    f = zCC3DFace(&ws->cc,i);
+    for( s=0; s<2; s++ ){
+      if( f->cell[s] != c ) continue;
+      h = f->he[s];
+      do{
+        d = zPlane3DDistFromPoint( plane, zCC3DVert(&ws->cc,_zCC3DHE(&ws->cc,h)->org) );
+        dmin = zMin( dmin, d );
+        dmax = zMax( dmax, d );
+      } while( ( h = _zCC3DHE(&ws->cc,h)->next ) != f->he[s] );
+    }
+  }
+  return dmax > -dmin ? 1 : 0;
+}
+
+/* cut a part by a plane. The parts behind and in front of the plane are pushed to the stack.
+ * returns 1 if the part is divided, 0 if not, and -1 if failed. */
+static int _zPH3DDecompCut(_zPH3DDecompWS *ws, const _zPH3DDecompPart *part, int id)
+{
+  _zPH3DDecompPart *child[2];
+  _zPH3DDecompPlane *pl;
+  _zPH3DDecompEdge *edge;
+  zPlane3D plane;
+  zVec3D org;
+  double d[2];
+  int i, k, c, cf, ret;
+
+  k = zArraySize(&ws->stack);
+  if( !_zPH3DDecompPartPush( &ws->stack ) || !_zPH3DDecompPartPush( &ws->stack ) ) return -1;
+  child[0] = zArrayElemNC(&ws->stack,k);
+  child[1] = zArrayElemNC(&ws->stack,k+1);
+  pl = zArrayElemNC(&ws->plane,id);
+  zVec3DCopy( &pl->p, &org );
+  zPlane3DCreate( &plane, &org, &pl->norm );
+  ws->cc._tag++;
+  ws->cc._plane++;
+  for( i=0; i<zArraySize(&part->cell); i++ ){
+    c = zIndexElemNC(&part->cell,i);
+    if( ( ret = _zCC3DSplit( &ws->cc, c, &plane, ws->cc._tag, &cf ) ) < 0 )
+      ret = _zPH3DDecompCellSide( ws, c, &plane ); /* a numerically inconsistent cell is not cut */
+    if( !_zCC3DIndexPush( &child[ret==1?1:0]->cell, c ) ) return -1;
+    if( ret == 2 && !_zCC3DIndexPush( &child[1]->cell, cf ) ) return -1;
+  }
+  if( zArraySize(&child[0]->cell) == 0 || zArraySize(&child[1]->cell) == 0 ){
+    _zPH3DDecompPartFree( child[0] );
+    _zPH3DDecompPartFree( child[1] );
+    zArraySetSize( &ws->stack, k );
+    return 0;
+  }
+  for( i=0; i<zArraySize(&part->edge); i++ ){
+    edge = zArrayElemNC(&ws->edge,zIndexElemNC(&part->edge,i));
+    if( edge->plane[0] == id || edge->plane[1] == id || edge->plane[2] == id ) continue; /* resolved */
+    for( c=0; c<2; c++ ) d[c] = zPlane3DDistFromPoint( &plane, &edge->v[c] );
+    if( zMin( d[0], d[1] ) <= ws->cc.tol && !_zCC3DIndexPush( &child[0]->edge, zIndexElemNC(&part->edge,i) ) ) return -1;
+    if( zMax( d[0], d[1] ) >=-ws->cc.tol && !_zCC3DIndexPush( &child[1]->edge, zIndexElemNC(&part->edge,i) ) ) return -1;
+  }
+  return 1;
+}
+
+/* cut a part by the best candidate of the planes. If some of them are even, the first one, namely, that
+ * which resolves the longest reflex edges is chosen. */
+static int _zPH3DDecompCutBest(_zPH3DDecompWS *ws, const _zPH3DDecompPart *part)
+{
+  _zPH3DDecompPlane *plane;
+  double best;
+  int i, id, ret;
+
+  while( 1 ){
+    best = HUGE_VAL;
+    id = -1;
+    for( i=0; i<zArraySize(&ws->cand); i++ ){
+      plane = zArrayElemNC(&ws->plane,zIndexElemNC(&ws->cand,i));
+      if( plane->cost < best * ( 1 - _ZEO_PH3D_DECOMP_COST_RTOL ) ){
+        best = plane->cost;
+        id = zIndexElemNC(&ws->cand,i);
+      }
+    }
+    if( id < 0 ) return 0;
+    if( ( ret = _zPH3DDecompCut( ws, part, id ) ) != 0 ) return ret;
+    zArrayElemNC(&ws->plane,id)->cost = HUGE_VAL;
+  }
+}
+
+/* push connected components of the current part to the stack, if it consists of more than one.
+ * returns the number of the components, or -1 if failed. */
+static int _zPH3DDecompSeparate(_zPH3DDecompWS *ws, const _zPH3DDecompPart *part)
+{
+  _zPH3DDecompPart *child;
+  int i, k, num = 0;
+
+  if( !_zPH3DDecompComponent( ws ) ) return -1;
+  for( i=0; i<zArraySize(&ws->uf); i++ )
+    if( zIndexElemNC(&ws->uf,i) == i ) num++;
+  if( num <= 1 ) return num;
+  for( i=0; i<zArraySize(&ws->uf); i++ ){
+    if( zIndexElemNC(&ws->uf,i) != i ) continue;
+    if( !( child = _zPH3DDecompPartPush( &ws->stack ) ) ) return -1;
+    for( k=i; k>=0; k=zIndexElemNC(&ws->next,k) )
+      if( !_zCC3DIndexPush( &child->cell, zIndexElemNC(&part->cell,k) ) ) return -1;
+    for( k=0; k<zArraySize(&part->edge); k++ )
+      if( !_zCC3DIndexPush( &child->edge, zIndexElemNC(&part->edge,k) ) ) return -1;
+  }
+  return num;
+}
+
+/* separate a part into cells, which are pushed to the stack. */
+static bool _zPH3DDecompSeparateCell(_zPH3DDecompWS *ws, const _zPH3DDecompPart *part)
+{
+  _zPH3DDecompPart *child;
+  int i;
+
+  for( i=0; i<zArraySize(&part->cell); i++ )
+    if( !( child = _zPH3DDecompPartPush( &ws->stack ) ) ||
+        !_zCC3DIndexPush( &child->cell, zIndexElemNC(&part->cell,i) ) ) return false;
+  return true;
+}
+
+/* convex hull of the current part. */
+static bool _zPH3DDecompPartHull(_zPH3DDecompWS *ws, _zPH3DDecompPart *part)
+{
+  int i;
+
+  zArraySetSize( &ws->point, 0 );
+  for( i=0; i<zArraySize(&ws->mesh.vert); i++ )
+    if( zIndexElemNC(&ws->mesh.bound,i) &&
+        !_zPH3DDecompPushVec( &ws->point, zArrayElemNC(&ws->mesh.vert,i) ) ) return false;
+  part->vol = ws->mesh.vol;
+  _zPH3DDecompHull( ws, &part->hull, &part->lim );
+  return true;
+}
+
+/* divide a part, or move it to the array of convex parts if it is convex. */
+static bool _zPH3DDecompDivide(_zPH3DDecompWS *ws, _zPH3DDecompPart *part)
+{
+  _zPH3DDecompPart *cp;
+  int ret;
+
+  if( !_zPH3DDecompMeshCreate( ws, &part->cell ) ) return false;
+  if( ( ret = _zPH3DDecompSeparate( ws, part ) ) < 0 ) return false;
+  if( ret > 1 ) return true;
+  if( !_zPH3DDecompPartHull( ws, part ) ) return false;
+  if( ws->mesh.cellnum > 1 && zPH3DVolume( &part->hull ) - part->vol > part->lim ){
+    if( !_zPH3DDecompCandEdge( ws, part ) || ( ret = _zPH3DDecompCutBest( ws, part ) ) < 0 ) return false;
+    return ret > 0 || _zPH3DDecompSeparateCell( ws, part );
+  }
+  if( !( cp = _zPH3DDecompPartPush( &ws->part ) ) ) return false;
+  zArrayMoveTo( &part->cell, &cp->cell );
+  zArrayMoveTo( zPH3DVertArray(&part->hull), zPH3DVertArray(&cp->hull) );
+  zArrayMoveTo( zPH3DFaceArray(&part->hull), zPH3DFaceArray(&cp->hull) );
+  cp->vol = part->vol;
+  cp->lim = part->lim;
+  return true;
+}
+
+/* divide a polyhedron into convex parts. */
+static bool _zPH3DDecompDivideAll(_zPH3DDecompWS *ws)
+{
+  _zPH3DDecompPart *cp, part;
+  int i;
+  bool ret = true;
+
+  if( !( cp = _zPH3DDecompPartPush( &ws->stack ) ) ) return false;
+  for( i=0; i<zCC3DCellNum(&ws->cc); i++ )
+    if( zCC3DCellIsSolid(&ws->cc,i) && !_zCC3DIndexPush( &cp->cell, i ) ) return false;
+  for( i=0; i<zArraySize(&ws->edge); i++ )
+    if( !_zCC3DIndexPush( &cp->edge, i ) ) return false;
+  while( ret && zArraySize(&ws->stack) > 0 ){
+    /* the part is taken out of the stack, since the array of the stack can be reallocated */
+    zCopy( _zPH3DDecompPart, zArrayHead(&ws->stack), &part );
+    zArraySetSize( &ws->stack, zArraySize(&ws->stack)-1 );
+    ret = _zPH3DDecompDivide( ws, &part );
+    _zPH3DDecompPartFree( &part );
+  }
+  return ret;
+}
+
+/* ********************************************************** */
+/* convex decomposition: merge of parts
+ * ********************************************************** */
+
+/* convex hull of the union of two parts. It returns the false value if failed. */
+static bool _zPH3DDecompUnionHull(_zPH3DDecompWS *ws, int i, int j, zPH3D *hull, double *lim)
+{
+  const zPH3D *h[2];
+  int k, l;
+
+  h[0] = &zArrayElemNC(&ws->part,i)->hull;
+  h[1] = &zArrayElemNC(&ws->part,j)->hull;
+  zArraySetSize( &ws->point, 0 );
+  for( k=0; k<2; k++ )
+    for( l=0; l<zPH3DVertNum(h[k]); l++ )
+      if( !_zPH3DDecompPushVec( &ws->point, zPH3DVert(h[k],l) ) ) return false;
+  _zPH3DDecompHull( ws, hull, lim );
+  return true;
+}
+
+/* check if the union of a pair of parts is convex. */
+static bool _zPH3DDecompEvalPair(_zPH3DDecompWS *ws, _zPH3DDecompPair *pair)
+{
+  zPH3D hull;
+  double lim;
+
+  if( !_zPH3DDecompUnionHull( ws, pair->i, pair->j, &hull, &lim ) ) return false;
+  pair->vol = zArrayElemNC(&ws->part,pair->i)->vol + zArrayElemNC(&ws->part,pair->j)->vol;
+  pair->convex = zPH3DFaceNum(&hull) > 0 && zPH3DVolume( &hull ) - pair->vol <= lim;
+  zPH3DDestroy( &hull );
+  return true;
+}
+
+static int _zPH3DDecompPairCmp(const void *p1, const void *p2)
+{
+  const _zPH3DDecompPair *pair1 = (const _zPH3DDecompPair *)p1;
+  const _zPH3DDecompPair *pair2 = (const _zPH3DDecompPair *)p2;
+
+  if( pair1->i != pair2->i ) return pair1->i < pair2->i ? -1 : 1;
+  return pair1->j < pair2->j ? -1 : pair1->j > pair2->j ? 1 : 0;
+}
+
+/* find pairs of adjacent parts, which share faces of cells. */
+static bool _zPH3DDecompFindPair(_zPH3DDecompWS *ws, _zPH3DDecompPairArray *pair)
+{
+  _zPH3DDecompPair *cp;
+  zCC3DFace *f;
+  int i, j, n;
+
+  if( !_zPH3DDecompExtend( &ws->cmap, zCC3DCellNum(&ws->cc) ) ) return false;
+  for( i=0; i<zArraySize(&ws->part); i++ )
+    for( j=0; j<zArraySize(&zArrayElemNC(&ws->part,i)->cell); j++ )
+      zIndexSetElemNC( &ws->cmap, zIndexElemNC(&zArrayElemNC(&ws->part,i)->cell,j), i );
+  for( i=0; i<zCC3DFaceNum(&ws->cc); i++ ){
+    f = zCC3DFace(&ws->cc,i);
+    if( f->cell[0] < 0 || f->cell[1] < 0 ) continue;
+    j = zIndexElemNC(&ws->cmap,f->cell[0]);
+    n = zIndexElemNC(&ws->cmap,f->cell[1]);
+    if( j < 0 || n < 0 || j == n ) continue;
+    _zCC3DArrayPush( pair, _zPH3DDecompPair, cp );
+    if( !cp ) return false;
+    cp->i = zMin( j, n );
+    cp->j = zMax( j, n );
+  }
+  if( zArraySize(pair) == 0 ) return true;
+  qsort( zArrayBuf(pair), zArraySize(pair), sizeof(_zPH3DDecompPair), _zPH3DDecompPairCmp );
+  for( n=1, i=1; i<zArraySize(pair); i++ )
+    if( _zPH3DDecompPairCmp( zArrayElemNC(pair,n-1), zArrayElemNC(pair,i) ) != 0 )
+      zCopy( _zPH3DDecompPair, zArrayElemNC(pair,i), zArrayElemNC(pair,n++) );
+  zArraySetSize( pair, n );
+  for( i=0; i<n; i++ )
+    if( !_zPH3DDecompEvalPair( ws, zArrayElemNC(pair,i) ) ) return false;
+  return true;
+}
+
+/* merge the part j into the part i, and update pairs. */
+static bool _zPH3DDecompMergePair(_zPH3DDecompWS *ws, _zPH3DDecompPairArray *pair, int i, int j)
+{
+  _zPH3DDecompPart *pi, *pj;
+  _zPH3DDecompPair *cp;
+  zPH3D hull;
+  double lim;
+  int k, n, o;
+
+  if( !_zPH3DDecompUnionHull( ws, i, j, &hull, &lim ) ) return false;
+  pi = zArrayElemNC(&ws->part,i);
+  pj = zArrayElemNC(&ws->part,j);
+  zArrayMoveTo( zPH3DVertArray(&hull), zPH3DVertArray(&pi->hull) );
+  zArrayMoveTo( zPH3DFaceArray(&hull), zPH3DFaceArray(&pi->hull) );
+  zPH3DDestroy( &pj->hull );
+  pi->vol += pj->vol;
+  pi->lim = lim;
+  /* mark has flags of parts adjacent to the part i */
+  if( !_zPH3DDecompFill( &ws->mark, zArraySize(&ws->part), 0 ) ) return false;
+  for( n=0, k=0; k<zArraySize(pair); k++ ){
+    cp = zArrayElemNC(pair,k);
+    if( cp->i == i || cp->j == i || cp->i == j || cp->j == j ){
+      o = cp->i == i || cp->i == j ? cp->j : cp->i;
+      if( o == i || o == j || zIndexElemNC(&ws->mark,o) ) continue;
+      zIndexSetElemNC( &ws->mark, o, 1 );
+      cp->i = zMin( i, o );
+      cp->j = zMax( i, o );
+      if( !_zPH3DDecompEvalPair( ws, cp ) ) return false;
+    }
+    if( k != n ) zCopy( _zPH3DDecompPair, cp, zArrayElemNC(pair,n) );
+    n++;
+  }
+  zArraySetSize( pair, n );
+  return true;
+}
+
+/* merge adjacent parts the union of which is convex, the largest first. */
+static bool _zPH3DDecompMerge(_zPH3DDecompWS *ws)
+{
+  _zPH3DDecompPairArray pair;
+  _zPH3DDecompPair *cp;
+  int k, best;
+  bool ret = false;
+
+  zArrayInit( &pair );
+  if( !_zPH3DDecompFindPair( ws, &pair ) ) goto TERMINATE;
+  while( 1 ){
+    for( best=-1, k=0; k<zArraySize(&pair); k++ ){
+      cp = zArrayElemNC(&pair,k);
+      if( cp->convex && ( best < 0 || cp->vol > zArrayElemNC(&pair,best)->vol ) ) best = k;
+    }
+    if( best < 0 ) break;
+    cp = zArrayElemNC(&pair,best);
+    if( !_zPH3DDecompMergePair( ws, &pair, cp->i, cp->j ) ) goto TERMINATE;
+  }
+  ret = true;
+ TERMINATE:
+  zArrayFree( &pair );
+  return ret;
+}
+
+/* convert a polyhedron to cells, and find reflex edges of it. */
+static bool _zPH3DDecompCreate(_zPH3DDecompWS *ws, const zPH3D *ph)
+{
+  zAABox3D *box;
+  double area = 0;
+  int i;
+
+  if( !zCC3DFromPH3D( &ws->cc, ph ) ) return false;
+  for( i=0; i<zPH3DFaceNum(ph); i++ ) area += zTri3DArea( zPH3DFace(ph,i) );
+  /* the volume is inconsistent if the polyhedron intersects itself */
+  if( fabs( zCC3DVolume( &ws->cc ) - zPH3DVolume( ph ) ) > _ZEO_PH3D_DECOMP_RTOL * ws->cc.tol * area ){
+    ZRUNERROR( ZEO_ERR_PH_SELFINTERSECT );
+    return false;
+  }
+  box = &ws->cc.universe;
+  zAABox3DCenter( box, &ws->center );
+  return _zPH3DDecompFindEdge( ws, ph ) && _zPH3DDecompUnifyPlane( ws, zVec3DDist( &box->min, &box->max ) );
+}
+
+/* convert convex parts to a list of polyhedra, where degenerate ones are omitted. */
+static bool _zPH3DDecompToList(_zPH3DDecompWS *ws, zPH3DList *list)
+{
+  _zPH3DDecompPart *part;
+  zPH3DListCell *cp;
+  int i;
+
+  for( i=0; i<zArraySize(&ws->part); i++ ){
+    part = zArrayElemNC(&ws->part,i);
+    if( zPH3DFaceNum(&part->hull) == 0 || zPH3DVolume( &part->hull ) <= part->lim ) continue;
+    if( !( cp = zAlloc( zPH3DListCell, 1 ) ) ){
+      ZALLOCERROR();
+      return false;
+    }
+    zPH3DInit( &cp->data );
+    zArrayMoveTo( zPH3DVertArray(&part->hull), zPH3DVertArray(&cp->data) );
+    zArrayMoveTo( zPH3DFaceArray(&part->hull), zPH3DFaceArray(&cp->data) );
+    zListInsertHead( list, cp );
+  }
+  return true;
+}
+
+/* convex decomposition of a 3D polyhedron. */
+bool zPH3DConvexDecomp(const zPH3D *ph, zPH3DList *list)
+{
+  _zPH3DDecompWS ws;
+  bool ret;
+
+  zListInit( list );
+  _zPH3DDecompWSInit( &ws );
+  ret = _zPH3DDecompCreate( &ws, ph ) && _zPH3DDecompDivideAll( &ws ) &&
+        _zPH3DDecompMerge( &ws ) && _zPH3DDecompToList( &ws, list );
+  if( !ret ) zPH3DListDestroy( list );
+  _zPH3DDecompWSDestroy( &ws );
+  return ret;
+}

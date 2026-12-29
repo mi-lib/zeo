@@ -50,6 +50,7 @@
 #define ZEO_ERR_PH_INVALID_LOOP               "invalid format for loop"
 #define ZEO_ERR_PH_EMPTY                      "polyhedron without faces"
 #define ZEO_ERR_PH_NOTCONNECTED               "faces of a polyhedron not connected with each other"
+#define ZEO_ERR_PH_SELFINTERSECT              "polyhedron intersecting itself"
 #define ZEO_ERR_PH_TOOSMALL_ARC               "too small radius of an arc: %g"
 
 #define ZEO_ERR_TOOLONGNAME                   "too long name, truncated to %s"

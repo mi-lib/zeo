@@ -170,6 +170,25 @@ void assert_cc3d_property()
     ccref.areaNormalVec( &norm ) == &norm && zVec3DEqual( &norm, &norm_answer ) );
 }
 
+void assert_cc3d_convex_decomp()
+{
+  const zVec3D bottom[] = { { 0, 0, 0 }, { 0, 2, 0 }, { 1, 2, 0 }, { 1, 1, 0 }, { 2, 1, 0 }, { 2, 0, 0 } };
+  zPH3D ph;
+  zPH3DList list;
+
+  ph.createPrism( bottom, 6, { 0, 0, 1 } );
+  if( ph.volume() < 0 ) ph.flip();
+  bool result = zeo::cc3d::convexDecomp( &ph, &list ) && zeo::cc3d::convexDecomp( &ph, &list ) && zListSize(&list) == 2;
+  double vol = 0;
+  zPH3DListCell *cp;
+  zListForEach( &list, cp ){
+    if( !cp->data.isConvex() ) result = false;
+    vol += cp->data.volume();
+  }
+  zPH3DList moved( std::move( list ) );
+  zAssert( C++::zeo::cc3d::convexDecomp, result && zIsTol( vol - 3, TOL ) && zListIsEmpty(&list) && zListSize(&moved) == 2 );
+}
+
 int main(void)
 {
   assert_cc3d_create();
@@ -178,5 +197,6 @@ int main(void)
   assert_cc3d_operation();
   assert_cc3d_cut();
   assert_cc3d_property();
+  assert_cc3d_convex_decomp();
   return 0;
 }

@@ -314,6 +314,20 @@ __ZEO_EXPORT zVec3D *zCC3DAreaNormalVec(const zCC3D *cc, zVec3D *norm);
  */
 __ZEO_EXPORT bool zCC3DCheck(zCC3D *cc);
 
+/*! \brief convex decomposition of a 3D polyhedron.
+ *
+ * zPH3DConvexDecomp() decomposes a 3D polyhedron \a ph into convex polyhedra, which exactly fill \a ph
+ * without overlapping each other. The result is stored as a list of polyhedra pointed by \a list.
+ * The decomposition is not unique. The number of polyhedra is reduced heuristically, while it is not
+ * necessarily the minimum.
+ * \a ph has to be closed (see zPH3DIsClosed()), have faces oriented outward, and not intersect itself.
+ * If faces of \a ph do not share vertices, apply zPH3DMergeVert() in advance.
+ * \return
+ * zPH3DConvexDecomp() returns the true value if it succeeds. It returns the false value and makes
+ * \a list empty if \a ph does not satisfy the above conditions, or if it fails to allocate memory.
+ */
+__ZEO_EXPORT bool zPH3DConvexDecomp(const zPH3D *ph, zPH3DList *list);
+
 __END_DECLS
 
 #ifdef __cplusplus
@@ -398,6 +412,10 @@ inline zVec3D zCC3D::barycenter() const { zVec3D c; zCC3DBarycenter( this, &c );
 inline zVec3D *zCC3D::areaNormalVec(zVec3D *norm) const { return zCC3DAreaNormalVec( this, norm ); }
 inline zVec3D zCC3D::areaNormalVec() const { zVec3D norm; zCC3DAreaNormalVec( this, &norm ); return norm; }
 inline bool zCC3D::check(){ return zCC3DCheck( this ); }
+
+namespace zeo { namespace cc3d {
+inline bool convexDecomp(const zPH3D *ph, zPH3DList *list){ zPH3DListDestroy( list ); return zPH3DConvexDecomp( ph, list ); }
+} } /* namespace zeo::cc3d */
 #endif /* __cplusplus */
 
 #endif /* __ZEO_CC3D_H__ */

@@ -499,6 +499,7 @@ inline zPH3D *zPH3D::fromZTK(ZTK *ztk){ zPH3D ph; return zPH3DFromZTK( &ph, ztk 
 inline void zPH3D::fprintZTK(FILE *fp) const { zPH3DFPrintZTK( fp, this ); }
 #endif
 
+#include <zeo/zeo_ph3d_list.h>
 #include <zeo/zeo_ph3d_stl.h>
 #include <zeo/zeo_ph3d_ply.h>
 #include <zeo/zeo_ph3d_obj.h>

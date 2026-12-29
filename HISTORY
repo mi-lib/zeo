@@ -1,3 +1,7 @@
+2026.12.29. Added convex_decomp_test. [example]
+2026.12.29. Added cc3d_decomp_test, and added a test of zeo::cc3d::convexDecomp to cpp_cc3d_test. [test]
+2026.12.29. Added zPH3DConvexDecomp and zeo::cc3d::convexDecomp, which decomposes a polyhedron into convex polyhedra. [zeo_cc3d]
+2026.12.29. Added zPH3DList and zPH3DListDestroy. [zeo_ph3d_list]
 2026.12.29. Added a test of zPH3DMergeVertDRC to ph3d_test. [test]
 2026.12.29. Reimplemented zPH3D::mergeVert to use zPH3DMergeVertDRC. [zeo_ph3d]
 2026.12.29. Added zPH3DMergeVertDRC. [zeo_ph3d]
