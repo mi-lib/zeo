@@ -314,10 +314,22 @@ __ZEO_EXPORT zVec3D *zCC3DAreaNormalVec(const zCC3D *cc, zVec3D *norm);
  */
 __ZEO_EXPORT bool zCC3DCheck(zCC3D *cc);
 
+/*! \brief default tolerance of concavity for convex decomposition */
+#define ZEO_CONVEX_DECOMP_TOL_DEFAULT ( 0.05 )
+
 /*! \brief convex decomposition of a 3D polyhedron.
  *
- * zPH3DConvexDecomp() decomposes a 3D polyhedron \a ph into convex polyhedra, which exactly fill \a ph
- * without overlapping each other. The result is stored as a list of polyhedra pointed by \a list.
+ * zPH3DConvexDecomp() decomposes a 3D polyhedron \a ph into convex polyhedra. The result is stored as a
+ * list of polyhedra pointed by \a list.
+ * \a tol is the tolerance of concavity, namely, the distance between the surfaces of a part of \a ph and
+ * the convex hull of it. It is a ratio to half of the longest side of the axis-aligned bounding box of
+ * \a ph. ZEO_CONVEX_DECOMP_TOL_DEFAULT is a standard value.
+ * If \a tol is positive, the convex polyhedra cover \a ph, stick out of \a ph approximately within the
+ * tolerance, and might overlap each other. The smaller \a tol is, the more polyhedra are made. Vertices
+ * that hardly affect the shapes are removed, so that \a ph might also stick out of the convex polyhedra
+ * within a thousandth of the tolerance.
+ * If \a tol is zero or negative, the convex polyhedra exactly fill \a ph without overlapping each other.
+ * It might make a huge number of polyhedra from a shape with curved surfaces.
  * The decomposition is not unique. The number of polyhedra is reduced heuristically, while it is not
  * necessarily the minimum.
  * \a ph has to be closed (see zPH3DIsClosed()), have faces oriented outward, and not intersect itself.
@@ -326,7 +338,7 @@ __ZEO_EXPORT bool zCC3DCheck(zCC3D *cc);
  * zPH3DConvexDecomp() returns the true value if it succeeds. It returns the false value and makes
  * \a list empty if \a ph does not satisfy the above conditions, or if it fails to allocate memory.
  */
-__ZEO_EXPORT bool zPH3DConvexDecomp(const zPH3D *ph, zPH3DList *list);
+__ZEO_EXPORT bool zPH3DConvexDecomp(const zPH3D *ph, zPH3DList *list, double tol);
 
 __END_DECLS
 
@@ -414,7 +426,7 @@ inline zVec3D zCC3D::areaNormalVec() const { zVec3D norm; zCC3DAreaNormalVec( th
 inline bool zCC3D::check(){ return zCC3DCheck( this ); }
 
 namespace zeo { namespace cc3d {
-inline bool convexDecomp(const zPH3D *ph, zPH3DList *list){ zPH3DListDestroy( list ); return zPH3DConvexDecomp( ph, list ); }
+inline bool convexDecomp(const zPH3D *ph, zPH3DList *list, double tol = ZEO_CONVEX_DECOMP_TOL_DEFAULT){ zPH3DListDestroy( list ); return zPH3DConvexDecomp( ph, list, tol ); }
 } } /* namespace zeo::cc3d */
 #endif /* __cplusplus */
 

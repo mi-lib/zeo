@@ -178,7 +178,7 @@ void assert_cc3d_convex_decomp()
 
   ph.createPrism( bottom, 6, { 0, 0, 1 } );
   if( ph.volume() < 0 ) ph.flip();
-  bool result = zeo::cc3d::convexDecomp( &ph, &list ) && zeo::cc3d::convexDecomp( &ph, &list ) && zListSize(&list) == 2;
+  bool result = zeo::cc3d::convexDecomp( &ph, &list, 0 ) && zeo::cc3d::convexDecomp( &ph, &list ) && zListSize(&list) == 2;
   double vol = 0;
   zPH3DListCell *cp;
   zListForEach( &list, cp ){

@@ -83,6 +83,21 @@ bool check_point(const zPH3D *ph, zPH3DList *list, int n)
   return true;
 }
 
+/* check if a part is a closed convex polyhedron with the normal vectors of all faces directed outward. */
+bool check_part(const zPH3D *ph)
+{
+  zVec3D center, d;
+  int i;
+
+  if( !zPH3DIsClosed( ph ) || !zPH3DIsConvex( ph ) ) return false;
+  zPH3DBarycenter( ph, &center );
+  for( i=0; i<zPH3DFaceNum(ph); i++ ){
+    zVec3DSub( zPH3DFaceVert(ph,i,0), &center, &d );
+    if( zVec3DInnerProd( zTri3DNorm(zPH3DFace(ph,i)), &d ) <= 0 ) return false;
+  }
+  return true;
+}
+
 /* decompose a polyhedron, and check if the parts are convex and exactly fill it. It returns the number of
  * the parts, or -1 if the result is invalid. */
 int decomp(const zPH3D *ph)
@@ -92,13 +107,49 @@ int decomp(const zPH3D *ph)
   double vol = 0;
   int num;
 
-  if( !zPH3DConvexDecomp( ph, &list ) ) return -1;
+  if( !zPH3DConvexDecomp( ph, &list, 0 ) ) return -1;
   num = zListSize(&list);
   zListForEach( &list, cp ){
-    if( !zPH3DIsClosed( &cp->data ) || !zPH3DIsConvex( &cp->data ) ) num = -1;
+    if( !check_part( &cp->data ) ) num = -1;
     vol += zPH3DVolume( &cp->data );
   }
   if( !zIsTol( vol / zPH3DVolume( ph ) - 1, TOL ) || !check_point( ph, &list, 100 ) ) num = -1;
+  zPH3DListDestroy( &list );
+  return num;
+}
+
+/* approximately decompose a polyhedron, and check if the parts are convex, cover it, and stick out of it
+ * within a tolerance. It returns the number of the parts, or -1 if the result is invalid. */
+int decomp_approx(const zPH3D *ph, double tol)
+{
+  zPH3DList list;
+  zPH3DListCell *cp;
+  zAABox3D box;
+  zVec3D p;
+  double size, margin;
+  int i, j, num;
+  bool is_covered;
+
+  if( !zPH3DConvexDecomp( ph, &list, tol ) ) return -1;
+  num = zListSize(&list);
+  zPH3DAABB( ph, &box );
+  size = 0.5 * zMax3( box.max.c.x - box.min.c.x, box.max.c.y - box.min.c.y, box.max.c.z - box.min.c.z );
+  margin = ( 2.0e-3 * tol + TOL ) * size; /* redundant vertices are removed within a thousandth of the tolerance */
+  zListForEach( &list, cp )
+    if( !check_part( &cp->data ) ) num = -1;
+  for( i=0; i<200; i++ ){
+    for( j=0; j<3; j++ ) p.e[j] = zRandF( box.min.e[j], box.max.e[j] );
+    is_covered = false;
+    zListForEach( &list, cp )
+      if( zPH3DPointIsInside( &cp->data, &p, margin ) ) is_covered = true;
+    if( zPH3DPointIsInside( ph, &p,-margin ) && !is_covered ) num = -1;
+  }
+  /* the tolerance is multiplied, since the concavity is evaluated at sampled points */
+  zListForEach( &list, cp )
+    for( i=0; i<zPH3DFaceNum(&cp->data); i++ ){
+      zTri3DBarycenter( zPH3DFace(&cp->data,i), &p );
+      if( zPH3DDistFromPoint( ph, &p ) > 2 * tol * size + margin ) num = -1;
+    }
   zPH3DListDestroy( &list );
   return num;
 }
@@ -127,7 +178,8 @@ void assert_convex_decomp_boxes(void)
     for( j=0; j<10; j++ ){
       create_boxes( &ph, shape[i].box, shape[i].n );
       xform_rand( &ph );
-      if( decomp( &ph ) != shape[i].num ) result = false;
+      if( decomp( &ph ) != shape[i].num ||
+          decomp_approx( &ph, ZEO_CONVEX_DECOMP_TOL_DEFAULT ) != shape[i].num ) result = false;
       zPH3DDestroy( &ph );
     }
   zAssert( zPH3DConvexDecomp (union of boxes), result );
@@ -149,6 +201,72 @@ void assert_convex_decomp_ring(void)
     zPH3DDestroy( &ph );
   }
   zAssert( zPH3DConvexDecomp (ring), result );
+}
+
+/* create a bowl, all planes of the rim of which meet at a point. */
+void create_bowl(zPH3D *ph)
+{
+  zVec3D loop[16], center = _vec3D_( 0, 0, 0 ), axis = _vec3D_( 0, 0, 1 );
+  double angle;
+  int i;
+
+  for( i=0; i<8; i++ ){
+    angle = zPI_2 * ( i + 0.5 ) / 8;
+    zVec3DCreate( &loop[i], cos(angle), 0, -sin(angle) );
+    zVec3DCreate( &loop[15-i], 0.9*cos(angle), 0, -0.9*sin(angle) );
+  }
+  zPH3DCreateTorus( ph, loop, 16, 24, &center, &axis );
+  if( zPH3DVolume( ph ) < 0 ) zPH3DFlipDRC( ph );
+  xform_rand( ph );
+}
+
+/* a cell complex must have the same volume with the original polyhedron in any pose. */
+void assert_cc3d_bowl(void)
+{
+  zPH3D ph;
+  zCC3D cc;
+  int i, testnum = 200;
+  bool result = true;
+
+  for( i=0; i<testnum; i++ ){
+    create_bowl( &ph );
+    if( zCC3DFromPH3D( &cc, &ph ) ){
+      if( !zIsTol( zCC3DVolume( &cc ) / zPH3DVolume( &ph ) - 1, 1.0e-7 ) ) result = false;
+    } else
+      result = false;
+    zCC3DDestroy( &cc );
+    zPH3DDestroy( &ph );
+  }
+  zAssert( zCC3DFromPH3D (bowl), result );
+}
+
+/* a fine torus and a thin bowl, which are divided into a huge number of parts if decomposed exactly */
+void assert_convex_decomp_approx(void)
+{
+  zVec3D loop[16], center = _vec3D_( 0, 0, 0 ), axis = _vec3D_( 0, 0, 1 );
+  zPH3D ph;
+  double angle;
+  int i, num1, num2, num3;
+  bool result_torus = true, result_bowl = true;
+
+  for( i=0; i<16; i++ ){
+    angle = zPIx2 * i / 16;
+    zVec3DCreate( &loop[i], 3 + cos(angle), 0, sin(angle) );
+  }
+  zPH3DCreateTorus( &ph, loop, 16, 32, &center, &axis );
+  if( zPH3DVolume( &ph ) < 0 ) zPH3DFlipDRC( &ph );
+  xform_rand( &ph );
+  num1 = decomp_approx( &ph, 0.02 );
+  num2 = decomp_approx( &ph, 0.1 );
+  num3 = decomp_approx( &ph, 2 );
+  if( num1 < 0 || num2 < 4 || num1 <= num2 || num1 > 64 || num3 != 1 ) result_torus = false;
+  zPH3DDestroy( &ph );
+
+  create_bowl( &ph );
+  if( ( num1 = decomp_approx( &ph, 0.1 ) ) < 4 || num1 > 64 ) result_bowl = false;
+  zPH3DDestroy( &ph );
+  zAssert( zPH3DConvexDecomp (approximation of torus), result_torus );
+  zAssert( zPH3DConvexDecomp (approximation of bowl), result_bowl );
 }
 
 /* Schoenhardt's polyhedron, which cannot be divided into tetrahedra without additional vertices. */
@@ -191,6 +309,7 @@ void assert_convex_decomp_random(void)
     create_boxes( &ph, (const double (*)[6])box, 6 );
     xform_rand( &ph );
     if( decomp( &ph ) < 1 ) result = false;
+    if( i % 10 == 0 && decomp_approx( &ph, ZEO_CONVEX_DECOMP_TOL_DEFAULT ) < 1 ) result = false;
     zPH3DDestroy( &ph );
   }
   zAssert( zPH3DConvexDecomp (random), result );
@@ -236,15 +355,15 @@ void assert_convex_decomp_invalid(void)
       zPH3DVert(&twin,zPH3DFaceVert(&ph,j,2)-zPH3DVertBuf(&ph)+(i==j?0:n)) );
   }
   zEchoOff(); /* error messages are expected below */
-  result_intersect = !zPH3DConvexDecomp( &twin, &list ) && zListIsEmpty(&list);
+  result_intersect = !zPH3DConvexDecomp( &twin, &list, 0 ) && zListIsEmpty(&list);
   zPH3DDestroy( &twin );
   zPH3DFlipDRC( &ph );
-  result_inverted = !zPH3DConvexDecomp( &ph, &list ) && zListIsEmpty(&list);
+  result_inverted = !zPH3DConvexDecomp( &ph, &list, 0 ) && zListIsEmpty(&list);
   zPH3DFlipDRC( &ph );
   zPH3DSetFaceNum( &ph, zPH3DFaceNum(&ph) - 1 );
-  result_open = !zPH3DConvexDecomp( &ph, &list ) && zListIsEmpty(&list);
+  result_open = !zPH3DConvexDecomp( &ph, &list, 0 ) && zListIsEmpty(&list);
   zPH3DDestroy( &ph );
-  result_empty = !zPH3DConvexDecomp( &ph, &list ) && zListIsEmpty(&list);
+  result_empty = !zPH3DConvexDecomp( &ph, &list, 0 ) && zListIsEmpty(&list);
   zEchoOn();
   zAssert( zPH3DConvexDecomp (self-intersecting), result_intersect );
   zAssert( zPH3DConvexDecomp (inverted), result_inverted );
@@ -257,6 +376,8 @@ int main(void)
   zRandInit();
   assert_convex_decomp_boxes();
   assert_convex_decomp_ring();
+  assert_cc3d_bowl();
+  assert_convex_decomp_approx();
   assert_convex_decomp_schoenhardt();
   assert_convex_decomp_random();
   assert_convex_decomp_nonmanifold();

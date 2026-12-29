@@ -328,11 +328,13 @@ static int _zCC3DChainEnd(zCC3D *cc, int h)
  * from a plane by hill-climbing. Since the cell is convex, a vertex none of whose neighbors is
  * farther is the farthest. Vertices at the same distance within the tolerance, which lie on a face
  * or an edge parallel to the plane or on tiny edges made by numerical errors, are searched
- * breadth-first to find a farther neighbor. */
+ * breadth-first to find a farther neighbor. If it stops without reaching the side of the plane to
+ * climb to, all vertices are searched, since a cluster of almost identical vertices might be larger
+ * than the margin and trap it. */
 static int _zCC3DClimb(zCC3D *cc, int h, const zPlane3D *plane, double sign, double *s, zIndexStruct *queue)
 {
   int i, g, hp, best, w;
-  double sv, sw, sb;
+  double sv, sw, sb, margin = 2*cc->tol;
 
   cc->_stamp++;
   _zCC3DV(cc,_zCC3DHE(cc,h)->org)->_visit = cc->_stamp;
@@ -365,12 +367,16 @@ static int _zCC3DClimb(zCC3D *cc, int h, const zPlane3D *plane, double sign, dou
     g = hp;
     do{
       w = _zCC3DTarget( cc, g );
-      if( _zCC3DV(cc,w)->_visit != cc->_stamp && sign * _zCC3DDist( cc, w, plane ) >= sv - 2*cc->tol ){
+      if( _zCC3DV(cc,w)->_visit != cc->_stamp && sign * _zCC3DDist( cc, w, plane ) >= sv - margin ){
         _zCC3DV(cc,w)->_visit = cc->_stamp;
         if( !_zCC3DIndexPush( queue, _zCC3DHE(cc,g)->next ) ) return -1;
       }
       g = _zCC3DRotate( cc, g );
     } while( g != hp );
+    if( i == zArraySize(queue) - 1 && sv <= cc->tol && margin < HUGE_VAL ){
+      margin = HUGE_VAL; /* search all vertices */
+      i = -1;
+    }
   }
   *s = sign * sv;
   return h;
@@ -2482,10 +2488,21 @@ bool zCC3DCheck(zCC3D *cc)
  * actually cutting cells. Since the number of the planes is finite and a plane does not cross the parts
  * already divided by it, the division terminates. If no plane divides a non-convex part, for example,
  * due to an edge shared by more than two faces, it is separated into cells.
+ *
+ * For approximate decomposition, a part is not divided if its concavity, namely, the Hausdorff distance
+ * between the surfaces of the part and its convex hull is within the tolerance. The maximum distance from
+ * the former to the latter is found at vertices, and that in the opposite direction at points sampled on
+ * the convex hull. Both are necessary, since a thin bowl, for example, has vertices only near its convex
+ * hull. A face of the convex hull apart from the surface of the part is called a bridge. Cuts across
+ * bridges are preferred, since the sum of the volumes of the convex hulls hardly decreases by the first
+ * cut of a hollow shape. Planes perpendicular to the axes are also evaluated for shapes with only gentle
+ * concavity. Then, adjacent parts are merged as long as the concavity of the union is within the tolerance.
  */
 
-/* maximum number of planes to be evaluated for each part. */
-#define _ZEO_PH3D_DECOMP_PLANE_NUM 64
+/* maximum number of planes that resolve reflex edges to be evaluated for each part in exact and approximate
+ * decomposition. */
+#define _ZEO_PH3D_DECOMP_PLANE_NUM        64
+#define _ZEO_PH3D_DECOMP_PLANE_NUM_APPROX 16
 
 /* weight of the bisector of a reflex edge with respect to the extensions of the adjacent faces, which are
  * preferred if they are even. */
@@ -2497,6 +2514,30 @@ bool zCC3DCheck(zCC3D *cc)
 /* tolerance of the thickness between a part and its convex hull with respect to that of the cell
  * complex. */
 #define _ZEO_PH3D_DECOMP_RTOL 10
+
+/* tolerance to remove redundant vertices of the resultant polyhedra with respect to that of concavity. */
+#define _ZEO_PH3D_DECOMP_SIMPLIFY_RATIO 1.0e-3
+
+/* minimum tolerance to remove redundant vertices with respect to that of the cell complex, which is for
+ * those almost identical due to rounding errors, and is used in exact decomposition. */
+#define _ZEO_PH3D_DECOMP_SIMPLIFY_RTOL 1000
+
+/* number of planes perpendicular to each axis to be evaluated in approximate decomposition. */
+#define _ZEO_PH3D_DECOMP_AXIS_NUM 11
+
+/* weight of the penalty for planes that neither cross bridges nor resolve many reflex edges with respect to
+ * the volume of the convex hull. */
+#define _ZEO_PH3D_DECOMP_PENALTY_WEIGHT 0.1
+
+/* gain of the ratio of reflex edges resolved by a plane. A plane that resolves the inverse of it of all the
+ * edges in length is not penalized. */
+#define _ZEO_PH3D_DECOMP_RESOLVE_GAIN 2
+
+/* minimum ratio of the gap of a bridge to the tolerance of concavity. */
+#define _ZEO_PH3D_DECOMP_BRIDGE_GAP 0.2
+
+/* standard number of points sampled on a convex hull */
+#define _ZEO_PH3D_DECOMP_SAMPLE_NUM 400
 
 /* a candidate of the cutting plane */
 typedef struct{
@@ -2525,14 +2566,29 @@ typedef struct{
 /* a pair of adjacent parts */
 typedef struct{
   int i, j;
-  bool convex; /* if the union of the parts is convex */
+  double conc; /* concavity of the union of the parts, which is HUGE_VAL if they cannot be merged */
   double vol;  /* volume of the union */
 } _zPH3DDecompPair;
+
+/* a triangle on the boundary of the current part with its bounding ball */
+typedef struct{
+  zVec3D v[3];
+  zVec3D center;
+  double radius;
+} _zPH3DDecompTri;
+
+/* an edge of a face of the convex hull that bridges over a gap */
+typedef struct{
+  zVec3D v[2];
+  double weight; /* gap multiplied by the length of the edge */
+} _zPH3DDecompBridge;
 
 ZEDA_DEF_ARRAY_CLASS( _zPH3DDecompPlaneArray, _zPH3DDecompPlane );
 ZEDA_DEF_ARRAY_CLASS( _zPH3DDecompEdgeArray, _zPH3DDecompEdge );
 ZEDA_DEF_ARRAY_CLASS( _zPH3DDecompPartArray, _zPH3DDecompPart );
 ZEDA_DEF_ARRAY_CLASS( _zPH3DDecompPairArray, _zPH3DDecompPair );
+ZEDA_DEF_ARRAY_CLASS( _zPH3DDecompTriArray, _zPH3DDecompTri );
+ZEDA_DEF_ARRAY_CLASS( _zPH3DDecompBridgeArray, _zPH3DDecompBridge );
 
 /* the current part in the form for fast evaluation of cuts. Vertices and cells are renumbered in it. */
 typedef struct{
@@ -2545,6 +2601,7 @@ typedef struct{
   zIndexStruct ce;      /* pairs of vertices of edges of cells on the boundary of the part */
   zIndexStruct wall;    /* walls between cells: a pair of cells, the number of vertices, vertices ... */
   zIndexStruct bound;   /* flags of vertices on the boundary of the part */
+  zIndexStruct tri;     /* triplets of vertices of triangles on the boundary of the part */
   double vol;           /* volume */
 } _zPH3DDecompMesh;
 
@@ -2552,6 +2609,7 @@ typedef struct{
 typedef struct{
   zCC3D cc;
   zVec3D center;                 /* center of the polyhedron */
+  double conc;                   /* tolerance of concavity, which is zero for exact decomposition */
   _zPH3DDecompPlaneArray plane;  /* planes to resolve reflex edges */
   _zPH3DDecompEdgeArray edge;    /* reflex edges */
   _zPH3DDecompPartArray stack;   /* parts to be processed */
@@ -2564,6 +2622,11 @@ typedef struct{
   zIndexStruct uf;               /* disjoint sets of cells on both sides of a plane */
   zIndexStruct next;             /* linked lists of cells of connected components */
   zIndexStruct mark;             /* marks of vertices */
+  zIndexStruct flag;             /* flags of parts or identifiers of faces */
+  zIndexStruct cell;             /* cells of the union of a pair of parts */
+  _zPH3DDecompTriArray tri;      /* triangles on the boundary of the current part */
+  int trilast;                   /* the last triangle found to be the closest to a point */
+  _zPH3DDecompBridgeArray bridge;
   zVec3DArray point;             /* points of which the convex hull is computed */
   double *dist;                  /* signed distances of vertices from a plane */
   int distnum;
@@ -2645,6 +2708,7 @@ static void _zPH3DDecompWSInit(_zPH3DDecompWS *ws)
 {
   zCC3DInit( &ws->cc );
   zVec3DZero( &ws->center );
+  ws->conc = 0;
   zArrayInit( &ws->plane );
   zArrayInit( &ws->edge );
   zArrayInit( &ws->stack );
@@ -2658,6 +2722,7 @@ static void _zPH3DDecompWSInit(_zPH3DDecompWS *ws)
   zArrayInit( &ws->mesh.ce );
   zArrayInit( &ws->mesh.wall );
   zArrayInit( &ws->mesh.bound );
+  zArrayInit( &ws->mesh.tri );
   ws->mesh.vol = 0;
   zArrayInit( &ws->vmap );
   zArrayInit( &ws->cmap );
@@ -2666,6 +2731,11 @@ static void _zPH3DDecompWSInit(_zPH3DDecompWS *ws)
   zArrayInit( &ws->uf );
   zArrayInit( &ws->next );
   zArrayInit( &ws->mark );
+  zArrayInit( &ws->flag );
+  zArrayInit( &ws->cell );
+  zArrayInit( &ws->tri );
+  ws->trilast = 0;
+  zArrayInit( &ws->bridge );
   zArrayInit( &ws->point );
   ws->dist = NULL;
   ws->distnum = 0;
@@ -2687,6 +2757,7 @@ static void _zPH3DDecompWSDestroy(_zPH3DDecompWS *ws)
   zArrayFree( &ws->mesh.ce );
   zArrayFree( &ws->mesh.wall );
   zArrayFree( &ws->mesh.bound );
+  zArrayFree( &ws->mesh.tri );
   zArrayFree( &ws->vmap );
   zArrayFree( &ws->cmap );
   zArrayFree( &ws->queue );
@@ -2694,6 +2765,10 @@ static void _zPH3DDecompWSDestroy(_zPH3DDecompWS *ws)
   zArrayFree( &ws->uf );
   zArrayFree( &ws->next );
   zArrayFree( &ws->mark );
+  zArrayFree( &ws->flag );
+  zArrayFree( &ws->cell );
+  zArrayFree( &ws->tri );
+  zArrayFree( &ws->bridge );
   zArrayFree( &ws->point );
   zFree( ws->dist );
 }
@@ -2906,6 +2981,10 @@ static bool _zPH3DDecompMeshFace(_zPH3DDecompWS *ws, int i, int h0)
       zVec3DSub( p2, ref, &d2 );
       zVec3DOuterProd( &d1, &d2, &n );
       mesh->vol += zVec3DInnerProd( &d0, &n ) / 6;
+      if( ws->conc == 0 ) continue; /* triangles are not used */
+      if( !_zCC3DIndexPush( &mesh->tri, zIndexElemNC(&ws->vmap,h->org) ) ||
+          !_zCC3DIndexPush( &mesh->tri, zIndexElemNC(&ws->vmap,_zCC3DHE(&ws->cc,g)->org) ) ||
+          !_zCC3DIndexPush( &mesh->tri, zIndexElemNC(&ws->vmap,_zCC3DHE(&ws->cc,_zCC3DHE(&ws->cc,g)->next)->org) ) ) return false;
     }
     g = h0;
     do{
@@ -2990,6 +3069,7 @@ static bool _zPH3DDecompMeshCreate(_zPH3DDecompWS *ws, const zIndexStruct *cell)
   zArraySetSize( &mesh->ce, 0 );
   zArraySetSize( &mesh->wall, 0 );
   zArraySetSize( &mesh->bound, 0 );
+  zArraySetSize( &mesh->tri, 0 );
   zArraySetSize( &ws->mark, 0 );
   mesh->vol = 0;
   if( !_zPH3DDecompExtend( &ws->vmap, zCC3DVertNum(&ws->cc) ) ||
@@ -3121,6 +3201,9 @@ static double _zPH3DDecompHull(_zPH3DDecompWS *ws, zPH3D *hull, double *lim)
   return zPH3DVolume( hull );
 }
 
+/* surface area of a convex hull restored from the tolerance of the volume of it. */
+#define _zPH3DDecompHullArea(ws,lim) ( (lim) / ( _ZEO_PH3D_DECOMP_RTOL * (ws)->cc.tol ) )
+
 /* signed distances of vertices of the current part from a plane. It returns the false value if the plane
  * does not cross the part. */
 static bool _zPH3DDecompDist(_zPH3DDecompWS *ws, const zVec3D *p, const zVec3D *norm)
@@ -3232,28 +3315,95 @@ static double _zPH3DDecompEvalCut(_zPH3DDecompWS *ws, const _zPH3DDecompPlane *p
   return cost;
 }
 
+/* penalty for a plane in approximate decomposition, which is the smaller if it crosses the wider bridges near
+ * the middle of them, or if it resolves the more reflex edges. The latter is dominant for shapes with flat
+ * faces, and the former is for those with curved surfaces. resolve is the ratio of the total length of
+ * reflex edges resolved by the plane to that of all in the current part. */
+static double _zPH3DDecompPenalty(_zPH3DDecompWS *ws, const _zPH3DDecompPlane *plane, double resolve, double hullvol)
+{
+  _zPH3DDecompBridge *br;
+  zVec3D d;
+  double d0, d1, sum = 0, cross = 0;
+  int i;
+
+  if( ws->conc == 0 ) return 0;
+  for( i=0; i<zArraySize(&ws->bridge); i++ ){
+    br = zArrayElemNC(&ws->bridge,i);
+    zVec3DSub( &br->v[0], &plane->p, &d );
+    d0 = zVec3DInnerProd( &plane->norm, &d );
+    zVec3DSub( &br->v[1], &plane->p, &d );
+    d1 = zVec3DInnerProd( &plane->norm, &d );
+    sum += br->weight;
+    if( d0 * d1 < 0 ) cross += br->weight * 2 * zMin( fabs(d0), fabs(d1) ) / ( fabs(d0) + fabs(d1) );
+  }
+  resolve = zMin( _ZEO_PH3D_DECOMP_RESOLVE_GAIN * resolve, 1 );
+  if( sum > 0 ) resolve = zMax( resolve, cross / sum );
+  return _ZEO_PH3D_DECOMP_PENALTY_WEIGHT * hullvol * ( 1 - resolve );
+}
+
+/* evaluate a plane, and add it to the candidates if it crosses the current part. */
+static bool _zPH3DDecompCandAdd(_zPH3DDecompWS *ws, int id, double resolve, double hullvol, double *best)
+{
+  _zPH3DDecompPlane *plane;
+  double penalty;
+
+  plane = zArrayElemNC( &ws->plane, id );
+  penalty = _zPH3DDecompPenalty( ws, plane, resolve, hullvol );
+  if( ( plane->cost = _zPH3DDecompEvalCut( ws, plane, *best - penalty ) ) < 0 ) return false;
+  if( plane->cost == HUGE_VAL ) return true;
+  plane->cost += penalty;
+  *best = zMin( *best, plane->cost );
+  return _zCC3DIndexPush( &ws->cand, id );
+}
+
+/* axis-aligned bounding box of the current part. */
+static void _zPH3DDecompMeshAABB(_zPH3DDecompWS *ws, zAABox3D *box)
+{
+  int i;
+
+  zVec3DCopy( zArrayElemNC(&ws->mesh.vert,0), &box->min );
+  zVec3DCopy( zArrayElemNC(&ws->mesh.vert,0), &box->max );
+  for( i=1; i<zArraySize(&ws->mesh.vert); i++ )
+    zAABox3DEnlarge( box, zArrayElemNC(&ws->mesh.vert,i) );
+}
+
+/* add planes perpendicular to the axes at regular intervals to the candidates. */
+static bool _zPH3DDecompCandAxis(_zPH3DDecompWS *ws, const zAABox3D *box, double hullvol, double *best)
+{
+  zVec3D p, norm;
+  int i, k;
+
+  for( k=0; k<3; k++ ){
+    zVec3DZero( &norm );
+    norm.e[k] = 1;
+    for( i=1; i<=_ZEO_PH3D_DECOMP_AXIS_NUM; i++ ){
+      zVec3DCopy( &box->min, &p );
+      p.e[k] += ( box->max.e[k] - box->min.e[k] ) * i / ( _ZEO_PH3D_DECOMP_AXIS_NUM + 1 );
+      if( !_zPH3DDecompAddPlane( ws, &p, &norm ) ||
+          !_zPH3DDecompCandAdd( ws, zArraySize(&ws->plane)-1, 0, hullvol, best ) ) return false;
+    }
+  }
+  return true;
+}
+
 /* choose up to a certain number of planes that resolve reflex edges in the current part in the order of
  * the total length of them. Edges out of the part are removed from it. */
-static bool _zPH3DDecompCandEdge(_zPH3DDecompWS *ws, _zPH3DDecompPart *part)
+static bool _zPH3DDecompCandEdge(_zPH3DDecompWS *ws, _zPH3DDecompPart *part, const zAABox3D *box, double hullvol, double *best)
 {
   _zPH3DDecompPlaneOrder *order;
   _zPH3DDecompEdge *edge;
   _zPH3DDecompPlane *plane;
-  zAABox3D box;
-  double best = HUGE_VAL;
+  double total = 0;
   int i, j, k, n, num;
   bool ret = false;
 
-  zVec3DCopy( zArrayElemNC(&ws->mesh.vert,0), &box.min );
-  zVec3DCopy( zArrayElemNC(&ws->mesh.vert,0), &box.max );
-  for( i=1; i<zArraySize(&ws->mesh.vert); i++ )
-    zAABox3DEnlarge( &box, zArrayElemNC(&ws->mesh.vert,i) );
+  num = ws->conc > 0 ? _ZEO_PH3D_DECOMP_PLANE_NUM_APPROX : _ZEO_PH3D_DECOMP_PLANE_NUM;
   zArraySetSize( &ws->cand, 0 );
   for( n=0, i=0; i<zArraySize(&part->edge); i++ ){
     edge = zArrayElemNC( &ws->edge, zIndexElemNC(&part->edge,i) );
     for( k=0; k<3; k++ )
-      if( zMax( edge->v[0].e[k], edge->v[1].e[k] ) < box.min.e[k] - ws->cc.tol ||
-          zMin( edge->v[0].e[k], edge->v[1].e[k] ) > box.max.e[k] + ws->cc.tol ) break;
+      if( zMax( edge->v[0].e[k], edge->v[1].e[k] ) < box->min.e[k] - ws->cc.tol ||
+          zMin( edge->v[0].e[k], edge->v[1].e[k] ) > box->max.e[k] + ws->cc.tol ) break;
     if( k < 3 ) continue;
     zIndexSetElemNC( &part->edge, n, zIndexElemNC(&part->edge,i) );
     n++;
@@ -3262,6 +3412,7 @@ static bool _zPH3DDecompCandEdge(_zPH3DDecompWS *ws, _zPH3DDecompPart *part)
       if( plane->weight == 0 && !_zCC3DIndexPush( &ws->cand, edge->plane[j] ) ) return false;
       plane->weight += ( j < 2 ? 1 : _ZEO_PH3D_DECOMP_BISECT_WEIGHT ) * zVec3DDist( &edge->v[0], &edge->v[1] );
     }
+    total += zVec3DDist( &edge->v[0], &edge->v[1] );
   }
   zArraySetSize( &part->edge, n );
   if( ( n = zArraySize(&ws->cand) ) == 0 ) return true;
@@ -3277,18 +3428,209 @@ static bool _zPH3DDecompCandEdge(_zPH3DDecompWS *ws, _zPH3DDecompPart *part)
   }
   qsort( order, n, sizeof(_zPH3DDecompPlaneOrder), _zPH3DDecompPlaneOrderCmp );
   zArraySetSize( &ws->cand, 0 );
-  for( num=0, i=0; i<n && num<_ZEO_PH3D_DECOMP_PLANE_NUM; i++ ){
-    plane = zArrayElemNC( &ws->plane, order[i].id );
-    if( ( plane->cost = _zPH3DDecompEvalCut( ws, plane, best ) ) < 0 ) goto TERMINATE;
-    if( plane->cost == HUGE_VAL ) continue;
-    best = zMin( best, plane->cost );
-    if( !_zCC3DIndexPush( &ws->cand, order[i].id ) ) goto TERMINATE;
-    num++;
-  }
+  for( i=0; i<n && zArraySize(&ws->cand)<num; i++ )
+    if( !_zPH3DDecompCandAdd( ws, order[i].id, -order[i].d/total, hullvol, best ) ) goto TERMINATE;
   ret = true;
  TERMINATE:
   zFree( order );
   return ret;
+}
+
+/* choose candidates of the cutting plane of a part. */
+static bool _zPH3DDecompCand(_zPH3DDecompWS *ws, _zPH3DDecompPart *part)
+{
+  zAABox3D box;
+  double hullvol, best = HUGE_VAL;
+
+  _zPH3DDecompMeshAABB( ws, &box );
+  hullvol = zPH3DVolume( &part->hull );
+  return _zPH3DDecompCandEdge( ws, part, &box, hullvol, &best ) &&
+         ( ws->conc == 0 || _zPH3DDecompCandAxis( ws, &box, hullvol, &best ) );
+}
+
+/* ********************************************************** */
+/* convex decomposition: concavity
+ * ********************************************************** */
+
+/* maximum depth of vertices on the boundary of the current part in the convex hull of it. It returns a
+ * negative value if it fails. */
+static double _zPH3DDecompDepth(_zPH3DDecompWS *ws, const zPH3D *hull)
+{
+  zTri3D *tri;
+  zVec3D d;
+  double depth, s, max = 0;
+  int i, j, k, last = 0;
+
+  /* thin faces are omitted, since the normal vectors of them are inaccurate */
+  zArraySetSize( &ws->flag, 0 );
+  for( i=0; i<zPH3DFaceNum(hull); i++ ){
+    tri = zPH3DFace(hull,i);
+    for( s=0, j=0; j<3; j++ ) s = zMax( s, zVec3DDist( zTri3DVert(tri,j), zTri3DVertNext(tri,j) ) );
+    if( 2 * zTri3DArea( tri ) > _ZEO_PH3D_DECOMP_RTOL * ws->cc.tol * s && !_zCC3DIndexPush( &ws->flag, i ) ) return -1;
+  }
+  if( zArraySize(&ws->flag) == 0 ) return 0;
+  for( i=0; i<zArraySize(&ws->mesh.vert); i++ ){
+    if( zIndexElemNC(&ws->mesh.bound,i) == 0 ) continue;
+    /* the search begins with the closest face to the previous vertex */
+    for( depth=HUGE_VAL, k=last, j=0; j<zArraySize(&ws->flag) && depth>max; j++, k=(k+1)%zArraySize(&ws->flag) ){
+      tri = zPH3DFace(hull,zIndexElemNC(&ws->flag,k));
+      zVec3DSub( zTri3DVert(tri,0), zArrayElemNC(&ws->mesh.vert,i), &d );
+      if( ( s = zVec3DInnerProd( zTri3DNorm(tri), &d ) ) < depth ){
+        depth = s;
+        last = k;
+      }
+    }
+    max = zMax( max, depth );
+  }
+  return max;
+}
+
+/* make triangles on the boundary of the current part. */
+static bool _zPH3DDecompTriCreate(_zPH3DDecompWS *ws)
+{
+  _zPH3DDecompTri *tri;
+  int i, j;
+
+  zArraySetSize( &ws->tri, 0 );
+  ws->trilast = 0;
+  zArrayExpand( &ws->tri, _zPH3DDecompTri, zArraySize(&ws->mesh.tri)/3 );
+  if( zArraySize(&ws->tri) != zArraySize(&ws->mesh.tri)/3 ) return false;
+  for( i=0; i<zArraySize(&ws->tri); i++ ){
+    tri = zArrayElemNC(&ws->tri,i);
+    for( j=0; j<3; j++ ) zVec3DCopy( zArrayElemNC(&ws->mesh.vert,zIndexElemNC(&ws->mesh.tri,3*i+j)), &tri->v[j] );
+    zVec3DAdd( &tri->v[0], &tri->v[1], &tri->center );
+    zVec3DAddDRC( &tri->center, &tri->v[2] );
+    zVec3DDivDRC( &tri->center, 3 );
+    for( tri->radius=0, j=0; j<3; j++ ) tri->radius = zMax( tri->radius, zVec3DDist( &tri->center, &tri->v[j] ) );
+  }
+  return true;
+}
+
+/* distance from a point to a triangle, which is not computed from the normal vector of the triangle, since
+ * it might be thin or degenerate. */
+static double _zPH3DDecompPointTriDist(const zVec3D *p, const zVec3D v[3])
+{
+  zVec3D e0, e1, d;
+  double a, b, c, d0, d1, det, s, t, l, min = HUGE_VAL;
+  int i;
+
+  zVec3DSub( &v[1], &v[0], &e0 );
+  zVec3DSub( &v[2], &v[0], &e1 );
+  zVec3DSub( p, &v[0], &d );
+  a = zVec3DSqrNorm( &e0 );
+  b = zVec3DInnerProd( &e0, &e1 );
+  c = zVec3DSqrNorm( &e1 );
+  if( ( det = a * c - b * b ) > zTOL * a * c ){
+    d0 = zVec3DInnerProd( &e0, &d );
+    d1 = zVec3DInnerProd( &e1, &d );
+    s = ( c * d0 - b * d1 ) / det;
+    t = ( a * d1 - b * d0 ) / det;
+    if( s >= 0 && t >= 0 && s + t <= 1 ){
+      zVec3DCatDRC( &d, -s, &e0 );
+      zVec3DCatDRC( &d, -t, &e1 );
+      return zVec3DNorm( &d );
+    }
+  }
+  for( i=0; i<3; i++ ){
+    zVec3DSub( &v[(i+1)%3], &v[i], &e0 );
+    zVec3DSub( p, &v[i], &d );
+    s = ( l = zVec3DSqrNorm( &e0 ) ) > 0 ? zVec3DInnerProd( &e0, &d ) / l : 0;
+    s = zLimit( s, 0, 1 );
+    zVec3DCatDRC( &d, -s, &e0 );
+    min = zMin( min, zVec3DSqrNorm( &d ) );
+  }
+  return sqrt( min );
+}
+
+/* distance from a point to the boundary of the current part, an upper bound of which is d. The computation
+ * is terminated if it is found not to be larger than gap. */
+static double _zPH3DDecompTriDist(_zPH3DDecompWS *ws, const zVec3D *p, double d, double gap)
+{
+  _zPH3DDecompTri *tri;
+  double s;
+  int i, k;
+
+  for( k=ws->trilast, i=0; i<zArraySize(&ws->tri) && d>gap; i++, k=(k+1)%zArraySize(&ws->tri) ){
+    tri = zArrayElemNC(&ws->tri,k);
+    if( zVec3DSqrDist( p, &tri->center ) >= zSqr( d + tri->radius ) ) continue;
+    if( ( s = _zPH3DDecompPointTriDist( p, tri->v ) ) < d ){
+      d = s;
+      ws->trilast = k;
+    }
+  }
+  return d;
+}
+
+/* maximum distance from points sampled on a face of the convex hull at intervals of up to h to the
+ * boundary of the current part. The initial value is given by gap. */
+static double _zPH3DDecompFaceGap(_zPH3DDecompWS *ws, const zTri3D *face, double h, double gap)
+{
+  zVec3D *a, *b, *c, p0, p1, p;
+  double l, len = 0, s;
+  int i, j, k = 0, m, n;
+
+  for( i=0; i<3; i++ )
+    if( ( l = zVec3DDist( zTri3DVert(face,i), zTri3DVertNext(face,i) ) ) > len ){
+      len = l;
+      k = i;
+    }
+  if( len <= gap ) return gap; /* vertices of the face are on the boundary */
+  a = zTri3DVert(face,k);
+  b = zTri3DVert(face,(k+1)%3);
+  c = zTri3DVert(face,(k+2)%3);
+  m = zMax( (int)ceil( 2 * zTri3DArea( face ) / ( len * h ) ), 1 );
+  for( i=0; i<m; i++ ){
+    s = ( i + 0.5 ) / m;
+    zVec3DInterDiv( a, c, s, &p0 );
+    zVec3DInterDiv( b, c, s, &p1 );
+    n = zMax( (int)ceil( ( 1 - s ) * len / h ), 1 );
+    for( j=0; j<n; j++ ){
+      zVec3DInterDiv( &p0, &p1, ( j + 0.5 ) / n, &p );
+      l = zMin3( zVec3DDist( &p, a ), zVec3DDist( &p, b ), zVec3DDist( &p, c ) );
+      if( l > gap ) l = _zPH3DDecompTriDist( ws, &p, l, gap );
+      gap = zMax( gap, l );
+    }
+  }
+  return gap;
+}
+
+/* register edges of a face of the convex hull as bridges. */
+static bool _zPH3DDecompAddBridge(_zPH3DDecompWS *ws, const zTri3D *face, double gap)
+{
+  _zPH3DDecompBridge *br;
+  int i;
+
+  for( i=0; i<3; i++ ){
+    _zCC3DArrayPush( &ws->bridge, _zPH3DDecompBridge, br );
+    if( !br ) return false;
+    zVec3DCopy( zTri3DVert(face,i), &br->v[0] );
+    zVec3DCopy( zTri3DVertNext(face,i), &br->v[1] );
+    br->weight = gap * zVec3DDist( &br->v[0], &br->v[1] );
+  }
+  return true;
+}
+
+/* concavity of the current part, the area of the convex hull of which is given. If bridge is the true
+ * value, bridges are also found. Otherwise, the computation is terminated if it exceeds the tolerance.
+ * It returns a negative value if it fails. */
+static double _zPH3DDecompConcavity(_zPH3DDecompWS *ws, const zPH3D *hull, double area, bool bridge)
+{
+  double conc, gap, h;
+  int i;
+
+  if( ( conc = _zPH3DDecompDepth( ws, hull ) ) < 0 ) return -1;
+  if( !bridge && conc > ws->conc ) return conc;
+  if( !_zPH3DDecompTriCreate( ws ) ) return -1;
+  h = zMax( ws->conc, sqrt( area / _ZEO_PH3D_DECOMP_SAMPLE_NUM ) );
+  for( i=0; i<zPH3DFaceNum(hull); i++ ){
+    if( bridge ){
+      gap = _zPH3DDecompFaceGap( ws, zPH3DFace(hull,i), h, _ZEO_PH3D_DECOMP_BRIDGE_GAP * ws->conc );
+      if( gap > _ZEO_PH3D_DECOMP_BRIDGE_GAP * ws->conc && !_zPH3DDecompAddBridge( ws, zPH3DFace(hull,i), gap ) ) return -1;
+      conc = zMax( conc, gap );
+    } else
+    if( ( conc = _zPH3DDecompFaceGap( ws, zPH3DFace(hull,i), h, conc ) ) > ws->conc ) break;
+  }
+  return conc;
 }
 
 /* ********************************************************** */
@@ -3434,18 +3776,36 @@ static bool _zPH3DDecompPartHull(_zPH3DDecompWS *ws, _zPH3DDecompPart *part)
   return true;
 }
 
+/* check if a part does not need to be divided, and find bridges otherwise.
+ * returns 1 if it does not, 0 if it does, and -1 if failed. */
+static int _zPH3DDecompIsDone(_zPH3DDecompWS *ws, const _zPH3DDecompPart *part)
+{
+  double excess, area, conc;
+
+  zArraySetSize( &ws->bridge, 0 );
+  excess = zPH3DVolume( &part->hull ) - part->vol;
+  if( ws->mesh.cellnum == 1 || excess <= part->lim ) return 1;
+  if( ws->conc == 0 ) return 0;
+  area = _zPH3DDecompHullArea( ws, part->lim );
+  if( ( conc = _zPH3DDecompConcavity( ws, &part->hull, area, true ) ) < 0 ) return -1;
+  return conc <= ws->conc && excess <= ws->conc * area ? 1 : 0;
+}
+
 /* divide a part, or move it to the array of convex parts if it is convex. */
 static bool _zPH3DDecompDivide(_zPH3DDecompWS *ws, _zPH3DDecompPart *part)
 {
   _zPH3DDecompPart *cp;
-  int ret;
+  int ret, num;
 
   if( !_zPH3DDecompMeshCreate( ws, &part->cell ) ) return false;
   if( ( ret = _zPH3DDecompSeparate( ws, part ) ) < 0 ) return false;
   if( ret > 1 ) return true;
   if( !_zPH3DDecompPartHull( ws, part ) ) return false;
-  if( ws->mesh.cellnum > 1 && zPH3DVolume( &part->hull ) - part->vol > part->lim ){
-    if( !_zPH3DDecompCandEdge( ws, part ) || ( ret = _zPH3DDecompCutBest( ws, part ) ) < 0 ) return false;
+  if( ( ret = _zPH3DDecompIsDone( ws, part ) ) < 0 ) return false;
+  if( ret == 0 ){
+    num = zArraySize(&ws->plane);
+    if( !_zPH3DDecompCand( ws, part ) || ( ret = _zPH3DDecompCutBest( ws, part ) ) < 0 ) return false;
+    zArraySetSize( &ws->plane, num ); /* planes perpendicular to the axes are used only once */
     return ret > 0 || _zPH3DDecompSeparateCell( ws, part );
   }
   if( !( cp = _zPH3DDecompPartPush( &ws->part ) ) ) return false;
@@ -3499,17 +3859,38 @@ static bool _zPH3DDecompUnionHull(_zPH3DDecompWS *ws, int i, int j, zPH3D *hull,
   return true;
 }
 
-/* check if the union of a pair of parts is convex. */
+/* concavity of the union of a pair of parts. */
 static bool _zPH3DDecompEvalPair(_zPH3DDecompWS *ws, _zPH3DDecompPair *pair)
 {
   zPH3D hull;
-  double lim;
+  const zIndexStruct *cell;
+  double lim, excess, area;
+  int i, k;
+  bool ret = false;
 
   if( !_zPH3DDecompUnionHull( ws, pair->i, pair->j, &hull, &lim ) ) return false;
   pair->vol = zArrayElemNC(&ws->part,pair->i)->vol + zArrayElemNC(&ws->part,pair->j)->vol;
-  pair->convex = zPH3DFaceNum(&hull) > 0 && zPH3DVolume( &hull ) - pair->vol <= lim;
+  pair->conc = HUGE_VAL;
+  excess = zPH3DVolume( &hull ) - pair->vol;
+  area = _zPH3DDecompHullArea( ws, lim );
+  if( zPH3DFaceNum(&hull) > 0 ){
+    if( excess <= lim ) pair->conc = 0; else
+    if( excess <= ws->conc * area ){
+      zArraySetSize( &ws->cell, 0 );
+      for( k=0; k<2; k++ ){
+        cell = &zArrayElemNC(&ws->part,k==0?pair->i:pair->j)->cell;
+        for( i=0; i<zArraySize(cell); i++ )
+          if( !_zCC3DIndexPush( &ws->cell, zIndexElemNC(cell,i) ) ) goto TERMINATE;
+      }
+      if( !_zPH3DDecompMeshCreate( ws, &ws->cell ) ||
+          ( pair->conc = _zPH3DDecompConcavity( ws, &hull, area, false ) ) < 0 ) goto TERMINATE;
+      if( pair->conc > ws->conc ) pair->conc = HUGE_VAL;
+    }
+  }
+  ret = true;
+ TERMINATE:
   zPH3DDestroy( &hull );
-  return true;
+  return ret;
 }
 
 static int _zPH3DDecompPairCmp(const void *p1, const void *p2)
@@ -3543,6 +3924,7 @@ static bool _zPH3DDecompFindPair(_zPH3DDecompWS *ws, _zPH3DDecompPairArray *pair
     cp->i = zMin( j, n );
     cp->j = zMax( j, n );
   }
+  if( !_zPH3DDecompFill( &ws->cmap, zArraySize(&ws->cmap), -1 ) ) return false;
   if( zArraySize(pair) == 0 ) return true;
   qsort( zArrayBuf(pair), zArraySize(pair), sizeof(_zPH3DDecompPair), _zPH3DDecompPairCmp );
   for( n=1, i=1; i<zArraySize(pair); i++ )
@@ -3562,6 +3944,7 @@ static bool _zPH3DDecompMergePair(_zPH3DDecompWS *ws, _zPH3DDecompPairArray *pai
   zPH3D hull;
   double lim;
   int k, n, o;
+  bool *adj, ret = false;
 
   if( !_zPH3DDecompUnionHull( ws, i, j, &hull, &lim ) ) return false;
   pi = zArrayElemNC(&ws->part,i);
@@ -3571,26 +3954,42 @@ static bool _zPH3DDecompMergePair(_zPH3DDecompWS *ws, _zPH3DDecompPairArray *pai
   zPH3DDestroy( &pj->hull );
   pi->vol += pj->vol;
   pi->lim = lim;
-  /* mark has flags of parts adjacent to the part i */
-  if( !_zPH3DDecompFill( &ws->mark, zArraySize(&ws->part), 0 ) ) return false;
+  for( k=0; k<zArraySize(&pj->cell); k++ )
+    if( !_zCC3DIndexPush( &pi->cell, zIndexElemNC(&pj->cell,k) ) ) return false;
+  zArrayFree( &pj->cell );
+  /* parts adjacent to the part i are marked */
+  if( !( adj = zAlloc( bool, zArraySize(&ws->part) ) ) ){
+    ZALLOCERROR();
+    return false;
+  }
   for( n=0, k=0; k<zArraySize(pair); k++ ){
     cp = zArrayElemNC(pair,k);
     if( cp->i == i || cp->j == i || cp->i == j || cp->j == j ){
       o = cp->i == i || cp->i == j ? cp->j : cp->i;
-      if( o == i || o == j || zIndexElemNC(&ws->mark,o) ) continue;
-      zIndexSetElemNC( &ws->mark, o, 1 );
+      if( o == i || o == j || adj[o] ) continue;
+      adj[o] = true;
       cp->i = zMin( i, o );
       cp->j = zMax( i, o );
-      if( !_zPH3DDecompEvalPair( ws, cp ) ) return false;
+      if( !_zPH3DDecompEvalPair( ws, cp ) ) goto TERMINATE;
     }
     if( k != n ) zCopy( _zPH3DDecompPair, cp, zArrayElemNC(pair,n) );
     n++;
   }
   zArraySetSize( pair, n );
-  return true;
+  ret = true;
+ TERMINATE:
+  zFree( adj );
+  return ret;
 }
 
-/* merge adjacent parts the union of which is convex, the largest first. */
+/* check if a pair of parts is to be merged prior to another. Those with the smaller concavity precede, and
+ * the largest does among even ones. */
+static bool _zPH3DDecompPairPrecedes(const _zPH3DDecompPair *p1, const _zPH3DDecompPair *p2)
+{
+  return p1->conc < p2->conc || ( p1->conc == p2->conc && p1->vol > p2->vol );
+}
+
+/* merge adjacent parts the concavity of the union of which is within the tolerance. */
 static bool _zPH3DDecompMerge(_zPH3DDecompWS *ws)
 {
   _zPH3DDecompPairArray pair;
@@ -3603,7 +4002,7 @@ static bool _zPH3DDecompMerge(_zPH3DDecompWS *ws)
   while( 1 ){
     for( best=-1, k=0; k<zArraySize(&pair); k++ ){
       cp = zArrayElemNC(&pair,k);
-      if( cp->convex && ( best < 0 || cp->vol > zArrayElemNC(&pair,best)->vol ) ) best = k;
+      if( cp->conc < HUGE_VAL && ( best < 0 || _zPH3DDecompPairPrecedes( cp, zArrayElemNC(&pair,best) ) ) ) best = k;
     }
     if( best < 0 ) break;
     cp = zArrayElemNC(&pair,best);
@@ -3616,9 +4015,9 @@ static bool _zPH3DDecompMerge(_zPH3DDecompWS *ws)
 }
 
 /* convert a polyhedron to cells, and find reflex edges of it. */
-static bool _zPH3DDecompCreate(_zPH3DDecompWS *ws, const zPH3D *ph)
+static bool _zPH3DDecompCreate(_zPH3DDecompWS *ws, const zPH3D *ph, double tol)
 {
-  zAABox3D *box;
+  zAABox3D box;
   double area = 0;
   int i;
 
@@ -3629,9 +4028,28 @@ static bool _zPH3DDecompCreate(_zPH3DDecompWS *ws, const zPH3D *ph)
     ZRUNERROR( ZEO_ERR_PH_SELFINTERSECT );
     return false;
   }
-  box = &ws->cc.universe;
-  zAABox3DCenter( box, &ws->center );
-  return _zPH3DDecompFindEdge( ws, ph ) && _zPH3DDecompUnifyPlane( ws, zVec3DDist( &box->min, &box->max ) );
+  zPH3DAABB( ph, &box );
+  zAABox3DCenter( &box, &ws->center );
+  if( tol > 0 )
+    ws->conc = 0.5 * tol * zMax3( box.max.c.x - box.min.c.x, box.max.c.y - box.min.c.y, box.max.c.z - box.min.c.z );
+  return _zPH3DDecompFindEdge( ws, ph ) && _zPH3DDecompUnifyPlane( ws, zVec3DDist( &box.min, &box.max ) );
+}
+
+/* move the convex hull of a part to a polyhedron, where redundant vertices are removed. */
+static void _zPH3DDecompToPH3D(_zPH3DDecompWS *ws, _zPH3DDecompPart *part, zPH3D *ph)
+{
+  zVec3DData data;
+  double tol;
+
+  tol = zMax( _ZEO_PH3D_DECOMP_SIMPLIFY_RATIO * ws->conc, _ZEO_PH3D_DECOMP_SIMPLIFY_RTOL * ws->cc.tol );
+  zVec3DDataAssignArrayDirect( &data, zPH3DVertBuf(&part->hull), zPH3DVertNum(&part->hull) );
+  if( !zVec3DDataConvexHullSimplify( &data, ph, tol ) || zPH3DVolume( ph ) <= part->lim ){
+    /* too thin to be simplified */
+    zPH3DDestroy( ph );
+    zArrayMoveTo( zPH3DVertArray(&part->hull), zPH3DVertArray(ph) );
+    zArrayMoveTo( zPH3DFaceArray(&part->hull), zPH3DFaceArray(ph) );
+  }
+  zVec3DDataDestroy( &data );
 }
 
 /* convert convex parts to a list of polyhedra, where degenerate ones are omitted. */
@@ -3649,22 +4067,21 @@ static bool _zPH3DDecompToList(_zPH3DDecompWS *ws, zPH3DList *list)
       return false;
     }
     zPH3DInit( &cp->data );
-    zArrayMoveTo( zPH3DVertArray(&part->hull), zPH3DVertArray(&cp->data) );
-    zArrayMoveTo( zPH3DFaceArray(&part->hull), zPH3DFaceArray(&cp->data) );
+    _zPH3DDecompToPH3D( ws, part, &cp->data );
     zListInsertHead( list, cp );
   }
   return true;
 }
 
 /* convex decomposition of a 3D polyhedron. */
-bool zPH3DConvexDecomp(const zPH3D *ph, zPH3DList *list)
+bool zPH3DConvexDecomp(const zPH3D *ph, zPH3DList *list, double tol)
 {
   _zPH3DDecompWS ws;
   bool ret;
 
   zListInit( list );
   _zPH3DDecompWSInit( &ws );
-  ret = _zPH3DDecompCreate( &ws, ph ) && _zPH3DDecompDivideAll( &ws ) &&
+  ret = _zPH3DDecompCreate( &ws, ph, tol ) && _zPH3DDecompDivideAll( &ws ) &&
         _zPH3DDecompMerge( &ws ) && _zPH3DDecompToList( &ws, list );
   if( !ret ) zPH3DListDestroy( list );
   _zPH3DDecompWSDestroy( &ws );

@@ -1503,16 +1503,32 @@ static int _zQHRebuildSub(zQH *qh, zQH *qh2)
   return _zQHBuild( qh2 );
 }
 
+/* check if a vertex is within the tolerance from vertices already restored, which are marked with the
+ * current stamp of qh. */
+static bool _zQHIsNearRestored(zQH *qh, zQHVert *v, double tol)
+{
+  zQHVert *w;
+
+  for( w=qh->vert; w<v; w++ )
+    if( w->mark == qh->stamp && zVec3DDist( w->v, v->v ) <= tol ) return true;
+  return false;
+}
+
 /* restore removed vertices of qh that are farther than the tolerance from qh2, or all removed
- * vertices if qh2 is the null pointer. It returns the true value if any vertex is restored. */
+ * vertices if qh2 is the null pointer. A vertex near another restored one is left to be checked again
+ * with the next qh2, so that almost identical vertices are not restored together. It returns the true
+ * value if any vertex is restored. */
 static bool _zQHRestore(zQH *qh, zQH *qh2, double tol)
 {
   int i;
   bool restored = false;
 
+  qh->stamp++;
   for( i=0; i<qh->num; i++ )
-    if( qh->vert[i].keep && !qh->vert[i].facet && ( !qh2 || !_zQHIsWithinTol( qh2, &qh->vert[i], tol ) ) ){
+    if( qh->vert[i].keep && !qh->vert[i].facet &&
+        ( !qh2 || ( !_zQHIsWithinTol( qh2, &qh->vert[i], tol ) && !_zQHIsNearRestored( qh, &qh->vert[i], tol ) ) ) ){
       qh->vert[i].facet = qh->list.next; /* dummy to mark as a vertex */
+      qh->vert[i].mark = qh->stamp;
       restored = true;
     }
   return restored;
@@ -1565,6 +1581,26 @@ static void _zQHSetVertFacet(zQH *qh)
       if( !_zQHVertIsVirtual( f->v[i] ) ) f->v[i]->facet = f;
 }
 
+/* ratio of the tolerance for almost identical, collinear or coplanar vertices to the whole tolerance */
+#define ZEO_QH_CLEAN_RATIO 1.0e-3
+
+/* simplify a convex hull qh to qh2 within a positive tolerance, where dim is the dimension of qh. Vertices
+ * that are almost identical, collinear or coplanar are removed in advance, since they might be restored
+ * together and make degenerate triangles. If no vertex is close to the convex hull of the others, it is
+ * also the case with any subset of them. It returns the dimension of qh2, or -1 if it fails. */
+static int _zQHSimplifyTol(zQH *qh, int dim, zQH *qh2, double tol)
+{
+  zQH qh1;
+
+  if( dim == 3 ) _zQHSetVertFacet( qh );
+  if( ( dim = _zQHRebuild( qh, &qh1, ZEO_QH_CLEAN_RATIO * tol ) ) < 3 ) return -1;
+  if( dim == 3 ) _zQHSetVertFacet( &qh1 );
+  dim = _zQHRebuild( &qh1, qh2, ( 1 - ZEO_QH_CLEAN_RATIO ) * tol );
+  _zQHDestroy( &qh1 );
+  zFree( qh1.vert );
+  return dim;
+}
+
 /* convert the convex hull to a polyhedron. */
 static zPH3D *_zQH2PH3D(zQH *qh, zPH3D *ph)
 {
@@ -1602,7 +1638,7 @@ static zPH3D *_zVec3DDataConvexHull(zVec3DData *data, zPH3D *ch, double tol)
 {
   zQH qh, qh2;
   zVec3D *v;
-  int dim, dim2;
+  int dim;
   zPH3D *ret = NULL;
 
   zPH3DInit( ch );
@@ -1624,8 +1660,7 @@ static zPH3D *_zVec3DDataConvexHull(zVec3DData *data, zPH3D *ch, double tol)
   }
   if( ( dim = _zQHBuild( &qh ) ) >= 3 && !_zQHRemoveRedundant( &qh ) ) dim = -1;
   if( dim >= 3 && tol > 0 ){
-    if( dim == 3 ) _zQHSetVertFacet( &qh );
-    if( ( dim2 = _zQHRebuild( &qh, &qh2, tol ) ) >= 3 ){
+    if( _zQHSimplifyTol( &qh, dim, &qh2, tol ) >= 3 ){
       ret = _zQH2PH3D( &qh2, ch );
       _zQHDestroy( &qh2 );
       zFree( qh2.vert );

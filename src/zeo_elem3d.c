@@ -359,7 +359,6 @@ static bool _zTri3DProjIsInside(const zTri3D *tri, const zVec3D *point, zVec3D *
   for( i=0; i<3; i++ ){
     zVec3DSub( zTri3DVertNext(tri,i), zTri3DVert(tri,i), &edge );
     zVec3DOuterProd( &edge, zTri3DNorm(tri), &n );
-    zVec3DNormalizeDRC( &n, 0 );
     zVec3DSub( projection, zTri3DVert(tri,i), &d );
     if( zVec3DInnerProd( &n, &d ) > 0 ) return false;
   }

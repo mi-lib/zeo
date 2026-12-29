@@ -265,6 +265,41 @@ void assert_convexhull3d_tol_planar(void)
   zAssert( zVec3DDataConvexHullSimplify (coplanar points on a circle), result_reduce );
 }
 
+/* convex hulls with a tolerance of pairs of almost identical points, both of which must not remain */
+void assert_convexhull3d_tol_pair(void)
+{
+  zVec3DData data;
+  zVec3DArray point;
+  zPH3D ch;
+  zVec3D *p, *q;
+  double tol, h, r, angle;
+  int i, j, k, testnum = 20;
+  bool result = true;
+
+  zArrayAlloc( &point, zVec3D, 2*N );
+  for( k=0; k<testnum; k++ ){
+    tol = pow( 10, zRandF(-3,-1) );
+    for( i=0; i<N; i++ ){ /* points on a cylinder with rounded ends */
+      p = zArrayElemNC(&point,2*i);
+      q = zArrayElemNC(&point,2*i+1);
+      h = zRandF(-1,1);
+      r = sqrt( 1 - pow(h,8) );
+      angle = zRandF(-zPI,zPI);
+      zVec3DCreate( p, r*cos(angle), r*sin(angle), 3*h );
+      for( j=0; j<3; j++ ) q->e[j] = p->e[j] + zRandF(-1.0e-13,1.0e-13);
+    }
+    zVec3DDataAssignArray( &data, &point );
+    if( !check_convexhull( &data, zVec3DDataConvexHullSimplify( &data, &ch, tol ), tol ) ) result = false;
+    for( i=0; i<zPH3DFaceNum(&ch); i++ )
+      for( j=0; j<3; j++ )
+        if( zVec3DDist( zPH3DFaceVert(&ch,i,j), zPH3DFaceVert(&ch,i,(j+1)%3) ) < 1.0e-9 ) result = false;
+    zPH3DDestroy( &ch );
+    zVec3DDataDestroy( &data );
+  }
+  zArrayFree( &point );
+  zAssert( zVec3DDataConvexHullSimplify (almost identical points), result );
+}
+
 /* check if a planar convex hull has a vertex inside of it or on an edge. If it does not, the number of
  * triangles facing one side is that of the vertices minus two, and no three vertices are collinear. */
 bool check_convexhull_redundant_planar(zPH3D *ch)
@@ -375,6 +410,7 @@ int main(int argc, char *argv[])
   assert_convexhull3d_planar();
   assert_convexhull3d_tol();
   assert_convexhull3d_tol_planar();
+  assert_convexhull3d_tol_pair();
   assert_convexhull3d_degenerate();
   return EXIT_SUCCESS;
 }
