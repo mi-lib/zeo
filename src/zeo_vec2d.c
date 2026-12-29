@@ -205,6 +205,12 @@ int zVec2DOrient2D(const zVec2D *a, const zVec2D *b, const zVec2D *c)
   return zOrient2D( a->e, b->e, c->e );
 }
 
+/* in-circle test of four 2D points. */
+int zVec2DInCircle2D(const zVec2D *a, const zVec2D *b, const zVec2D *c, const zVec2D *d)
+{
+  return zInCircle2D( a->e, b->e, c->e, d->e );
+}
+
 /* squared norm of a 2D vector. */
 double zVec2DSqrNorm(const zVec2D *v)
 {

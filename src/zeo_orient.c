@@ -30,10 +30,21 @@
 #define ZEO_ORIENT2D_EXPANSION_MAX 24
 #define ZEO_ORIENT3D_EXPANSION_MAX 96
 
-/* exact orientation of three 2D points. */
-static int _zOrient2DExact(const double a[], const double b[], const double c[])
+/* error bound of the floating-point filter for the in-circle predicate by Shewchuk */
+#define ZEO_INCIRCLE2D_ERRBOUND  ( ( 10.0 + 96.0 * ZEO_ORIENT_U ) * ZEO_ORIENT_U )
+/* error bound of the in-circle predicate in twice the working precision. A term of the determinant
+ * passes three multiplications and four additions, the errors of which relative to the sum of the
+ * absolute values of terms are less than 8u^2 and 4u^2, respectively. The bound has a margin of
+ * three times. */
+#define ZEO_INCIRCLE2D_ERRBOUND2 ( 128.0 * ZEO_ORIENT_U * ZEO_ORIENT_U )
+
+/* maximum size of an expansion of the in-circle predicate: sum of four products of a squared norm
+ * and an orientation. The latter has at most 12 components, and is scaled four times twice. */
+#define ZEO_INCIRCLE2D_EXPANSION_MAX 384
+
+/* expansion of the orientation of three 2D points. */
+static int _zOrient2DExpansion(const double a[], const double b[], const double c[], double e[])
 {
-  double e[ZEO_ORIENT2D_EXPANSION_MAX];
   int n = 0;
 
   /* det[ b 1; c 1; a 1 ] expanded along the last column */
@@ -43,6 +54,16 @@ static int _zOrient2DExact(const double a[], const double b[], const double c[])
   n = zAddExpansionTripleProd( n, e,  b[1], a[0], 1 );
   n = zAddExpansionTripleProd( n, e,  b[0], c[1], 1 );
   n = zAddExpansionTripleProd( n, e, -b[1], c[0], 1 );
+  return n;
+}
+
+/* exact orientation of three 2D points. */
+static int _zOrient2DExact(const double a[], const double b[], const double c[])
+{
+  double e[ZEO_ORIENT2D_EXPANSION_MAX];
+  int n;
+
+  n = _zOrient2DExpansion( a, b, c, e );
   return zSgnExpansion( n, e );
 }
 
@@ -167,4 +188,140 @@ int zOrient3D(const double a[], const double b[], const double c[], const double
   if( fabs( det ) > ZEO_ORIENT3D_ERRBOUND * perm )
     return det > 0 ? 1 : -1;
   return _zOrient3DAdaptive( a, b, c, d, p, q, r, perm );
+}
+
+/* a number in twice the working precision */
+typedef struct{
+  double h; /* higher part */
+  double l; /* lower part */
+} _zDouble2;
+
+/* addition in twice the working precision */
+static _zDouble2 _zDouble2Add(_zDouble2 a, _zDouble2 b)
+{
+  _zDouble2 c;
+  double s, e;
+
+  s = zAdd( a.h, b.h, &e );
+  e += a.l + b.l;
+  c.h = zAdd( s, e, &c.l );
+  return c;
+}
+
+/* multiplication in twice the working precision */
+static _zDouble2 _zDouble2Mul(_zDouble2 a, _zDouble2 b)
+{
+  _zDouble2 c;
+  double p, e;
+
+  p = zMul( a.h, b.h, &e );
+  e += a.h * b.l + a.l * b.h;
+  c.h = zAdd( p, e, &c.l );
+  return c;
+}
+
+/* a b + s c d in twice the working precision, where s is either 1 or -1. */
+static _zDouble2 _zDouble2Prod2(_zDouble2 a, _zDouble2 b, double s, _zDouble2 c, _zDouble2 d)
+{
+  c.h *= s;
+  c.l *= s;
+  return _zDouble2Add( _zDouble2Mul( a, b ), _zDouble2Mul( c, d ) );
+}
+
+/* add the product of the squared norm of a 2D vector p and an expansion m multiplied by s, which is
+ * either 1 or -1, to an expansion. */
+static int _zAddExpansionSqrNormProd(int n, double e[], const double p[], double s, int nm, const double m[])
+{
+  double m1[ZEO_ORIENT2D_EXPANSION_MAX], m2[2*ZEO_ORIENT2D_EXPANSION_MAX];
+  int i, j, n1, n2;
+
+  for( i=0; i<2; i++ ){
+    n1 = zScaleExpansion( nm, m, p[i], m1 );
+    n2 = zScaleExpansion( n1, m1, s * p[i], m2 );
+    for( j=0; j<n2; j++ )
+      n = zGrowExpansion( n, e, m2[j], e );
+  }
+  return n;
+}
+
+/* exact in-circle test of four 2D points. */
+static int _zInCircle2DExact(const double a[], const double b[], const double c[], const double d[])
+{
+  double e[ZEO_INCIRCLE2D_EXPANSION_MAX], m[ZEO_ORIENT2D_EXPANSION_MAX];
+  int n = 0, nm;
+
+  nm = _zOrient2DExpansion( b, c, d, m );
+  n = _zAddExpansionSqrNormProd( n, e, a, 1, nm, m );
+  nm = _zOrient2DExpansion( a, c, d, m );
+  n = _zAddExpansionSqrNormProd( n, e, b,-1, nm, m );
+  nm = _zOrient2DExpansion( a, b, d, m );
+  n = _zAddExpansionSqrNormProd( n, e, c, 1, nm, m );
+  nm = _zOrient2DExpansion( a, b, c, m );
+  n = _zAddExpansionSqrNormProd( n, e, d,-1, nm, m );
+  return zSgnExpansion( n, e );
+}
+
+/* in-circle test of four 2D points that is not determined by the floating-point filter, where perm is
+ * the sum of the absolute values of the terms of the determinant. */
+static int _zInCircle2DAdaptive(const double a[], const double b[], const double c[], const double d[], double perm)
+{
+  const double *v[3];
+  double e[ZEO_INCIRCLE2D_EXPANSION_MAX], m[ZEO_ORIENT2D_EXPANSION_MAX];
+  double p[3][2];
+  _zDouble2 q[3][2], det, t;
+  int i, j, k, n, nm;
+  bool exact = true;
+
+  if( perm == 0 ) return 0;
+  v[0] = a; v[1] = b; v[2] = c;
+  for( i=0; i<3; i++ )
+    for( j=0; j<2; j++ ){
+      p[i][j] = q[i][j].h = zAdd( v[i][j], -d[j], &q[i][j].l );
+      if( q[i][j].l != 0 ) exact = false;
+    }
+  det.h = det.l = 0;
+  for( i=0; i<3; i++ ){
+    j = ( i + 1 ) % 3;
+    k = ( i + 2 ) % 3;
+    t = _zDouble2Prod2( q[j][0], q[k][1], -1, q[j][1], q[k][0] );
+    det = _zDouble2Add( det, _zDouble2Mul( _zDouble2Prod2( q[i][0], q[i][0], 1, q[i][1], q[i][1] ), t ) );
+  }
+  if( fabs( det.h ) > ZEO_INCIRCLE2D_ERRBOUND2 * perm )
+    return det.h > 0 ? 1 : -1;
+  if( !exact ) return _zInCircle2DExact( a, b, c, d );
+  /* the determinant of the differences is exact */
+  for( n=0, i=0; i<3; i++ ){
+    j = ( i + 1 ) % 3;
+    k = ( i + 2 ) % 3;
+    nm = zAddExpansionTripleProd(  0, m,  p[j][0], p[k][1], 1 );
+    nm = zAddExpansionTripleProd( nm, m, -p[j][1], p[k][0], 1 );
+    n = _zAddExpansionSqrNormProd( n, e, p[i], 1, nm, m );
+  }
+  return zSgnExpansion( n, e );
+}
+
+/* in-circle test of four 2D points. */
+int zInCircle2D(const double a[], const double b[], const double c[], const double d[])
+{
+  double p[2], q[2], r[2], m[6], lp, lq, lr, det, perm;
+  int i;
+
+  for( i=0; i<2; i++ ){
+    p[i] = a[i] - d[i];
+    q[i] = b[i] - d[i];
+    r[i] = c[i] - d[i];
+  }
+  m[0] = q[0] * r[1]; m[1] = q[1] * r[0];
+  m[2] = r[0] * p[1]; m[3] = r[1] * p[0];
+  m[4] = p[0] * q[1]; m[5] = p[1] * q[0];
+  lp = p[0] * p[0] + p[1] * p[1];
+  lq = q[0] * q[0] + q[1] * q[1];
+  lr = r[0] * r[0] + r[1] * r[1];
+  det = lp * ( m[0] - m[1] ) + lq * ( m[2] - m[3] ) + lr * ( m[4] - m[5] );
+  perm = lp * ( fabs( m[0] ) + fabs( m[1] ) )
+       + lq * ( fabs( m[2] ) + fabs( m[3] ) )
+       + lr * ( fabs( m[4] ) + fabs( m[5] ) );
+  if( fabs( det ) > ZEO_INCIRCLE2D_ERRBOUND * perm )
+    return det > 0 ? 1 : -1;
+  return _zInCircle2DAdaptive( a, b, c, d, perm );
 }

@@ -206,11 +206,98 @@ void assert_orient_inexact_difference(void)
   zAssert( zVec3DOrient3D (coincident points), result_coincident );
 }
 
+/* exact value of the in-circle determinant of points with integer coordinates */
+long incircle_int(const long a[], const long b[], const long c[], const long d[])
+{
+  long p[2], q[2], r[2];
+  int i;
+
+  for( i=0; i<2; i++ ){
+    p[i] = a[i] - d[i];
+    q[i] = b[i] - d[i];
+    r[i] = c[i] - d[i];
+  }
+  return ( p[0]*p[0] + p[1]*p[1] ) * ( q[0]*r[1] - q[1]*r[0] )
+       + ( q[0]*q[0] + q[1]*q[1] ) * ( r[0]*p[1] - r[1]*p[0] )
+       + ( r[0]*r[0] + r[1]*r[1] ) * ( p[0]*q[1] - p[1]*q[0] );
+}
+
+void to_vec2d(const long x[], double scale, long offset, zVec2D *v)
+{
+  zVec2DCreate( v, (double)( x[0] + offset ) * scale, (double)( x[1] - offset ) * scale );
+}
+
+/* points with integer coordinates: random, concyclic and perturbed from concyclic ones */
+void assert_incircle(void)
+{
+  const long circle[][2] = { { 65, 0 }, { 63, 16 }, { 60, 25 }, { 56, 33 }, { 52, 39 }, { 39, 52 }, { 33, 56 }, { 25, 60 }, { 16, 63 }, { 0, 65 } };
+  long x[4][2], offset;
+  zVec2D v[4];
+  double scale;
+  int i, j, k, s, testnum = 10000;
+  bool result = true, result_zero = true;
+
+  for( i=0; i<testnum; i++ ){
+    for( j=0; j<4; j++ ){
+      if( i % 3 == 0 ){
+        x[j][0] = zRandI( -5000, 5000 );
+        x[j][1] = zRandI( -5000, 5000 );
+      } else{
+        k = zRandI( 0, 9 );
+        x[j][0] = circle[k][0] * ( zRandI(0,1) ? 70 : -70 );
+        x[j][1] = circle[k][1] * ( zRandI(0,1) ? 70 : -70 );
+      }
+    }
+    if( i % 3 == 2 ) x[zRandI(0,3)][zRandI(0,1)] += zRandI(0,1) ? 1 : -1;
+    scale = ldexp( 1.0, zRandI(-60,60) );
+    offset = i % 2 ? (long)zRandI(-1000000,1000000) * 4096 : 0;
+    for( j=0; j<4; j++ ) to_vec2d( x[j], scale, offset, &v[j] );
+    s = zVec2DInCircle2D( &v[0], &v[1], &v[2], &v[3] );
+    if( s != sgn( incircle_int( x[0], x[1], x[2], x[3] ) ) ) result = false;
+    if( i % 3 == 1 && s != 0 ) result_zero = false;
+  }
+  zAssert( zVec2DInCircle2D, result );
+  zAssert( zVec2DInCircle2D (concyclic points), result_zero );
+}
+
+/* corners of a rectangle, which are exactly concyclic, with coordinates the differences of which are not
+ * representable. A corner is moved by the smallest amount. */
+void assert_incircle_inexact_diff(void)
+{
+  zVec2D v[4], p;
+  double x[2], y[2], e;
+  int i, j, s, testnum = 10000;
+  bool result = true, result_zero = true;
+
+  for( i=0; i<testnum; i++ ){
+    x[0] = -zRandF( 0.1, 1 ) * ldexp( 1.0, zRandI(-20,20) );
+    x[1] =  zRandF( 0.1, 1 ) * ldexp( 1.0, zRandI(-20,20) );
+    y[0] = -zRandF( 0.1, 1 ) * ldexp( 1.0, zRandI(-20,20) );
+    y[1] =  zRandF( 0.1, 1 ) * ldexp( 1.0, zRandI(-20,20) );
+    zVec2DCreate( &v[0], x[0], y[0] );
+    zVec2DCreate( &v[1], x[1], y[0] );
+    zVec2DCreate( &v[2], x[1], y[1] );
+    zVec2DCreate( &v[3], x[0], y[1] );
+    j = i % 4;
+    if( zVec2DInCircle2D( &v[(j+1)%4], &v[(j+2)%4], &v[(j+3)%4], &v[j] ) != 0 ) result_zero = false;
+    zVec2DCopy( &v[j], &p );
+    s = zRandI(0,1) ? 1 : -1; /* outward or inward */
+    e = 1 + s * 2 * DBL_EPSILON;
+    if( zRandI(0,1) ) p.c.x *= e; else p.c.y *= e;
+    if( zVec2DInCircle2D( &v[(j+1)%4], &v[(j+2)%4], &v[(j+3)%4], &p ) != -s ) result = false;
+    if( zVec2DInCircle2D( &v[(j+2)%4], &v[(j+1)%4], &v[(j+3)%4], &p ) !=  s ) result = false;
+  }
+  zAssert( zVec2DInCircle2D (inexact differences), result );
+  zAssert( zVec2DInCircle2D (inexact differences, concyclic points), result_zero );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
   assert_orient();
   assert_orient_near_degenerate();
   assert_orient_inexact_difference();
+  assert_incircle();
+  assert_incircle_inexact_diff();
   return EXIT_SUCCESS;
 }

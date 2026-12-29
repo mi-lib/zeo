@@ -31,6 +31,21 @@ __BEGIN_DECLS
 __ZEO_EXPORT int zOrient2D(const double a[], const double b[], const double c[]);
 __ZEO_EXPORT int zOrient3D(const double a[], const double b[], const double c[], const double d[]);
 
+/*! \brief exact in-circle test of points.
+ *
+ * zInCircle2D() judges if a 2D point \a d is inside of the circle passing three 2D points \a a, \a b
+ * and \a c, where the points are given by arrays of coordinates (x,y). \a a, \a b and \a c have to be
+ * in counterclockwise order.
+ * \return
+ * zInCircle2D() returns 1 if \a d is inside of the circle, -1 if it is outside, and 0 if it is on the
+ * circle. The signs are reversed if \a a, \a b and \a c are in clockwise order.
+ * The sign is exact in spite of rounding errors.
+ * \notes
+ * The same assumptions with zOrient2D() are made, except that the products of four coordinates have to
+ * be neither overflowed nor underflowed.
+ */
+__ZEO_EXPORT int zInCircle2D(const double a[], const double b[], const double c[], const double d[]);
+
 __END_DECLS
 
 #endif /* __ZEO_ORIENT_H__ */

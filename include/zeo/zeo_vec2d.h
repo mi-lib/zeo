@@ -327,6 +327,19 @@ __ZEO_EXPORT double zVec2DOuterProd(const zVec2D *v1, const zVec2D *v2);
  */
 __ZEO_EXPORT int zVec2DOrient2D(const zVec2D *a, const zVec2D *b, const zVec2D *c);
 
+/*! \brief exact in-circle test of 2D points.
+ *
+ * zVec2DInCircle2D() judges if a 2D point \a d is inside of the circle passing three 2D points \a a,
+ * \a b and \a c, which have to be in counterclockwise order.
+ * \return
+ * zVec2DInCircle2D() returns 1 if \a d is inside of the circle, -1 if it is outside, and 0 if it is on
+ * the circle. The signs are reversed if \a a, \a b and \a c are in clockwise order.
+ * The sign is exact in spite of rounding errors.
+ * \notes
+ * The same assumptions with zInCircle2D() are made.
+ */
+__ZEO_EXPORT int zVec2DInCircle2D(const zVec2D *a, const zVec2D *b, const zVec2D *c, const zVec2D *d);
+
 /*! \brief norm of a 2D vector.
  *
  * zVec2DNorm() calculates the norm of a 2D vector \a v.

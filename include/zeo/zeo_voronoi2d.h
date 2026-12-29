@@ -15,8 +15,8 @@
  * \brief 2D triangle class for Delaunay triangulation.
  */
 ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zDelaunayTri2D ){
-  zTri2D t;
-  zDelaunayTri2D *adj[3];
+  zTri2D t;               /*!< triangle, the vertices of which are in counterclockwise order */
+  zDelaunayTri2D *adj[3]; /*!< adjacent triangles. adj[i] shares the edge from the i-th to the next vertex, and is the null pointer if the edge is on the convex hull. */
 };
 /*! \struct zDelaunayTri2DList
  * \brief list of triangles for Delaunay triangulation.
@@ -43,9 +43,13 @@ __BEGIN_DECLS
  *
  * zVec2DDataDelaunayTriangulate() finds the Delaunay triangulation of a given set of 2D points \a data.
  * The result is stored as a list of triangles zDelaunayTri2D pointed by \a tl.
+ * The triangles exactly cover the convex hull of the points without a tolerance.
+ * If some points coincide with each other, only the first of them is used as a vertex.
+ * If more than three points are on a circle, the triangulation is not unique. One of them is found.
  * \return
- * zVec2DDataDelaunayTriangulate() returns the true value if it succeeds. Or, it returns the false value
- * if it fails due to any reason.
+ * zVec2DDataDelaunayTriangulate() returns the true value if it succeeds. It returns the false value
+ * and makes \a tl empty if the triangulation does not exist, namely, if all points are collinear or
+ * coincide with each other, or if it fails to allocate memory.
  */
 __ZEO_EXPORT bool zVec2DDataDelaunayTriangulate(zVec2DData *data, zDelaunayTri2DList *tl);
 
@@ -99,9 +103,14 @@ __ZEO_EXPORT void zVoronoi2DListDestroy(zVoronoi2DList *vl);
  *
  * zVec2DDataVoronoiDiagram() finds the Voronoi diagram of a given set of 2D points \a data.
  * The result is stored as a list of Voronoi cells zVoronoi2DCell pointed by \a vl.
+ * Nodes of each cell are in clockwise order.
+ * The cells of points on the convex hull, which are originally unbounded, are cut at a distance from
+ * the points, so that they are closed convex polygons.
+ * If some points coincide with each other, only the first of them has a cell.
  * \return
- * zVec2DDataVoronoiDiagram() returns the true value if it succeeds. Or, it returns the
- * false value if it fails due to any reason.
+ * zVec2DDataVoronoiDiagram() returns the true value if it succeeds. It returns the false value and
+ * makes \a vl empty if all points are collinear or coincide with each other, or if it fails to
+ * allocate memory.
  */
 __ZEO_EXPORT bool zVec2DDataVoronoiDiagram(zVec2DData *data, zVoronoi2DList *vl);
 
