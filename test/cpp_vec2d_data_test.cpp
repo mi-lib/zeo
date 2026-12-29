@@ -64,17 +64,17 @@ void assert_vec2ddata_bv(void)
 
   data_gen_rand( data, N );
   zVec2DDataAABB( &data, &bb_ref, NULL );
-  result = data.aabb( &bb, vp ) == &bb && zVec2DMatch( &bb.min, &bb_ref.min ) && zVec2DMatch( &bb.max, &bb_ref.max ) &&
+  result = zeo::bv2d::aabb( &data, &bb, vp ) == &bb && zVec2DMatch( &bb.min, &bb_ref.min ) && zVec2DMatch( &bb.max, &bb_ref.max ) &&
     vp[0]->c.x == bb.max.c.x;
-  bb = data.aabb();
+  bb = zeo::bv2d::aabb( &data );
   if( !zVec2DMatch( &bb.min, &bb_ref.min ) || !zVec2DMatch( &bb.max, &bb_ref.max ) ) result = false;
-  if( data.boundingBall( &ball ) <= 0 ) result = false;
+  if( zeo::bv2d::boundingBall( &data, &ball ) <= 0 ) result = false;
   for( int i=0; i<2; i++ ) /* the output is reused */
-    if( data.convexHull( &ch ) != &ch ) result = false;
+    if( zeo::bv2d::convexHull( &data, &ch ) != &ch ) result = false;
   data.rewind();
   while( ( v = data.fetch() ) )
     if( !zDisk2DPointIsInside( &ball, v, 1e-9 ) || !zPG2DPointIsInside( &ch, v, 1e-9 ) ) result = false;
-  zAssert( C++::zVec2DData::aabb + boundingBall + convexHull, result );
+  zAssert( C++::zeo::bv2d::aabb + boundingBall + convexHull, result );
 }
 
 void assert_vec2ddata_voronoi(void)
@@ -86,14 +86,14 @@ void assert_vec2ddata_voronoi(void)
   bool result = true;
 
   data_gen_rand( data, N );
-  data.convexHull( &ch );
+  zeo::bv2d::convexHull( &data, &ch );
   for( int i=0; i<2; i++ ){ /* outputs are reused */
-    if( !data.delaunayTriangulate( &tl ) || zListIsEmpty( &tl ) || zListSize(&tl) > 2*N-2-ch.numVert() ) result = false;
-    if( !data.voronoiDiagram( &vl ) || zListSize(&vl) != N ) result = false;
+    if( !zeo::delaunayTriangulate( &data, &tl ) || zListIsEmpty( &tl ) || zListSize(&tl) > 2*N-2-ch.numVert() ) result = false;
+    if( !zeo::voronoiDiagram( &data, &vl ) || zListSize(&vl) != N ) result = false;
   }
   zDelaunayTri2DListDestroy( &tl );
   zVoronoi2DListDestroy( &vl );
-  zAssert( C++::zVec2DData::delaunayTriangulate + voronoiDiagram, result );
+  zAssert( C++::zeo::delaunayTriangulate + voronoiDiagram, result );
 }
 
 int main(int argc, char *argv[])

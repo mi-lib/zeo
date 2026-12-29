@@ -23,7 +23,10 @@ __ZEO_EXPORT zBox3D *zVec3DDataOBB(zVec3DData *data, zBox3D *obb);
 __END_DECLS
 
 #ifdef __cplusplus
-inline zBox3D *zVec3DData::obb(zBox3D *obb){ return zVec3DDataOBB( this, obb ); }
+/* C++ aliases */
+namespace zeo { namespace bv3d {
+inline zBox3D *obb(zVec3DData *data, zBox3D *obb){ return zVec3DDataOBB( data, obb ); }
+} } /* namespace zeo::bv3d */
 #endif /* __cplusplus */
 
 #endif /* __ZEO_BV3D_OBB_H__ */

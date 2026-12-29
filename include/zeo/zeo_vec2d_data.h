@@ -13,12 +13,6 @@
 
 /* NOTE: never include this header file in user programs. */
 
-#ifdef __cplusplus
-ZDECL_STRUCT( zPG2D );
-ZDECL_STRUCT( zDelaunayTri2DList );
-ZDECL_STRUCT( zVoronoi2DList );
-#endif /* __cplusplus */
-
 ZEO_VECXD_DATA_METHOD_DEF_STRUCT( 2D );
 
 /*! \struct zVec2DData
@@ -27,8 +21,8 @@ ZEO_VECXD_DATA_METHOD_DEF_STRUCT( 2D );
  * In C++, zVec2DData() creates an empty set, to which vectors can be added after calling initArray(),
  * initList() or initAddrList(). The destructor destroys the set. A set cannot be copied, while it can
  * be moved. initXXX() and assignXXX() destroy the previous set in advance.
- * Methods that output a set of vectors, a list or a polygon also destroy the previous contents of the
- * output in advance. Hence, the output must be neither the set itself nor what the set refers to.
+ * Methods that output a set of vectors or a list also destroy the previous contents of the output in
+ * advance. Hence, the output must be neither the set itself nor what the set refers to.
  * nearestNeighbor(point) returns a pointer to the nearest neighbor, or the null pointer if the set is
  * empty.
  */
@@ -36,14 +30,6 @@ ZDEF_DECLED_STRUCT( __ZEO_CLASS_EXPORT, zVec2DData ){
   ZEO_VECXD_DATA_DEF_PROPERTY( 2D )
 #ifdef __cplusplus
   ZEO_VECXD_DATA_DEF_CLASS_METHOD( 2D )
-  /* bounding volumes */
-  zAABox2D *aabb(zAABox2D *bb, zVec2D **vp = NULL);
-  zAABox2D aabb();
-  int boundingBall(zDisk2D *bb, zVec2D **vp = NULL);
-  zPG2D *convexHull(zPG2D *ch);
-  /* Delaunay triangulation and Voronoi diagram */
-  bool delaunayTriangulate(zDelaunayTri2DList *tl);
-  bool voronoiDiagram(zVoronoi2DList *vl);
 #endif /* __cplusplus */
 };
 

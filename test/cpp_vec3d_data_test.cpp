@@ -275,7 +275,7 @@ void assert_vec3ddata_stat(void)
     data.meanPlane( &c, &plane ) == &plane && zVec3DMatch( zPlane3DOrg(&plane), zPlane3DOrg(&plane_ref) ) &&
     zVec3DMatch( zPlane3DNorm(&plane), zPlane3DNorm(&plane_ref) ) );
   zEchoOff();
-  result = !data_empty.barycenter( &c ) && !data_empty.cov( c, &cov ) && !data_empty.aabb( &bb ) &&
+  result = !data_empty.barycenter( &c ) && !data_empty.cov( c, &cov ) && !zeo::bv3d::aabb( &data_empty, &bb ) &&
     zVec3DIsTiny( &( c = data_empty.barycenter() ) );
   zEchoOn();
   zAssert( C++::zVec3DData (statistics of an empty set), result );
@@ -295,23 +295,23 @@ void assert_vec3ddata_bv(void)
 
   data_gen_rand( data, M );
   zVec3DDataAABB( &data, &bb_ref, NULL );
-  if( data.aabb( &bb ) != &bb || !zVec3DMatch( &bb.min, &bb_ref.min ) || !zVec3DMatch( &bb.max, &bb_ref.max ) ||
-      data.aabb( &bb, vp ) != &bb || vp[0]->c.x != bb.max.c.x ) result = false;
-  bb = data.aabb();
+  if( zeo::bv3d::aabb( &data, &bb ) != &bb || !zVec3DMatch( &bb.min, &bb_ref.min ) || !zVec3DMatch( &bb.max, &bb_ref.max ) ||
+      zeo::bv3d::aabb( &data, &bb, vp ) != &bb || vp[0]->c.x != bb.max.c.x ) result = false;
+  bb = zeo::bv3d::aabb( &data );
   if( !zVec3DMatch( &bb.min, &bb_ref.min ) || !zVec3DMatch( &bb.max, &bb_ref.max ) ) result = false;
   zMat3DFromZYX( &frame.att, 0.1, 0.2, 0.3 );
   zVec3DDataAABBXform( &data, &bb_ref, &frame );
-  if( data.aabbXform( &bb, frame ) != &bb || !zVec3DMatch( &bb.min, &bb_ref.min ) || !zVec3DMatch( &bb.max, &bb_ref.max ) ) result = false;
-  zAssert( C++::zVec3DData::aabb + aabbXform, result );
-  result = data.obb( &obb ) == &obb && data.boundingBall( &ball ) > 0 && data.boundingBall( &ball, vp ) > 0 &&
-    data.boundingEllips( &ellips ) == &ellips;
+  if( zeo::bv3d::aabbXform( &data, &bb, &frame ) != &bb || !zVec3DMatch( &bb.min, &bb_ref.min ) || !zVec3DMatch( &bb.max, &bb_ref.max ) ) result = false;
+  zAssert( C++::zeo::bv3d::aabb + aabbXform, result );
+  result = zeo::bv3d::obb( &data, &obb ) == &obb && zeo::bv3d::boundingBall( &data, &ball ) > 0 && zeo::bv3d::boundingBall( &data, &ball, vp ) > 0 &&
+    zeo::bv3d::boundingEllips( &data, &ellips ) == &ellips;
   for( int i=0; i<2; i++ ) /* outputs are reused */
-    if( data.convexHull( &ch ) != &ch || data.convexHullSimplify( &chs, 0.5 ) != &chs ) result = false;
+    if( zeo::bv3d::convexHull( &data, &ch ) != &ch || zeo::bv3d::convexHull( &data, &chs, 0.5 ) != &chs ) result = false;
   data.rewind();
   while( ( v = data.fetch() ) )
     if( !zBox3DPointIsInside( &obb, v, 1e-9 ) || !zSphere3DPointIsInside( &ball, v, 1e-9 ) || !zEllips3DPointIsInside( &ellips, v, 1e-9 ) ||
         !zPH3DPointIsInside( &ch, v, 1e-9 ) || !zPH3DPointIsInside( &chs, v, 0.5 + 1e-9 ) ) result = false;
-  zAssert( C++::zVec3DData::obb + boundingBall + boundingEllips + convexHull, result );
+  zAssert( C++::zeo::bv3d::obb + boundingBall + boundingEllips + convexHull, result );
 }
 
 void assert_vec3ddata_registration(void)
@@ -325,18 +325,18 @@ void assert_vec3ddata_registration(void)
   frame.pos.create( 0.1, -0.2, 0.1 );
   zMat3DFromZYX( &frame.att, 0.02, -0.01, 0.03 );
   data.xform( frame, 1, &dest );
-  if( data.identFrame( &dest, &result_frame ) != &result_frame ||
+  if( zeo::identFrame( &data, &dest, &result_frame ) != &result_frame ||
       !vec_is_near( result_frame.pos, frame.pos, 1e-9 ) || !zMat3DIsTol( zMat3DSub( &result_frame.att, &frame.att, &err ), 1e-9 ) ) result = false;
   result_frame = frame;
-  if( data.icp( &dest, &result_frame, 1, 1e-6 ) != &result_frame ||
+  if( zeo::icp( &data, &dest, &result_frame, 1, 1e-6 ) != &result_frame ||
       !vec_is_near( result_frame.pos, frame.pos, 1e-6 ) ) result = false;
-  zAssert( C++::zVec3DData::identFrame + icp, result );
+  zAssert( C++::zeo::identFrame + icp, result );
   result = true;
   zEchoOff(); /* points near the corners have few neighbors */
   for( int i=0; i<2; i++ ) /* outputs are reused */
-    if( data.normalVec( 10, &normal ) != &normal || normal.size() != M ) result = false;
+    if( zeo::normalVec( &data, 10, &normal ) != &normal || normal.size() != M ) result = false;
   zEchoOn();
-  zAssert( C++::zVec3DData::normalVec, result );
+  zAssert( C++::zeo::normalVec, result );
 }
 
 #define PCD_TEST_FILE "cpp_vec3d_data_test.pcd"

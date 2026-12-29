@@ -44,10 +44,12 @@ __ZEO_EXPORT zAABox3D *zVec3DDataAABBXform(zVec3DData *data, zAABox3D *bb, const
 __END_DECLS
 
 #ifdef __cplusplus
-inline zAABox3D *zVec3DData::aabb(zAABox3D *bb, zVec3D **vp){ return zVec3DDataAABB( this, bb, vp ); }
-inline zAABox3D zVec3DData::aabb(){ zAABox3D bb; zVec3DDataAABB( this, &bb, NULL ); return bb; }
-inline zAABox3D *zVec3DData::aabbXform(zAABox3D *bb, const zFrame3D *frame){ return zVec3DDataAABBXform( this, bb, frame ); }
-inline zAABox3D *zVec3DData::aabbXform(zAABox3D *bb, const zFrame3D &frame){ return zVec3DDataAABBXform( this, bb, &frame ); }
+/* C++ aliases. aabb() that returns a box returns zeros if the set is empty. */
+namespace zeo { namespace bv3d {
+inline zAABox3D *aabb(zVec3DData *data, zAABox3D *bb, zVec3D **vp = NULL){ return zVec3DDataAABB( data, bb, vp ); }
+inline zAABox3D aabb(zVec3DData *data){ zAABox3D bb; zVec3DDataAABB( data, &bb, NULL ); return bb; }
+inline zAABox3D *aabbXform(zVec3DData *data, zAABox3D *bb, const zFrame3D *frame){ return zVec3DDataAABBXform( data, bb, frame ); }
+} } /* namespace zeo::bv3d */
 #endif /* __cplusplus */
 
 #endif /* __ZEO_BV3D_AABB_H__ */

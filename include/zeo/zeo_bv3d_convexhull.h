@@ -37,8 +37,11 @@ __ZEO_EXPORT zPH3D *zVec3DDataConvexHullSimplify(zVec3DData *data, zPH3D *ch, do
 __END_DECLS
 
 #ifdef __cplusplus
-inline zPH3D *zVec3DData::convexHull(zPH3D *ch){ zPH3DDestroy( ch ); return zVec3DDataConvexHull( this, ch ); }
-inline zPH3D *zVec3DData::convexHullSimplify(zPH3D *ch, double tol){ zPH3DDestroy( ch ); return zVec3DDataConvexHullSimplify( this, ch, tol ); }
+/* C++ aliases, which destroy the previous contents of the output */
+namespace zeo { namespace bv3d {
+inline zPH3D *convexHull(zVec3DData *data, zPH3D *ch){ zPH3DDestroy( ch ); return zVec3DDataConvexHull( data, ch ); }
+inline zPH3D *convexHull(zVec3DData *data, zPH3D *ch, double tol){ zPH3DDestroy( ch ); return zVec3DDataConvexHullSimplify( data, ch, tol ); }
+} } /* namespace zeo::bv3d */
 #endif /* __cplusplus */
 
 #endif /* __ZEO_BV3D_CONVEXHULL_H__ */

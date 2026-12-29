@@ -32,7 +32,10 @@ __ZEO_EXPORT zEllips3D *zVec3DDataBoundingEllips(zVec3DData *data, zEllips3D *be
 __END_DECLS
 
 #ifdef __cplusplus
-inline zEllips3D *zVec3DData::boundingEllips(zEllips3D *be){ return zVec3DDataBoundingEllips( this, be ); }
+/* C++ aliases */
+namespace zeo { namespace bv3d {
+inline zEllips3D *boundingEllips(zVec3DData *data, zEllips3D *be){ return zVec3DDataBoundingEllips( data, be ); }
+} } /* namespace zeo::bv3d */
 #endif /* __cplusplus */
 
 #endif /* __ZEO_BV3D_BOUNDINGELLIPS_H__ */

@@ -35,8 +35,11 @@ __ZEO_EXPORT zAABox2D *zVec2DDataAABB(zVec2DData *data, zAABox2D *bb, zVec2D **v
 __END_DECLS
 
 #ifdef __cplusplus
-inline zAABox2D *zVec2DData::aabb(zAABox2D *bb, zVec2D **vp){ return zVec2DDataAABB( this, bb, vp ); }
-inline zAABox2D zVec2DData::aabb(){ zAABox2D bb; zVec2DDataAABB( this, &bb, NULL ); return bb; }
+/* C++ aliases */
+namespace zeo { namespace bv2d {
+inline zAABox2D *aabb(zVec2DData *data, zAABox2D *bb, zVec2D **vp = NULL){ return zVec2DDataAABB( data, bb, vp ); }
+inline zAABox2D aabb(zVec2DData *data){ zAABox2D bb; zVec2DDataAABB( data, &bb, NULL ); return bb; }
+} } /* namespace zeo::bv2d */
 #endif /* __cplusplus */
 
 #endif /* __ZEO_BV2D_AABB_H__ */

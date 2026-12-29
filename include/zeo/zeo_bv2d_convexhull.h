@@ -32,7 +32,10 @@ __ZEO_EXPORT zPG2D *zVec2DDataConvexHull(zVec2DData *data, zPG2D *ch);
 __END_DECLS
 
 #ifdef __cplusplus
-inline zPG2D *zVec2DData::convexHull(zPG2D *ch){ zPG2DDestroy( ch ); return zVec2DDataConvexHull( this, ch ); }
+/* C++ aliases, which destroy the previous contents of the output */
+namespace zeo { namespace bv2d {
+inline zPG2D *convexHull(zVec2DData *data, zPG2D *ch){ zPG2DDestroy( ch ); return zVec2DDataConvexHull( data, ch ); }
+} } /* namespace zeo::bv2d */
 #endif /* __cplusplus */
 
 #endif /* __ZEO_BV2D_CONVEXHULL_H__ */

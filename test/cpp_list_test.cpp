@@ -179,7 +179,7 @@ void assert_voronoi_list(void)
 
   for( int i=0; i<N; i++ )
     data.add( zVec2D( zRandF(-10,10), zRandF(-10,10) ) );
-  if( !data.delaunayTriangulate( &tl ) || !data.voronoiDiagram( &vl ) ) result = false;
+  if( !zeo::delaunayTriangulate( &data, &tl ) || !zeo::voronoiDiagram( &data, &vl ) ) result = false;
   zDelaunayTri2DList tl2( std::move( tl ) );
   if( !tl.isEmpty() || tl2.isEmpty() || tl2.moveto( tl ) != &tl || tl.isEmpty() ) result = false;
   if( !check_list_move( vl ) ) result = false;

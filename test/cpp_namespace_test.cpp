@@ -197,8 +197,8 @@ void assert_col_pg(void)
     data1.add( zVec2D( zRandF(-1,1), zRandF(-1,1) ) );
     data2.add( zVec2D( zRandF(-0.5,1.5), zRandF(-1,1) ) );
   }
-  data1.convexHull( &pg1 );
-  data2.convexHull( &pg2 );
+  zeo::bv2d::convexHull( &data1, &pg1 );
+  zeo::bv2d::convexHull( &data2, &pg2 );
   for( int i=0; i<2; i++ ) /* the output is reused */
     if( zeo::col::intersect( &pg1, &pg2, &pgcol ) != &pgcol || pgcol.numVert() < 3 ||
         zeo::col::intersectStatus( &pg1, &pg2, &pgcol ) != ZEO_INTERSECT_SOLID ) result = false;

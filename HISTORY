@@ -1,3 +1,8 @@
+2026.12.29. Modified cpp_vec2d_data_test, cpp_vec3d_data_test, cpp_list_test and cpp_namespace_test to use C++ aliases in namespace zeo. [test]
+2026.12.29. Replaced C++ methods zVec3DData::normalVec, zVec3DData::identFrame and zVec3DData::icp by C++ aliases in namespace zeo. [zeo_vec3d_data, zeo_vec3d_profile]
+2026.12.29. Replaced C++ methods zVec2DData::delaunayTriangulate and zVec2DData::voronoiDiagram by C++ aliases in namespace zeo. [zeo_vec2d_data, zeo_voronoi2d]
+2026.12.29. Replaced C++ methods zVec3DData::aabb, zVec3DData::aabbXform, zVec3DData::obb, zVec3DData::boundingBall, zVec3DData::boundingEllips, zVec3DData::convexHull and zVec3DData::convexHullSimplify by C++ aliases in namespace zeo::bv3d. [zeo_vec3d_data, zeo_bv3d_aabb, zeo_bv3d_obb, zeo_bv3d_boundingball, zeo_bv3d_boundingellips, zeo_bv3d_convexhull]
+2026.12.29. Replaced C++ methods zVec2DData::aabb, zVec2DData::boundingBall and zVec2DData::convexHull by C++ aliases in namespace zeo::bv2d. [zeo_vec2d_data, zeo_bv2d_aabb, zeo_bv2d_boundingball, zeo_bv2d_convexhull]
 2026.12.29. Modified tests of zShape3DBaryInertia and zShape3DInertia in shape3d_test to use relative tolerances. [test]
 2026.12.29. Replaced zVoronoi2DLoop by zVec2DList, and abolished zVoronoi2DLoopData, zVoronoi2DLoopCell, zVoronoi2DLoop and _zVoronoi2DCellAddLoop. [zeo_voronoi2d]
 2026.12.28. Added tests of zVec2DInCircle2D to orient_test. [test]

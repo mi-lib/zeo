@@ -118,8 +118,12 @@ inline void zDelaunayTri2DList::fprintVoronoi(FILE *fp) const { zDelaunayTri2DLi
 inline zVoronoi2DList::~zVoronoi2DList(){ this->destroy(); }
 inline void zVoronoi2DList::destroy(){ zVoronoi2DListDestroy( this ); }
 inline void zVoronoi2DList::fprint(FILE *fp) const { zVoronoi2DListFPrint( fp, this ); }
-inline bool zVec2DData::delaunayTriangulate(zDelaunayTri2DList *tl){ zDelaunayTri2DListDestroy( tl ); return zVec2DDataDelaunayTriangulate( this, tl ); }
-inline bool zVec2DData::voronoiDiagram(zVoronoi2DList *vl){ zVoronoi2DListDestroy( vl ); return zVec2DDataVoronoiDiagram( this, vl ); }
+
+/* C++ aliases, which destroy the previous contents of the output */
+namespace zeo {
+inline bool delaunayTriangulate(zVec2DData *data, zDelaunayTri2DList *tl){ zDelaunayTri2DListDestroy( tl ); return zVec2DDataDelaunayTriangulate( data, tl ); }
+inline bool voronoiDiagram(zVec2DData *data, zVoronoi2DList *vl){ zVoronoi2DListDestroy( vl ); return zVec2DDataVoronoiDiagram( data, vl ); }
+} /* namespace zeo */
 #endif /* __cplusplus */
 
 #endif /* __ZEO_VORONOI2D_H__ */

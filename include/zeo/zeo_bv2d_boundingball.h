@@ -41,7 +41,10 @@ __ZEO_EXPORT int zVec2DDataBoundingBall(zVec2DData *data, zDisk2D *bb, zVec2D **
 __END_DECLS
 
 #ifdef __cplusplus
-inline int zVec2DData::boundingBall(zDisk2D *bb, zVec2D **vp){ return zVec2DDataBoundingBall( this, bb, vp ); }
+/* C++ aliases */
+namespace zeo { namespace bv2d {
+inline int boundingBall(zVec2DData *data, zDisk2D *bb, zVec2D **vp = NULL){ return zVec2DDataBoundingBall( data, bb, vp ); }
+} } /* namespace zeo::bv2d */
 #endif /* __cplusplus */
 
 #endif /* __ZEO_BV2D_BOUNDINGBALL_H__ */
