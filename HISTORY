@@ -1,3 +1,6 @@
+2026.12.29. Added tests of zVec3DInSphere3D to orient_test. [test]
+2026.12.29. Added zVec3DInSphere3D. [zeo_vec3d]
+2026.12.29. Added zInSphere3D. [zeo_orient]
 2026.12.29. Added tests of zTetra3D and zSphere3DFrom4 to elem3d_test and cpp_elem3d_test. [test]
 2026.12.29. Abolished zTri3DConeCircumcenter and zTri3D::coneCircumcenter. [zeo_elem3d]
 2026.12.29. Reimplemented zSphere3DFrom4 to use zTetra3DCircumcenter. [zeo_elem3d_sphere]

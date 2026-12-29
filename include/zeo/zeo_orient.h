@@ -46,6 +46,21 @@ __ZEO_EXPORT int zOrient3D(const double a[], const double b[], const double c[],
  */
 __ZEO_EXPORT int zInCircle2D(const double a[], const double b[], const double c[], const double d[]);
 
+/*! \brief exact in-sphere test of points.
+ *
+ * zInSphere3D() judges if a 3D point \a e is inside of the sphere passing four 3D points \a a, \a b,
+ * \a c and \a d, where the points are given by arrays of coordinates (x,y,z). The orientation of the
+ * four points has to be positive, namely, zOrient3D( \a a, \a b, \a c, \a d ) has to be 1.
+ * \return
+ * zInSphere3D() returns 1 if \a e is inside of the sphere, -1 if it is outside, and 0 if it is on the
+ * sphere. The signs are reversed if the orientation of the four points is negative.
+ * The sign is exact in spite of rounding errors.
+ * \notes
+ * The same assumptions with zOrient3D() are made, except that the products of five coordinates have to
+ * be neither overflowed nor underflowed.
+ */
+__ZEO_EXPORT int zInSphere3D(const double a[], const double b[], const double c[], const double d[], const double e[]);
+
 __END_DECLS
 
 #endif /* __ZEO_ORIENT_H__ */

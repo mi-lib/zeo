@@ -253,6 +253,12 @@ int zVec3DOrient2D(const zVec3D *a, const zVec3D *b, const zVec3D *c, zAxis axis
   return zOrient2D( pa, pb, pc );
 }
 
+/* in-sphere test of five 3D points. */
+int zVec3DInSphere3D(const zVec3D *a, const zVec3D *b, const zVec3D *c, const zVec3D *d, const zVec3D *e)
+{
+  return zInSphere3D( a->e, b->e, c->e, d->e, e->e );
+}
+
 /* squared norm of a 3D vector. */
 double zVec3DSqrNorm(const zVec3D *v)
 {

@@ -291,6 +291,111 @@ void assert_incircle_inexact_diff(void)
   zAssert( zVec2DInCircle2D (inexact differences, concyclic points), result_zero );
 }
 
+/* exact value of the in-sphere determinant of points with integer coordinates. The absolute values of
+ * the coordinates have to be at most 1000 for the determinant not to overflow. */
+long insphere_int(const long a[], const long b[], const long c[], const long d[], const long e[])
+{
+  const long zero[] = { 0, 0, 0 };
+  long p[4][3], l[4];
+  int i, j;
+
+  for( j=0; j<3; j++ ){
+    p[0][j] = a[j] - e[j];
+    p[1][j] = b[j] - e[j];
+    p[2][j] = c[j] - e[j];
+    p[3][j] = d[j] - e[j];
+  }
+  for( i=0; i<4; i++ ) l[i] = p[i][0]*p[i][0] + p[i][1]*p[i][1] + p[i][2]*p[i][2];
+  return l[0] * det3_int( zero, p[1], p[2], p[3] ) - l[1] * det3_int( zero, p[0], p[2], p[3] )
+       + l[2] * det3_int( zero, p[0], p[1], p[3] ) - l[3] * det3_int( zero, p[0], p[1], p[2] );
+}
+
+#define SPHERE_POINT_MAX 1000
+
+/* points with integer coordinates on a sphere, the center of which is at the origin */
+int create_sphere_int(long p[][3], long r)
+{
+  long x, y, z;
+  int n = 0;
+
+  for( x=-r; x<=r; x++ )
+    for( y=-r; y<=r; y++ )
+      for( z=-r; z<=r; z++ )
+        if( x*x + y*y + z*z == r*r && n < SPHERE_POINT_MAX ){
+          p[n][0] = x; p[n][1] = y; p[n++][2] = z;
+        }
+  return n;
+}
+
+/* points with integer coordinates: random, cospherical and perturbed from cospherical ones */
+void assert_insphere(void)
+{
+  long sphere[SPHERE_POINT_MAX][3], x[5][3], offset;
+  zVec3D v[5];
+  double scale;
+  int i, j, k, l, s, n, testnum = 10000;
+  bool result = true, result_zero = true, result_perm = true;
+
+  n = create_sphere_int( sphere, 45 );
+  for( i=0; i<testnum; i++ ){
+    for( j=0; j<5; j++ ){
+      k = zRandI( 0, n-1 );
+      for( l=0; l<3; l++ )
+        x[j][l] = i % 3 == 0 ? zRandI( -999, 999 ) : sphere[k][l] * 22;
+    }
+    if( i % 3 == 2 ) x[zRandI(0,4)][zRandI(0,2)] += zRandI(0,1) ? 1 : -1;
+    scale = ldexp( 1.0, zRandI(-60,60) );
+    offset = i % 2 ? (long)zRandI(-1000000,1000000) * 4096 : 0;
+    for( j=0; j<5; j++ ) to_vec3d( x[j], scale, offset, &v[j] );
+    s = zVec3DInSphere3D( &v[0], &v[1], &v[2], &v[3], &v[4] );
+    if( s != sgn( insphere_int( x[0], x[1], x[2], x[3], x[4] ) ) ) result = false;
+    if( i % 3 == 1 && s != 0 ) result_zero = false;
+    if( zVec3DInSphere3D( &v[1], &v[0], &v[2], &v[3], &v[4] ) !=-s ||
+        zVec3DInSphere3D( &v[1], &v[2], &v[0], &v[3], &v[4] ) != s ||
+        zVec3DInSphere3D( &v[4], &v[1], &v[2], &v[3], &v[0] ) !=-s ) result_perm = false;
+  }
+  zAssert( zVec3DInSphere3D, result );
+  zAssert( zVec3DInSphere3D (cospherical points), result_zero );
+  zAssert( zVec3DInSphere3D (permutation), result_perm );
+}
+
+/* corners of a box, which are exactly cospherical, with coordinates the differences of which are not
+ * representable. A corner is moved by the smallest amount. */
+void assert_insphere_inexact_diff(void)
+{
+  zVec3D v[8], p;
+  double x[3][2];
+  int i, j, k, o, s, id[8], testnum = 5000;
+  bool result = true, result_zero = true, result_coincident = true;
+
+  for( i=0; i<testnum; i++ ){
+    for( j=0; j<3; j++ ){
+      x[j][0] = -zRandF( 0.1, 1 ) * ldexp( 1.0, zRandI(-20,20) );
+      x[j][1] =  zRandF( 0.1, 1 ) * ldexp( 1.0, zRandI(-20,20) );
+    }
+    for( j=0; j<8; j++ ){
+      zVec3DCreate( &v[j], x[0][j&1], x[1][(j>>1)&1], x[2][(j>>2)&1] );
+      id[j] = j;
+    }
+    /* five corners chosen at random */
+    for( j=0; j<5; j++ ){
+      k = zRandI( j, 7 );
+      s = id[j]; id[j] = id[k]; id[k] = s;
+    }
+    o = zVec3DOrient3D( &v[id[0]], &v[id[1]], &v[id[2]], &v[id[3]] );
+    if( zVec3DInSphere3D( &v[id[0]], &v[id[1]], &v[id[2]], &v[id[3]], &v[id[4]] ) != 0 ) result_zero = false;
+    for( j=0; j<4; j++ )
+      if( zVec3DInSphere3D( &v[id[0]], &v[id[1]], &v[id[2]], &v[id[3]], &v[id[j]] ) != 0 ) result_coincident = false;
+    zVec3DCopy( &v[id[4]], &p );
+    s = zRandI(0,1) ? 1 : -1; /* outward or inward */
+    p.e[zRandI(0,2)] *= 1 + s * 2 * DBL_EPSILON;
+    if( zVec3DInSphere3D( &v[id[0]], &v[id[1]], &v[id[2]], &v[id[3]], &p ) != -s * o ) result = false;
+  }
+  zAssert( zVec3DInSphere3D (inexact differences), result );
+  zAssert( zVec3DInSphere3D (inexact differences, cospherical points), result_zero );
+  zAssert( zVec3DInSphere3D (coincident points), result_coincident );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
@@ -299,5 +404,7 @@ int main(int argc, char *argv[])
   assert_orient_inexact_difference();
   assert_incircle();
   assert_incircle_inexact_diff();
+  assert_insphere();
+  assert_insphere_inexact_diff();
   return EXIT_SUCCESS;
 }

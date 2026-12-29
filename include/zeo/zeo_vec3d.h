@@ -410,6 +410,19 @@ __ZEO_EXPORT zVec3D *zVec3DTripleProd(const zVec3D *v1, const zVec3D *v2, const 
 __ZEO_EXPORT int zVec3DOrient3D(const zVec3D *a, const zVec3D *b, const zVec3D *c, const zVec3D *d);
 __ZEO_EXPORT int zVec3DOrient2D(const zVec3D *a, const zVec3D *b, const zVec3D *c, zAxis axis);
 
+/*! \brief exact in-sphere test of 3D points.
+ *
+ * zVec3DInSphere3D() judges if a 3D point \a e is inside of the sphere passing four 3D points \a a,
+ * \a b, \a c and \a d, where zVec3DOrient3D( \a a, \a b, \a c, \a d ) has to be 1.
+ * \return
+ * zVec3DInSphere3D() returns 1 if \a e is inside of the sphere, -1 if it is outside, and 0 if it is on
+ * the sphere. The signs are reversed if zVec3DOrient3D( \a a, \a b, \a c, \a d ) is -1.
+ * The sign is exact in spite of rounding errors.
+ * \notes
+ * The same assumptions with zInSphere3D() are made.
+ */
+__ZEO_EXPORT int zVec3DInSphere3D(const zVec3D *a, const zVec3D *b, const zVec3D *c, const zVec3D *d, const zVec3D *e);
+
 /*! \brief calculate norm of a 3D vector.
  *
  * zVec3DNorm() calculates a norm of a 3D vector \a v.

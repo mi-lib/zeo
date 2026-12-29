@@ -42,6 +42,18 @@
  * and an orientation. The latter has at most 12 components, and is scaled four times twice. */
 #define ZEO_INCIRCLE2D_EXPANSION_MAX 384
 
+/* error bound of the floating-point filter for the in-sphere predicate by Shewchuk */
+#define ZEO_INSPHERE3D_ERRBOUND  ( ( 16.0 + 224.0 * ZEO_ORIENT_U ) * ZEO_ORIENT_U )
+/* error bound of the in-sphere predicate in twice the working precision. A term of the determinant
+ * passes four multiplications and nine additions, the relative errors of which are bounded in the same
+ * way with the in-circle predicate. The bound has a margin of more than three times. */
+#define ZEO_INSPHERE3D_ERRBOUND2 ( 256.0 * ZEO_ORIENT_U * ZEO_ORIENT_U )
+
+/* maximum size of an expansion of the in-sphere predicate: sum of five products of a squared norm
+ * and an orientation. The latter has at most 96 components, and is scaled twice for each of three
+ * coordinates. */
+#define ZEO_INSPHERE3D_EXPANSION_MAX 5760
+
 /* expansion of the orientation of three 2D points. */
 static int _zOrient2DExpansion(const double a[], const double b[], const double c[], double e[])
 {
@@ -93,10 +105,9 @@ static int _zAddExpansionDet3(int n, double e[], const double r0[], const double
   return n;
 }
 
-/* exact orientation of four 3D points. */
-static int _zOrient3DExact(const double a[], const double b[], const double c[], const double d[])
+/* expansion of the orientation of four 3D points. */
+static int _zOrient3DExpansion(const double a[], const double b[], const double c[], const double d[], double e[])
 {
-  double e[ZEO_ORIENT3D_EXPANSION_MAX];
   int n = 0;
 
   /* det[ b 1; c 1; d 1; a 1 ] expanded along the last column, where the rows of the minors with
@@ -105,6 +116,16 @@ static int _zOrient3DExact(const double a[], const double b[], const double c[],
   n = _zAddExpansionDet3( n, e, b, d, a );
   n = _zAddExpansionDet3( n, e, c, b, a );
   n = _zAddExpansionDet3( n, e, b, c, d );
+  return n;
+}
+
+/* exact orientation of four 3D points. */
+static int _zOrient3DExact(const double a[], const double b[], const double c[], const double d[])
+{
+  double e[ZEO_ORIENT3D_EXPANSION_MAX];
+  int n;
+
+  n = _zOrient3DExpansion( a, b, c, d, e );
   return zSgnExpansion( n, e );
 }
 
@@ -228,14 +249,14 @@ static _zDouble2 _zDouble2Prod2(_zDouble2 a, _zDouble2 b, double s, _zDouble2 c,
   return _zDouble2Add( _zDouble2Mul( a, b ), _zDouble2Mul( c, d ) );
 }
 
-/* add the product of the squared norm of a 2D vector p and an expansion m multiplied by s, which is
- * either 1 or -1, to an expansion. */
-static int _zAddExpansionSqrNormProd(int n, double e[], const double p[], double s, int nm, const double m[])
+/* add the product of the squared norm of a vector p in dim (2 or 3) dimensional space and an expansion m
+ * multiplied by s, which is either 1 or -1, to an expansion. */
+static int _zAddExpansionSqrNormProd(int n, double e[], const double p[], int dim, double s, int nm, const double m[])
 {
-  double m1[ZEO_ORIENT2D_EXPANSION_MAX], m2[2*ZEO_ORIENT2D_EXPANSION_MAX];
+  double m1[2*ZEO_ORIENT3D_EXPANSION_MAX], m2[4*ZEO_ORIENT3D_EXPANSION_MAX];
   int i, j, n1, n2;
 
-  for( i=0; i<2; i++ ){
+  for( i=0; i<dim; i++ ){
     n1 = zScaleExpansion( nm, m, p[i], m1 );
     n2 = zScaleExpansion( n1, m1, s * p[i], m2 );
     for( j=0; j<n2; j++ )
@@ -251,13 +272,13 @@ static int _zInCircle2DExact(const double a[], const double b[], const double c[
   int n = 0, nm;
 
   nm = _zOrient2DExpansion( b, c, d, m );
-  n = _zAddExpansionSqrNormProd( n, e, a, 1, nm, m );
+  n = _zAddExpansionSqrNormProd( n, e, a, 2, 1, nm, m );
   nm = _zOrient2DExpansion( a, c, d, m );
-  n = _zAddExpansionSqrNormProd( n, e, b,-1, nm, m );
+  n = _zAddExpansionSqrNormProd( n, e, b, 2,-1, nm, m );
   nm = _zOrient2DExpansion( a, b, d, m );
-  n = _zAddExpansionSqrNormProd( n, e, c, 1, nm, m );
+  n = _zAddExpansionSqrNormProd( n, e, c, 2, 1, nm, m );
   nm = _zOrient2DExpansion( a, b, c, m );
-  n = _zAddExpansionSqrNormProd( n, e, d,-1, nm, m );
+  n = _zAddExpansionSqrNormProd( n, e, d, 2,-1, nm, m );
   return zSgnExpansion( n, e );
 }
 
@@ -295,7 +316,7 @@ static int _zInCircle2DAdaptive(const double a[], const double b[], const double
     k = ( i + 2 ) % 3;
     nm = zAddExpansionTripleProd(  0, m,  p[j][0], p[k][1], 1 );
     nm = zAddExpansionTripleProd( nm, m, -p[j][1], p[k][0], 1 );
-    n = _zAddExpansionSqrNormProd( n, e, p[i], 1, nm, m );
+    n = _zAddExpansionSqrNormProd( n, e, p[i], 2, 1, nm, m );
   }
   return zSgnExpansion( n, e );
 }
@@ -324,4 +345,120 @@ int zInCircle2D(const double a[], const double b[], const double c[], const doub
   if( fabs( det ) > ZEO_INCIRCLE2D_ERRBOUND * perm )
     return det > 0 ? 1 : -1;
   return _zInCircle2DAdaptive( a, b, c, d, perm );
+}
+
+/* exact in-sphere test of five 3D points. */
+static int _zInSphere3DExact(const double a[], const double b[], const double c[], const double d[], const double e[])
+{
+  double ex[ZEO_INSPHERE3D_EXPANSION_MAX], m[ZEO_ORIENT3D_EXPANSION_MAX];
+  int n = 0, nm;
+
+  nm = _zOrient3DExpansion( b, c, d, e, m );
+  n = _zAddExpansionSqrNormProd( n, ex, a, 3,-1, nm, m );
+  nm = _zOrient3DExpansion( a, c, d, e, m );
+  n = _zAddExpansionSqrNormProd( n, ex, b, 3, 1, nm, m );
+  nm = _zOrient3DExpansion( a, b, d, e, m );
+  n = _zAddExpansionSqrNormProd( n, ex, c, 3,-1, nm, m );
+  nm = _zOrient3DExpansion( a, b, c, e, m );
+  n = _zAddExpansionSqrNormProd( n, ex, d, 3, 1, nm, m );
+  nm = _zOrient3DExpansion( a, b, c, d, m );
+  n = _zAddExpansionSqrNormProd( n, ex, e, 3,-1, nm, m );
+  return zSgnExpansion( n, ex );
+}
+
+/* determinant of row vectors p, q and r in twice the working precision. */
+static _zDouble2 _zDouble2Det3(const _zDouble2 p[], const _zDouble2 q[], const _zDouble2 r[])
+{
+  _zDouble2 d;
+
+  d = _zDouble2Mul( _zDouble2Prod2( p[0], q[1], -1, p[1], q[0] ), r[2] );
+  d = _zDouble2Add( d, _zDouble2Mul( _zDouble2Prod2( p[1], q[2], -1, p[2], q[1] ), r[0] ) );
+  d = _zDouble2Add( d, _zDouble2Mul( _zDouble2Prod2( p[2], q[0], -1, p[0], q[2] ), r[1] ) );
+  return d;
+}
+
+/* the determinant for the in-sphere test is the sum of the squared norms of the four row vectors
+ * multiplied by the determinants of the other three in the following orders, all signs of which are
+ * positive. */
+static const int _zeo_insphere3d_minor[4][3] = { { 1, 2, 3 }, { 0, 3, 2 }, { 0, 1, 3 }, { 0, 2, 1 } };
+
+/* in-sphere test of five 3D points that is not determined by the floating-point filter, where perm is
+ * the sum of the absolute values of the terms of the determinant. */
+static int _zInSphere3DAdaptive(const double a[], const double b[], const double c[], const double d[], const double e[], double perm)
+{
+  const double *v[4];
+  const int *id;
+  double ex[ZEO_INSPHERE3D_EXPANSION_MAX], m[ZEO_ORIENT3D_EXPANSION_MAX];
+  double p[4][3];
+  _zDouble2 q[4][3], det, l;
+  int i, j, n, nm;
+  bool exact = true;
+
+  if( perm == 0 ) return 0;
+  v[0] = a; v[1] = b; v[2] = c; v[3] = d;
+  for( i=0; i<4; i++ ){
+    if( _zOrient3DIsCoincident( v[i], e ) ) return 0;
+    for( j=0; j<3; j++ ){
+      p[i][j] = q[i][j].h = zAdd( v[i][j], -e[j], &q[i][j].l );
+      if( q[i][j].l != 0 ) exact = false;
+    }
+  }
+  det.h = det.l = 0;
+  for( i=0; i<4; i++ ){
+    id = _zeo_insphere3d_minor[i];
+    l = _zDouble2Add( _zDouble2Prod2( q[i][0], q[i][0], 1, q[i][1], q[i][1] ), _zDouble2Mul( q[i][2], q[i][2] ) );
+    det = _zDouble2Add( det, _zDouble2Mul( l, _zDouble2Det3( q[id[0]], q[id[1]], q[id[2]] ) ) );
+  }
+  if( fabs( det.h ) > ZEO_INSPHERE3D_ERRBOUND2 * perm )
+    return det.h > 0 ? 1 : -1;
+  if( !exact ) return _zInSphere3DExact( a, b, c, d, e );
+  /* the determinant of the differences is exact */
+  for( n=0, i=0; i<4; i++ ){
+    id = _zeo_insphere3d_minor[i];
+    nm = _zAddExpansionDet3( 0, m, p[id[0]], p[id[1]], p[id[2]] );
+    n = _zAddExpansionSqrNormProd( n, ex, p[i], 3, 1, nm, m );
+  }
+  return zSgnExpansion( n, ex );
+}
+
+/* in-sphere test of five 3D points. */
+int zInSphere3D(const double a[], const double b[], const double c[], const double d[], const double e[])
+{
+  double p[3], q[3], r[3], s[3];
+  double pq0, pq1, qr0, qr1, rs0, rs1, sp0, sp1, pr0, pr1, qs0, qs1; /* products of x and y components */
+  double pq, qr, rs, sp, pr, qs, apq, aqr, ars, asp, apr, aqs; /* 2x2 minors and the sums of absolute values */
+  double lp, lq, lr, ls, det, perm;
+  int i;
+
+  for( i=0; i<3; i++ ){
+    p[i] = a[i] - e[i];
+    q[i] = b[i] - e[i];
+    r[i] = c[i] - e[i];
+    s[i] = d[i] - e[i];
+  }
+  pq0 = p[0] * q[1]; pq1 = q[0] * p[1]; pq = pq0 - pq1;
+  qr0 = q[0] * r[1]; qr1 = r[0] * q[1]; qr = qr0 - qr1;
+  rs0 = r[0] * s[1]; rs1 = s[0] * r[1]; rs = rs0 - rs1;
+  sp0 = s[0] * p[1]; sp1 = p[0] * s[1]; sp = sp0 - sp1;
+  pr0 = p[0] * r[1]; pr1 = r[0] * p[1]; pr = pr0 - pr1;
+  qs0 = q[0] * s[1]; qs1 = s[0] * q[1]; qs = qs0 - qs1;
+  lp = p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
+  lq = q[0] * q[0] + q[1] * q[1] + q[2] * q[2];
+  lr = r[0] * r[0] + r[1] * r[1] + r[2] * r[2];
+  ls = s[0] * s[0] + s[1] * s[1] + s[2] * s[2];
+  det = ( lp * ( q[2] * rs - r[2] * qs + s[2] * qr ) - lq * ( r[2] * sp + s[2] * pr + p[2] * rs ) )
+      + ( lr * ( s[2] * pq + p[2] * qs + q[2] * sp ) - ls * ( p[2] * qr - q[2] * pr + r[2] * pq ) );
+  apq = fabs( pq0 ) + fabs( pq1 );
+  aqr = fabs( qr0 ) + fabs( qr1 );
+  ars = fabs( rs0 ) + fabs( rs1 );
+  asp = fabs( sp0 ) + fabs( sp1 );
+  apr = fabs( pr0 ) + fabs( pr1 );
+  aqs = fabs( qs0 ) + fabs( qs1 );
+  perm = lp * ( fabs( q[2] ) * ars + fabs( r[2] ) * aqs + fabs( s[2] ) * aqr )
+       + lq * ( fabs( r[2] ) * asp + fabs( s[2] ) * apr + fabs( p[2] ) * ars )
+       + lr * ( fabs( s[2] ) * apq + fabs( p[2] ) * aqs + fabs( q[2] ) * asp )
+       + ls * ( fabs( p[2] ) * aqr + fabs( q[2] ) * apr + fabs( r[2] ) * apq );
+  if( fabs( det ) > ZEO_INSPHERE3D_ERRBOUND * perm )
+    return det > 0 ? 1 : -1;
+  return _zInSphere3DAdaptive( a, b, c, d, e, perm );
 }
