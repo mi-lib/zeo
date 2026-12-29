@@ -167,7 +167,7 @@ void assert_col_hull(void)
   if( !zeo::col::gjk( &data1, &data2, &p1, &p2 ) || zeo::col::gjk( &data1, &data3, &p1, &p2 ) || zGJK( &data1, &data3, &q1, &q2 ) ||
       !same( p1, q1 ) || !same( p2, q2 ) ) result = false;
   v.create( 10, 0, 0 );
-  if( zeo::col::gjkPoint( &data1, &v, &p1 ) || zGJKPoint( &data1, &v, &q1 ) || !same( p1, q1 ) ) result = false;
+  if( zeo::col::gjk( &data1, &v, &p1 ) || zGJKPoint( &data1, &v, &q1 ) || !same( p1, q1 ) ) result = false;
   if( zeo::col::gjkDepth( &data1, &data2, &p1, &p2 ) != zGJKDepth( &data1, &data2, &q1, &q2 ) || !same( p1, q1 ) || !same( p2, q2 ) ) result = false;
   if( !zeo::col::gjkIsPenetrated( &data1, &data2, 0.01 ) || zeo::col::gjkIsPenetrated( &data1, &data3, 0.01 ) ) result = false;
   if( !zeo::col::mpr( &data1, &data2 ) || zeo::col::mpr( &data1, &data3 ) ) result = false;

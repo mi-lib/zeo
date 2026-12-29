@@ -301,8 +301,8 @@ void assert_vec3ddata_bv(void)
   if( !zVec3DMatch( &bb.min, &bb_ref.min ) || !zVec3DMatch( &bb.max, &bb_ref.max ) ) result = false;
   zMat3DFromZYX( &frame.att, 0.1, 0.2, 0.3 );
   zVec3DDataAABBXform( &data, &bb_ref, &frame );
-  if( zeo::bv3d::aabbXform( &data, &bb, &frame ) != &bb || !zVec3DMatch( &bb.min, &bb_ref.min ) || !zVec3DMatch( &bb.max, &bb_ref.max ) ) result = false;
-  zAssert( C++::zeo::bv3d::aabb + aabbXform, result );
+  if( zeo::bv3d::aabb( &data, &bb, &frame ) != &bb || !zVec3DMatch( &bb.min, &bb_ref.min ) || !zVec3DMatch( &bb.max, &bb_ref.max ) ) result = false;
+  zAssert( C++::zeo::bv3d::aabb, result );
   result = zeo::bv3d::obb( &data, &obb ) == &obb && zeo::bv3d::boundingBall( &data, &ball ) > 0 && zeo::bv3d::boundingBall( &data, &ball, vp ) > 0 &&
     zeo::bv3d::boundingEllips( &data, &ellips ) == &ellips;
   for( int i=0; i<2; i++ ) /* outputs are reused */

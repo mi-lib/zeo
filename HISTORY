@@ -1,3 +1,6 @@
+2026.12.29. Modified cpp_vec3d_data_test and cpp_namespace_test to use overloaded zeo::bv3d::aabb and zeo::col::gjk. [test]
+2026.12.29. Renamed C++ alias zeo::bv3d::aabbXform to zeo::bv3d::aabb as an overloaded function. [zeo_bv3d_aabb]
+2026.12.29. Renamed C++ alias zeo::col::gjkPoint to zeo::col::gjk as an overloaded function. [zeo_col_gjk]
 2026.12.29. Modified cpp_vec2d_data_test, cpp_vec3d_data_test, cpp_list_test and cpp_namespace_test to use C++ aliases in namespace zeo. [test]
 2026.12.29. Replaced C++ methods zVec3DData::normalVec, zVec3DData::identFrame and zVec3DData::icp by C++ aliases in namespace zeo. [zeo_vec3d_data, zeo_vec3d_profile]
 2026.12.29. Replaced C++ methods zVec2DData::delaunayTriangulate and zVec2DData::voronoiDiagram by C++ aliases in namespace zeo. [zeo_vec2d_data, zeo_voronoi2d]

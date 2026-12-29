@@ -48,7 +48,7 @@ __END_DECLS
 namespace zeo { namespace bv3d {
 inline zAABox3D *aabb(zVec3DData *data, zAABox3D *bb, zVec3D **vp = NULL){ return zVec3DDataAABB( data, bb, vp ); }
 inline zAABox3D aabb(zVec3DData *data){ zAABox3D bb; zVec3DDataAABB( data, &bb, NULL ); return bb; }
-inline zAABox3D *aabbXform(zVec3DData *data, zAABox3D *bb, const zFrame3D *frame){ return zVec3DDataAABBXform( data, bb, frame ); }
+inline zAABox3D *aabb(zVec3DData *data, zAABox3D *bb, const zFrame3D *frame){ return zVec3DDataAABBXform( data, bb, frame ); }
 } } /* namespace zeo::bv3d */
 #endif /* __cplusplus */
 
