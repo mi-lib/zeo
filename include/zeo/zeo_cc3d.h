@@ -252,7 +252,8 @@ __ZEO_EXPORT zCC3D *zCC3DIntersectNonconvex(zCC3D *cc, const zPH3D *ph);
  * polyhedron \a ph. The boundary consists of the faces between solid and void cells, which are
  * divided into triangles. The result is a closed polyhedron (see zPH3DIsClosed()), which might be
  * non-convex or consist of more than one components. It might have an edge shared by four or more
- * faces, along which two parts of the solid touch each other, and degenerate triangles.
+ * faces, along which two parts of the solid touch each other, and degenerate triangles, if the cell
+ * complex has almost identical vertices.
  * \return
  * zCC3DToPH3D() returns a pointer \a ph if it succeeds. If the solid is empty or it fails to
  * allocate memory, it returns the null pointer.

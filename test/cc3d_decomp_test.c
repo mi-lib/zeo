@@ -203,6 +203,65 @@ void assert_convex_decomp_ring(void)
   zAssert( zPH3DConvexDecomp (ring), result );
 }
 
+/* divide an edge of each face of a polyhedron at the midpoint, where the gap from the opposite face is
+ * filled with a degenerate face. */
+void add_degenerate_face(const zPH3D *src, zPH3D *dest)
+{
+  const zVec3D *v;
+  zVec3D *a, *b, *c, *m;
+  int i;
+
+  zPH3DAlloc( dest, zPH3DVertNum(src) + zPH3DFaceNum(src), 3*zPH3DFaceNum(src) );
+  for( i=0; i<zPH3DVertNum(src); i++ ) zVec3DCopy( zPH3DVert(src,i), zPH3DVert(dest,i) );
+  v = zPH3DVertBuf(src);
+  for( i=0; i<zPH3DFaceNum(src); i++ ){
+    a = zPH3DVert(dest,zPH3DFaceVert(src,i,0)-v);
+    b = zPH3DVert(dest,zPH3DFaceVert(src,i,1)-v);
+    c = zPH3DVert(dest,zPH3DFaceVert(src,i,2)-v);
+    m = zPH3DVert(dest,zPH3DVertNum(src)+i);
+    zVec3DMid( a, b, m );
+    zTri3DCreate( zPH3DFace(dest,3*i),   a, m, c );
+    zTri3DCreate( zPH3DFace(dest,3*i+1), m, b, c );
+    zTri3DCreate( zPH3DFace(dest,3*i+2), a, b, m );
+  }
+}
+
+/* a cube penetrated by two bars must be divided into five parts in any pose, even if it has degenerate
+ * faces next to reflex edges. */
+void assert_convex_decomp_degenerate_face(void)
+{
+  const double size[][3] = { { 2, 2, 2 }, { 6, 1, 1 }, { 1, 6, 1 } };
+  zCC3D cc;
+  zPH3D ph, bar, deg;
+  zBox3D box;
+  zAABox3D universe;
+  int i, j;
+  bool result = true;
+
+  zVec3DCreate( &universe.min, -5, -5, -5 );
+  zVec3DCreate( &universe.max,  5,  5,  5 );
+  zCC3DCreate( &cc, &universe );
+  for( j=0; j<3; j++ ){
+    zBox3DCreateAlign( &box, ZVEC3DZERO, size[j][0], size[j][1], size[j][2] );
+    zBox3DToPH( &box, &bar );
+    zCC3DMerge( &cc, &bar );
+    zPH3DDestroy( &bar );
+  }
+  zCC3DToPH3D( &cc, &ph );
+  zCC3DDestroy( &cc );
+  for( j=0; j<zPH3DFaceNum(&ph); j++ )
+    if( zTri3DIsDegenerate( zPH3DFace(&ph,j), zTOL ) ) result = false;
+  zAssert( zCC3DToPH3D (no degenerate face), result );
+  for( result=true, i=0; i<20; i++ ){
+    add_degenerate_face( &ph, &deg );
+    xform_rand( &deg );
+    if( !zPH3DIsClosed( &deg ) || decomp( &deg ) != 5 || decomp_approx( &deg, 0.05 ) != 5 ) result = false;
+    zPH3DDestroy( &deg );
+  }
+  zPH3DDestroy( &ph );
+  zAssert( zPH3DConvexDecomp (degenerate faces), result );
+}
+
 /* tori must be divided radially into as many parts as the segments. */
 void assert_convex_decomp_torus(void)
 {
@@ -399,6 +458,7 @@ int main(void)
   zRandInit();
   assert_convex_decomp_boxes();
   assert_convex_decomp_ring();
+  assert_convex_decomp_degenerate_face();
   assert_convex_decomp_torus();
   assert_cc3d_bowl();
   assert_convex_decomp_approx();

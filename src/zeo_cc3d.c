@@ -2138,19 +2138,23 @@ static void _zCC3DEdgeSetAdd(_zCC3DEdgeSet *set, int u, int v)
   *p = ( (unsigned long)zMin(u,v) << 32 | (unsigned long)zMax(u,v) ) + 1;
 }
 
-/* divide a convex polygon into triangles by cutting the largest ear one by one. An ear whose
- * diagonal is already an edge is not cut. If no ear can be cut, the rest is divided by the
- * centroid, which is a new vertex identified by c. */
+/* divide a convex polygon into triangles by cutting the largest ear one by one. An ear that leaves only
+ * collinear vertices is regarded as the smallest, so that degenerate triangles are not made. An ear whose
+ * diagonal is already an edge is not cut. If no ear can be cut, the rest is divided by the centroid, which
+ * is a new vertex identified by c. */
 static int _zCC3DTriangulate(zCC3D *cc, int *poly, int n, int *tri, _zCC3DEdgeSet *set, int c, bool *usec)
 {
   int i, imax, nt = 0;
-  double a, amax;
+  double area = 0, a, amax;
 
   *usec = false;
+  for( i=2; i<n; i++ ) area += _zCC3DTriArea( cc, poly[0], poly[i-1], poly[i] );
   while( n > 3 ){
     for( imax=-1, amax=-1, i=0; i<n; i++ ){
       if( _zCC3DEdgeSetHas( set, poly[(i+n-1)%n], poly[(i+1)%n] ) ) continue;
-      if( ( a = _zCC3DTriArea( cc, poly[(i+n-1)%n], poly[i], poly[(i+1)%n] ) ) > amax ){
+      a = _zCC3DTriArea( cc, poly[(i+n-1)%n], poly[i], poly[(i+1)%n] );
+      if( area - a <= zTOL * area ) a = 0;
+      if( a > amax ){
         amax = a;
         imax = i;
       }
@@ -2167,6 +2171,7 @@ static int _zCC3DTriangulate(zCC3D *cc, int *poly, int n, int *tri, _zCC3DEdgeSe
     tri[3*nt+1] = poly[imax];
     tri[3*nt+2] = poly[(imax+1)%n];
     nt++;
+    area -= _zCC3DTriArea( cc, poly[(imax+n-1)%n], poly[imax], poly[(imax+1)%n] );
     _zCC3DEdgeSetAdd( set, poly[(imax+n-1)%n], poly[(imax+1)%n] );
     memmove( &poly[imax], &poly[imax+1], sizeof(int)*( n - imax - 1 ) );
     n--;
@@ -2786,6 +2791,7 @@ static void _zPH3DDecompWSDestroy(_zPH3DDecompWS *ws)
 typedef struct{
   int v[2]; /* vertices in ascending order */
   int face; /* face */
+  int id;   /* identifier of the edge in the face */
   int opp;  /* the opposite vertex of the face */
   int dir;  /* 0 if the edge runs from v[0] to v[1] in the face, or 1 otherwise */
 } _zPH3DDecompFaceEdge;
@@ -2840,19 +2846,71 @@ static bool _zPH3DDecompAddEdge(_zPH3DDecompWS *ws, const zVec3D *v0, const zVec
          _zPH3DDecompAddPlane( ws, v0, &norm );
 }
 
+/* index of the edge of a face paired with the i-th edge in a sorted array, or -1 if the edge is not shared
+ * by exactly two faces. */
+static int _zPH3DDecompFaceEdgePair(const _zPH3DDecompFaceEdge *fe, int n, int i)
+{
+  int i0, i1;
+
+  for( i0=i; i0>0 && fe[i0-1].v[0] == fe[i].v[0] && fe[i0-1].v[1] == fe[i].v[1]; i0-- );
+  for( i1=i+1; i1<n && fe[i1].v[0] == fe[i].v[0] && fe[i1].v[1] == fe[i].v[1]; i1++ );
+  return i1 - i0 == 2 ? ( i == i0 ? i0 + 1 : i0 ) : -1;
+}
+
+/* find reflex edges between a face f0 and the others across a segment ( v0, v1 ) on the i-th edge in a
+ * sorted array, where map is the array of indices from an edge of a face to it. If the opposite face is
+ * degenerate, namely, the vertices of it are collinear, the faces across it are found recursively, since
+ * it does not have a valid normal vector. */
+static bool _zPH3DDecompFindEdgeAcross(_zPH3DDecompWS *ws, const zPH3D *ph, const _zPH3DDecompFaceEdge *fe, const int *map, int f0, int i, const zVec3D *v0, const zVec3D *v1, int depth)
+{
+  const zTri3D *t0, *t1;
+  zVec3D e, d, p0, p1;
+  double l, s0, s1;
+  int j, k;
+
+  if( ( i = _zPH3DDecompFaceEdgePair( fe, 3*zPH3DFaceNum(ph), i ) ) < 0 ) return true;
+  t0 = zPH3DFace(ph,f0);
+  t1 = zPH3DFace(ph,fe[i].face);
+  if( !zTri3DIsDegenerate( t1, ws->cc.tol ) ){
+    if( f0 > fe[i].face ) return true; /* found from the opposite side */
+    zVec3DSub( zPH3DVert(ph,fe[i].opp), v0, &d );
+    return zVec3DInnerProd( zTri3DNorm(t0), &d ) <= ws->cc.tol || _zPH3DDecompAddEdge( ws, v0, v1, t0, t1 );
+  }
+  if( depth >= zPH3DFaceNum(ph) ) return true;
+  zVec3DSub( v1, v0, &e );
+  if( ( l = zVec3DNorm( &e ) ) <= ws->cc.tol ) return true;
+  zVec3DDivDRC( &e, l );
+  for( k=0; k<3; k++ ){
+    if( ( j = map[3*fe[i].face+k] ) == i ) continue;
+    /* the common part of the segment and another edge of the degenerate face */
+    zVec3DSub( zPH3DVert(ph,fe[j].v[0]), v0, &d );
+    s0 = zVec3DInnerProd( &e, &d );
+    zVec3DSub( zPH3DVert(ph,fe[j].v[1]), v0, &d );
+    s1 = zVec3DInnerProd( &e, &d );
+    if( s0 > s1 ) zSwap( double, s0, s1 );
+    s0 = zMax( s0, 0 );
+    s1 = zMin( s1, l );
+    if( s1 - s0 <= ws->cc.tol ) continue;
+    zVec3DCat( v0, s0, &e, &p0 );
+    zVec3DCat( v0, s1, &e, &p1 );
+    if( !_zPH3DDecompFindEdgeAcross( ws, ph, fe, map, f0, j, &p0, &p1, depth+1 ) ) return false;
+  }
+  return true;
+}
+
 /* find reflex edges of a polyhedron. */
 static bool _zPH3DDecompFindEdge(_zPH3DDecompWS *ws, const zPH3D *ph)
 {
   _zPH3DDecompFaceEdge *fe, *e;
-  const zTri3D *f0, *f1;
-  zVec3D d;
-  int i, j, n, a, b;
+  int i, j, n, a, b, *map;
   bool ret = false;
 
   n = 3 * zPH3DFaceNum(ph);
-  if( !( fe = zAlloc( _zPH3DDecompFaceEdge, n ) ) ){
+  fe = zAlloc( _zPH3DDecompFaceEdge, n );
+  map = zAlloc( int, n );
+  if( !fe || !map ){
     ZALLOCERROR();
-    return false;
+    goto TERMINATE;
   }
   for( e=fe, i=0; i<zPH3DFaceNum(ph); i++ )
     for( j=0; j<3; j++, e++ ){
@@ -2862,22 +2920,19 @@ static bool _zPH3DDecompFindEdge(_zPH3DDecompWS *ws, const zPH3D *ph)
       e->v[1] = zMax( a, b );
       e->dir = a < b ? 0 : 1;
       e->face = i;
+      e->id = j;
       e->opp = zPH3DFaceVert(ph,i,(j+2)%3) - zPH3DVertBuf(ph);
     }
   qsort( fe, n, sizeof(_zPH3DDecompFaceEdge), _zPH3DDecompFaceEdgeCmp );
-  for( i=0; i<n; i=j ){
-    for( j=i+1; j<n && fe[i].v[0] == fe[j].v[0] && fe[i].v[1] == fe[j].v[1]; j++ );
-    /* faces around an edge shared by more than two are not paired */
-    if( j - i != 2 ) continue;
-    f0 = zPH3DFace(ph,fe[i].face);
-    f1 = zPH3DFace(ph,fe[i+1].face);
-    zVec3DSub( zPH3DVert(ph,fe[i+1].opp), zPH3DVert(ph,fe[i].v[0]), &d );
-    if( zVec3DInnerProd( zTri3DNorm(f0), &d ) <= ws->cc.tol ) continue;
-    if( !_zPH3DDecompAddEdge( ws, zPH3DVert(ph,fe[i].v[0]), zPH3DVert(ph,fe[i].v[1]), f0, f1 ) ) goto TERMINATE;
+  for( i=0; i<n; i++ ) map[3*fe[i].face+fe[i].id] = i;
+  for( i=0; i<n; i++ ){
+    if( zTri3DIsDegenerate( zPH3DFace(ph,fe[i].face), ws->cc.tol ) ) continue;
+    if( !_zPH3DDecompFindEdgeAcross( ws, ph, fe, map, fe[i].face, i, zPH3DVert(ph,fe[i].v[0]), zPH3DVert(ph,fe[i].v[1]), 0 ) ) goto TERMINATE;
   }
   ret = true;
  TERMINATE:
   zFree( fe );
+  zFree( map );
   return ret;
 }
 

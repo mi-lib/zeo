@@ -1,3 +1,7 @@
+2026.12.29. Added tests of zCC3DToPH3D not to make degenerate faces and of convex decomposition of a polyhedron with degenerate faces to cc3d_decomp_test. [test]
+2026.12.29. Modified _zCC3DTriangulate not to make degenerate triangles from collinear vertices. [zeo_cc3d]
+2026.12.29. Debugged _zPH3DDecompFindEdge not to miss reflex edges next to degenerate faces. [zeo_cc3d]
+2026.12.29. Added _zPH3DDecompFaceEdgePair and _zPH3DDecompFindEdgeAcross. [zeo_cc3d]
 2026.12.29. Added tests of zPH3DCreateTorus to ph3d_test, and of convex decomposition of tori to cc3d_decomp_test. [test]
 2026.12.29. Debugged zPH3DCreateTorus to compute normal vectors of faces after all vertices are created. [zeo_ph3d]
 2026.12.29. Added _zPH3DDecompRemain and modified _zPH3DDecompCandAdd to prefer planes that leave fewer reflex edges. [zeo_cc3d]
