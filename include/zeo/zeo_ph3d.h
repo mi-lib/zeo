@@ -323,8 +323,8 @@ __ZEO_EXPORT bool zPH3DIsClosed(const zPH3D *ph);
  * itself, which are not checked. A polyhedron that has an edge shared by more than two faces or
  * consists of more than one components is not convex.
  * \return
- * zPH3DIsConvex() returns the true value if \a ph is convex. If not, if \a ph has no face, or if it
- * fails to allocate internal memory, it returns the false value.
+ * zPH3DIsConvex() returns the true value if \a ph is convex. If not, if \a ph has no face, if all faces
+ * are degenerate, or if it fails to allocate internal memory, it returns the false value.
  */
 __ZEO_EXPORT bool zPH3DIsConvex(const zPH3D *ph);
 

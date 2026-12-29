@@ -294,6 +294,41 @@ void create_tetrahedron_degenerate(zPH3D *ph)
   zTri3DCreate( zPH3DFace(ph,5), zPH3DVert(ph,1), zPH3DVert(ph,2), zPH3DVert(ph,3) );
 }
 
+/* a polyhedron with an additional face of zero area: the k-th edge of the f-th face is divided at a ratio,
+ * and the face made of the edge and the dividing point is inserted on the other side of the edge. */
+bool insert_degenerate_face(const zPH3D *src, int f, int k, double ratio, zPH3D *dest)
+{
+  int i, j, n, m, id[3];
+
+  n = zPH3DVertNum(src);
+  m = zPH3DFaceNum(src);
+  if( !zPH3DAlloc( dest, n + 1, m + 2 ) ) return false;
+  for( i=0; i<n; i++ ) zVec3DCopy( zPH3DVert(src,i), zPH3DVert(dest,i) );
+  for( i=0; i<m; i++ ){
+    for( j=0; j<3; j++ ) id[j] = zPH3DFaceVert(src,i,j) - zPH3DVertBuf(src);
+    zTri3DCreate( zPH3DFace(dest,i), zPH3DVert(dest,id[0]), zPH3DVert(dest,id[1]), zPH3DVert(dest,id[2]) );
+  }
+  for( j=0; j<3; j++ ) id[j] = zPH3DFaceVert(src,f,(k+j)%3) - zPH3DVertBuf(src);
+  zVec3DInterDiv( zPH3DVert(dest,id[0]), zPH3DVert(dest,id[1]), ratio, zPH3DVert(dest,n) );
+  zTri3DCreate( zPH3DFace(dest,f), zPH3DVert(dest,id[0]), zPH3DVert(dest,n), zPH3DVert(dest,id[2]) );
+  zTri3DCreate( zPH3DFace(dest,m), zPH3DVert(dest,n), zPH3DVert(dest,id[1]), zPH3DVert(dest,id[2]) );
+  zTri3DCreate( zPH3DFace(dest,m+1), zPH3DVert(dest,id[0]), zPH3DVert(dest,id[1]), zPH3DVert(dest,n) );
+  return true;
+}
+
+/* insert faces of zero area to a polyhedron at randomly chosen edges. */
+bool insert_degenerate_faces_rand(zPH3D *ph, int num)
+{
+  zPH3D tmp;
+
+  for( ; num>0; num-- ){
+    if( !insert_degenerate_face( ph, zRandI(0,zPH3DFaceNum(ph)-1), zRandI(0,2), zRandF(0.1,0.9), &tmp ) ) return false;
+    zPH3DDestroy( ph );
+    *ph = tmp;
+  }
+  return true;
+}
+
 /* a thin plate of the thickness h with a bottom of n vertices, which is rotated and translated. */
 void create_plate(zPH3D *ph, zVec3D bottom[], int n, double h, double offset)
 {
@@ -473,6 +508,50 @@ void assert_ph3d_is_convex(void)
   zAssert( zPH3DIsConvex (dimpled tetrahedron with a degenerate face), result_degenerate_dimpled );
   zAssert( zPH3DIsConvex (two separate tetrahedra), result_apart );
   zAssert( zPH3DIsConvex (two tetrahedra sharing an edge), result_nonmanifold );
+}
+
+void assert_ph3d_is_convex_degenerate(void)
+{
+  zVec3D c, square[4];
+  zPH3D ph, phd, tmp;
+  int i, j;
+  double scale;
+  const int testnum = 200;
+  bool result_convex = true, result_box = true, result_dimpled = true, result_hidden = true;
+
+  zVec3DCreate( &square[0], 0, 0, 0 );
+  zVec3DCreate( &square[1], 1, 0, 0 );
+  zVec3DCreate( &square[2], 1, 1, 0 );
+  zVec3DCreate( &square[3], 0, 1, 0 );
+  for( i=0; i<testnum; i++ ){
+    scale = pow( 10, zRandF(-3,3) );
+    create_spheroid_ph( &ph, zRandI(4,30), scale, scale * zRandF(0.2,5) );
+    zPH3DBarycenter( &ph, &c );
+    /* a polyhedron dimpled at a face */
+    if( !dimple_ph( &ph, zRandI(0,zPH3DFaceNum(&ph)-1), &c, zRandF(0.1,0.5), &phd ) ) result_dimpled = false;
+    /* convex polyhedra with degenerate faces */
+    if( !insert_degenerate_faces_rand( &ph, zRandI(2,8) ) ||
+        !zPH3DIsClosed( &ph ) || !zPH3DIsConvex( &ph ) ) result_convex = false;
+    zPH3DDestroy( &ph );
+    create_plate( &ph, square, 4, pow( 10, zRandF(-9,0) ), i % 2 == 0 ? 0 : 10 );
+    if( !insert_degenerate_faces_rand( &ph, zRandI(2,8) ) ||
+        !zPH3DIsClosed( &ph ) || !zPH3DIsConvex( &ph ) ) result_box = false;
+    zPH3DDestroy( &ph );
+    /* all the concave edges, namely, the first edges of the last three faces are hidden by degenerate faces */
+    for( j=1; j<=3; j++ ){
+      if( !insert_degenerate_face( &phd, zPH3DFaceNum(&phd) - 2*(j-1) - j, 0, zRandF(0.1,0.9), &tmp ) ) result_hidden = false;
+      zPH3DDestroy( &phd );
+      phd = tmp;
+    }
+    if( !zPH3DIsClosed( &phd ) || zPH3DIsConvex( &phd ) ) result_hidden = false;
+    if( !insert_degenerate_faces_rand( &phd, zRandI(2,8) ) ||
+        !zPH3DIsClosed( &phd ) || zPH3DIsConvex( &phd ) ) result_dimpled = false;
+    zPH3DDestroy( &phd );
+  }
+  zAssert( zPH3DIsConvex (convex polyhedra with degenerate faces), result_convex );
+  zAssert( zPH3DIsConvex (boxes with degenerate faces), result_box );
+  zAssert( zPH3DIsConvex (dimpled polyhedra with degenerate faces), result_dimpled );
+  zAssert( zPH3DIsConvex (concave edges hidden by degenerate faces), result_hidden );
 }
 
 /* a box [0,200]x[0,3]x[0,40000] of quadrangles and triangles in binary big endian, with values of
@@ -748,6 +827,7 @@ int main(int argc, char *argv[])
   assert_ph3d_is_closed();
   assert_ph3d_is_convex();
   assert_ph3d_is_convex_plate();
+  assert_ph3d_is_convex_degenerate();
   assert_ph3d_volume_barycenter_far();
   assert_ph3d_inertia();
   assert_ph3d_read_ply();

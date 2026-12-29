@@ -1,3 +1,8 @@
+2026.12.29. Added tests of zPH3DIsConvex for polyhedra with multiple degenerate faces to ph3d_test. [test]
+2026.12.29. Debugged zPH3DIsConvex and _zPH3DEdgeConcavity not to misjudge convex polyhedra with multiple degenerate faces as non-convex. [zeo_ph3d]
+2026.12.29. Abolished _zPH3DIsConvexHull. [zeo_ph3d]
+2026.12.29. Reimplemented zPH3DIsConvex without computing convex hulls. [zeo_ph3d]
+2026.12.29. Added _zPH3DFaceIsSupporting. [zeo_ph3d]
 2026.12.29. Modified cpp_vec3d_data_test and cpp_namespace_test to use overloaded zeo::bv3d::aabb and zeo::col::gjk. [test]
 2026.12.29. Renamed C++ alias zeo::bv3d::aabbXform to zeo::bv3d::aabb as an overloaded function. [zeo_bv3d_aabb]
 2026.12.29. Renamed C++ alias zeo::col::gjkPoint to zeo::col::gjk as an overloaded function. [zeo_col_gjk]

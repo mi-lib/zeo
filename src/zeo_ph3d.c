@@ -6,7 +6,6 @@
 
 #include <zeo/zeo_ph3d.h>
 #include <zeo/zeo_vec2d.h>
-#include <zeo/zeo_bv3d.h>
 
 /* initialize a 3D polyhedron. */
 zPH3D *zPH3DInit(zPH3D *ph)
@@ -411,29 +410,6 @@ bool zPH3DIsClosed(const zPH3D *ph)
   return ret;
 }
 
-/* check if a closed 3D polyhedron is convex, namely, if the volume of its convex hull is equal to
- * its volume within a tolerance. This is used for a polyhedron with degenerate faces, on which the
- * convexity at edges is not reliable. */
-static bool _zPH3DIsConvexHull(const zPH3D *ph, double tol)
-{
-  zVec3DData data;
-  zPH3D hull;
-  double area = 0;
-  int i;
-  bool ret;
-
-  if( !zVec3DDataAssignArrayDirect( &data, (zVec3D *)zPH3DVertBuf(ph), zPH3DVertNum(ph) ) ) return false;
-  if( !zVec3DDataConvexHull( &data, &hull ) ){
-    zVec3DDataDestroy( &data );
-    return false;
-  }
-  for( i=0; i<zPH3DFaceNum(ph); i++ ) area += zTri3DArea( zPH3DFace(ph,i) );
-  ret = zPH3DVolume( &hull ) - zPH3DVolume( ph ) <= tol * area;
-  zPH3DDestroy( &hull );
-  zVec3DDataDestroy( &data );
-  return ret;
-}
-
 /* comparison of edges given by pairs of vertex indices, followed by a face and the opposite vertex. */
 static int _zPH3DEdgeFaceCmp(const void *e1, const void *e2)
 {
@@ -461,7 +437,8 @@ static int _zPH3DFaceRoot(int *parent, int i)
  * opposite to the edge, and b is that of the other face sharing the edge. The four vertices form a
  * tetrahedron, the signed volume of which is positive if the edge is concave. The depth is the minimum
  * height of the tetrahedron, namely, the ratio of the volume to the maximum area of its faces, which is
- * reliable even if the faces are so thin that their normal vectors are not. It is zero for a convex edge. */
+ * reliable even if the faces are so thin that their normal vectors are not. It is zero for a convex edge,
+ * and if the volume is not larger than its rounding error, which is the case of almost collinear vertices. */
 static double _zPH3DEdgeConcavity(const zVec3D *v0, const zVec3D *v1, const zVec3D *a, const zVec3D *b)
 {
   zVec3D e, da, db, n;
@@ -471,7 +448,8 @@ static double _zPH3DEdgeConcavity(const zVec3D *v0, const zVec3D *v1, const zVec
   _zVec3DSub( a, v0, &da );
   _zVec3DSub( b, v0, &db );
   _zVec3DOuterProd( &e, &da, &n );
-  if( ( v = _zVec3DInnerProd( &n, &db ) ) <= 0 ) return 0;
+  v = _zVec3DInnerProd( &n, &db ) - 8 * DBL_EPSILON * _zVec3DNorm(&e) * _zVec3DNorm(&da) * _zVec3DNorm(&db);
+  if( v <= 0 ) return 0;
   smax = _zVec3DNorm( &n );
   _zVec3DOuterProd( &e, &db, &n );
   if( ( s = _zVec3DNorm( &n ) ) > smax ) smax = s;
@@ -484,31 +462,44 @@ static double _zPH3DEdgeConcavity(const zVec3D *v0, const zVec3D *v1, const zVec
   return v / smax;
 }
 
+/* check if a face of a 3D polyhedron is supporting, namely, if no vertices are in front of the face
+ * beyond a tolerance. */
+static bool _zPH3DFaceIsSupporting(const zPH3D *ph, int i, double tol)
+{
+  int j;
+
+  for( j=0; j<zPH3DVertNum(ph); j++ )
+    if( _zPH3DEdgeConcavity( zPH3DFaceVert(ph,i,0), zPH3DFaceVert(ph,i,1),
+          zPH3DFaceVert(ph,i,2), zPH3DVert(ph,j) ) > tol ) return false;
+  return true;
+}
+
 /* check if a closed 3D polyhedron is convex.
  * Due to the theorem by Tietze, a connected closed surface without self-intersection is convex if
  * it is locally convex at every edge. A polyhedron that has an edge shared by more than two faces or
- * consists of more than one components is not convex. Since concave edges might be hidden by
- * degenerate faces, the convexity of a polyhedron with degenerate faces that passes the above test is
- * checked by its convex hull. */
+ * consists of more than one components is not convex. Since a concave edge might be hidden by
+ * degenerate faces between two non-degenerate faces, it is also checked if the non-degenerate faces
+ * adjacent to degenerate ones are supporting. */
 bool zPH3DIsConvex(const zPH3D *ph)
 {
   zAABox3D aabb;
   int *edge, *parent = NULL, *e, n, i, j, u, v, f, g, ncomp;
-  bool hasdegenerate = false, ret = false;
+  bool *isdegenerate = NULL, *isadjacent = NULL, ret = false;
   double tol;
 
   if( zPH3DFaceNum(ph) <= 0 ) return false;
   zPH3DAABB( ph, &aabb );
   tol = zTOL * zMax3( aabb.max.c.x - aabb.min.c.x, aabb.max.c.y - aabb.min.c.y, aabb.max.c.z - aabb.min.c.z );
   n = 3 * zPH3DFaceNum(ph);
-  if( !( edge = zAlloc( int, 5*n ) ) || !( parent = zAlloc( int, zPH3DFaceNum(ph) ) ) ){
+  if( !( edge = zAlloc( int, 5*n ) ) || !( parent = zAlloc( int, zPH3DFaceNum(ph) ) ) ||
+      !( isdegenerate = zAlloc( bool, zPH3DFaceNum(ph) ) ) || !( isadjacent = zAlloc( bool, zPH3DFaceNum(ph) ) ) ){
     ZALLOCERROR();
     goto TERMINATE;
   }
   /* each record: the smaller and larger indices of vertices, face, the opposite vertex, and direction */
   for( e=edge, i=0; i<zPH3DFaceNum(ph); i++ ){
     parent[i] = i;
-    if( zTri3DIsDegenerate( zPH3DFace(ph,i), tol ) ) hasdegenerate = true;
+    isdegenerate[i] = zTri3DIsDegenerate( zPH3DFace(ph,i), tol );
     for( j=0; j<3; j++, e+=5 ){
       u = zPH3DFaceVert(ph,i,j) - zPH3DVertBuf(ph);
       v = zPH3DFaceVert(ph,i,(j+1)%3) - zPH3DVertBuf(ph);
@@ -526,17 +517,27 @@ bool zPH3DIsConvex(const zPH3D *ph)
       goto TERMINATE; /* an edge shared by more than two faces */
     if( _zPH3DEdgeConcavity( zPH3DVert(ph,e[e[4]]), zPH3DVert(ph,e[1-e[4]]),
           zPH3DVert(ph,e[3]), zPH3DVert(ph,e[8]) ) > tol ) goto TERMINATE;
+    if( isdegenerate[e[2]] != isdegenerate[e[7]] ) isadjacent[isdegenerate[e[2]] ? e[7] : e[2]] = true;
     /* union of the two faces */
     if( ( f = _zPH3DFaceRoot( parent, e[2] ) ) != ( g = _zPH3DFaceRoot( parent, e[7] ) ) ){
       parent[f] = g;
       ncomp--;
     }
   }
-  if( ncomp == 1 )
-    ret = hasdegenerate ? _zPH3DIsConvexHull( ph, tol ) : true;
+  if( ncomp > 1 ) goto TERMINATE;
+  for( i=0; i<zPH3DFaceNum(ph); i++ )
+    if( isadjacent[i] && !_zPH3DFaceIsSupporting( ph, i, tol ) ) goto TERMINATE;
+  /* the convexity is unknown if all faces are degenerate */
+  for( i=0; i<zPH3DFaceNum(ph); i++ )
+    if( !isdegenerate[i] ){
+      ret = true;
+      break;
+    }
  TERMINATE:
   zFree( edge );
   zFree( parent );
+  zFree( isdegenerate );
+  zFree( isadjacent );
   return ret;
 }
 
