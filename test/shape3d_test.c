@@ -49,6 +49,7 @@ void assert_shape_inertia(void)
 {
   zShape3D box, ph;
   zMat3D i, iph;
+  double tol;
 
   generate_box_rand( &box );
   zShape3DClone( &box, &ph, NULL );
@@ -57,12 +58,14 @@ void assert_shape_inertia(void)
 
   zShape3DBaryInertia( &box, 1, &i );
   zShape3DBaryInertia( &ph, 1, &iph );
+  tol = 1.0e-12 * zMat3DNorm( &i ); /* rounding errors are proportional to the magnitude of inertia */
   zMat3DSubDRC( &i, &iph );
-  zAssert( zShape3DBaryInertia, zMat3DIsTiny( &i ) );
+  zAssert( zShape3DBaryInertia, zMat3DIsTol( &i, tol ) );
   zShape3DInertia( &box, 1, &i );
   zShape3DInertia( &ph, 1, &iph );
+  tol = 1.0e-12 * zMat3DNorm( &i );
   zMat3DSubDRC( &i, &iph );
-  zAssert( zShape3DInertia, zMat3DIsTiny( &i ) );
+  zAssert( zShape3DInertia, zMat3DIsTol( &i, tol ) );
   zShape3DDestroy( &box );
   zShape3DDestroy( &ph );
 }
