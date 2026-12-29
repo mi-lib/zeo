@@ -127,6 +127,58 @@ zPH3D *zPH3DFlip(const zPH3D *src, zPH3D *dest)
   return zPH3DFlipDRC( dest );
 }
 
+/* indices of vertices of a 3D polyhedron after merging those within a tolerance, which are registered
+ * to a tree. */
+static bool _zPH3DMergeVertIndex(const zPH3D *ph, double tol, zVec3DTree *tree, int index[])
+{
+  zVec3DTree *node;
+  int i;
+
+  for( i=0; i<zPH3DVertNum(ph); i++ ){
+    if( !( zVec3DTreeNN( tree, zPH3DVert(ph,i), &node ) <= tol ) &&
+        !( node = zVec3DTreeAddPoint( tree, zPH3DVert(ph,i) ) ) ) return false;
+    index[i] = node->data.id;
+  }
+  return true;
+}
+
+/* merge vertices of a 3D polyhedron at the same position. */
+zPH3D *zPH3DMergeVert(const zPH3D *src, zPH3D *dest, double tol)
+{
+  zVec3DTree tree;
+  int *index, *face, i, j, n;
+  zPH3D *ret = NULL;
+
+  zPH3DInit( dest );
+  if( zPH3DVertNum(src) == 0 ) return dest;
+  zVec3DTreeInit( &tree );
+  index = zAlloc( int, zPH3DVertNum(src) );
+  face = zAlloc( int, 3*zPH3DFaceNum(src)+1 );
+  if( !index || !face ){
+    ZALLOCERROR();
+    goto TERMINATE;
+  }
+  if( !_zPH3DMergeVertIndex( src, tol, &tree, index ) ) goto TERMINATE;
+  for( n=0, i=0; i<zPH3DFaceNum(src); i++ ){
+    for( j=0; j<3; j++ )
+      face[3*n+j] = index[zPH3DFaceVert(src,i,j)-zPH3DVertBuf(src)];
+    if( face[3*n] != face[3*n+1] && face[3*n+1] != face[3*n+2] && face[3*n+2] != face[3*n] ) n++;
+  }
+  if( !zVec3DTreeToArray( &tree, zPH3DVertArray(dest) ) || ( n > 0 && !zPH3DAllocFace( dest, n ) ) ){
+    zPH3DDestroy( dest );
+    goto TERMINATE;
+  }
+  for( i=0; i<n; i++ )
+    zTri3DCreate( zPH3DFace(dest,i),
+      zPH3DVert(dest,face[3*i]), zPH3DVert(dest,face[3*i+1]), zPH3DVert(dest,face[3*i+2]) );
+  ret = dest;
+ TERMINATE:
+  zVec3DTreeDestroy( &tree );
+  zFree( index );
+  zFree( face );
+  return ret;
+}
+
 /* transform coordinates of vertices of a 3D polyhedron. */
 zPH3D *zPH3DXform(const zPH3D *src, const zFrame3D *frame, zPH3D *dest)
 {

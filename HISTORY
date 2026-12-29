@@ -1,3 +1,5 @@
+2026.12.29. Added tests of zPH3DMergeVert to ph3d_test and cpp_ph3d_test. [test]
+2026.12.29. Added zPH3DMergeVert. [zeo_ph3d]
 2026.12.29. Added tests of 3D Voronoi diagram to voronoi3d_test and cpp_vec3d_data_test. [test]
 2026.12.29. Added zVoronoi3DData, zVoronoi3DList, zVoronoi3DListDestroy, zVoronoi3DListFPrint and zVec3DDataVoronoiDiagram. [zeo_voronoi3d]
 2026.12.29. Added voronoi3d_test, and added a test of 3D Delaunay tetrahedralization to cpp_vec3d_data_test. [test]

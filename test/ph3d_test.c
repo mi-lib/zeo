@@ -816,6 +816,63 @@ void assert_ph3d_create_prism_pyramid(void)
   zPH3DDestroy( &ph );
 }
 
+/* split a polyhedron into separate triangles, each of which has its own vertices. */
+void split_faces(const zPH3D *src, zPH3D *dest, double noise)
+{
+  zVec3D d;
+  int i, j, k;
+
+  zPH3DAlloc( dest, 3*zPH3DFaceNum(src), zPH3DFaceNum(src) );
+  for( i=0; i<zPH3DFaceNum(src); i++ ){
+    for( j=0; j<3; j++ ){
+      for( k=0; k<3; k++ ) d.e[k] = zRandF(-noise,noise);
+      zVec3DAdd( zPH3DFaceVert(src,i,j), &d, zPH3DVert(dest,3*i+j) );
+    }
+    zTri3DCreate( zPH3DFace(dest,i), zPH3DVert(dest,3*i), zPH3DVert(dest,3*i+1), zPH3DVert(dest,3*i+2) );
+  }
+}
+
+void assert_ph3d_merge_vert(void)
+{
+  zVec3D loop[] = { _vec3D_( 2, 0, 0 ), _vec3D_( 3, 0, 0 ), _vec3D_( 3, 0, 1 ), _vec3D_( 2, 0, 1 ) };
+  zVec3D center = _vec3D_( 0, 0, 0 ), axis = _vec3D_( 0, 0, 1 );
+  zPH3D torus, soup, ph;
+  bool result_exact, result_noise, result_degenerate, result_empty;
+  int i;
+
+  zPH3DCreateTorus( &torus, loop, 4, 12, &center, &axis );
+  /* vertices at exactly the same positions */
+  split_faces( &torus, &soup, 0 );
+  result_exact = !zPH3DIsClosed( &soup ) && zPH3DMergeVert( &soup, &ph, 0 ) == &ph &&
+    zPH3DVertNum(&ph) == zPH3DVertNum(&torus) && zPH3DFaceNum(&ph) == zPH3DFaceNum(&torus) &&
+    zPH3DIsClosed( &ph ) && zIsTiny( zPH3DVolume(&ph) - zPH3DVolume(&torus) );
+  for( i=0; i<zPH3DFaceNum(&ph); i++ )
+    if( !zVec3DEqual( zPH3DFaceNorm(&ph,i), zPH3DFaceNorm(&torus,i) ) ) result_exact = false;
+  zPH3DDestroy( &ph );
+  zPH3DDestroy( &soup );
+  /* vertices with noise, which are merged only by a tolerance */
+  split_faces( &torus, &soup, 1.0e-6 );
+  zPH3DMergeVert( &soup, &ph, 0 );
+  result_noise = zPH3DVertNum(&ph) == zPH3DVertNum(&soup);
+  zPH3DDestroy( &ph );
+  zPH3DMergeVert( &soup, &ph, 1.0e-5 );
+  if( zPH3DVertNum(&ph) != zPH3DVertNum(&torus) || !zPH3DIsClosed( &ph ) ||
+      !zIsTol( zPH3DVolume(&ph) - zPH3DVolume(&torus), 1.0e-3 ) ) result_noise = false;
+  zPH3DDestroy( &ph );
+  /* all faces degenerate */
+  zPH3DMergeVert( &soup, &ph, 10 );
+  result_degenerate = zPH3DVertNum(&ph) == 1 && zPH3DFaceNum(&ph) == 0;
+  zPH3DDestroy( &ph );
+  zPH3DDestroy( &soup );
+  zPH3DDestroy( &torus );
+  zPH3DInit( &soup );
+  result_empty = zPH3DMergeVert( &soup, &ph, 0 ) == &ph && zPH3DVertNum(&ph) == 0 && zPH3DFaceNum(&ph) == 0;
+  zAssert( zPH3DMergeVert, result_exact );
+  zAssert( zPH3DMergeVert (with tolerance), result_noise );
+  zAssert( zPH3DMergeVert (degenerate faces), result_degenerate );
+  zAssert( zPH3DMergeVert (empty), result_empty );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
@@ -825,6 +882,7 @@ int main(int argc, char *argv[])
   assert_ph3d_closest_degenerate();
   assert_ph3d_aabb();
   assert_ph3d_is_closed();
+  assert_ph3d_merge_vert();
   assert_ph3d_is_convex();
   assert_ph3d_is_convex_plate();
   assert_ph3d_is_convex_degenerate();

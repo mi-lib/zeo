@@ -100,6 +100,21 @@ void assert_ph3d_check(void)
   zAssert( C++::zPH3D::isClosed + isConvex, tetra.isClosed() && lshape.isClosed() && !open.isClosed() && tetra.isConvex() && !lshape.isConvex() );
 }
 
+void assert_ph3d_merge_vert(void)
+{
+  zPH3D tetra, soup, ph;
+
+  tetra_create( tetra );
+  soup.alloc( 12, 4 );
+  for( int i=0; i<4; i++ ){
+    for( int j=0; j<3; j++ ) *soup.vert(3*i+j) = *tetra.faceVert(i,j);
+    soup.face(i)->create( soup.vert(3*i), soup.vert(3*i+1), soup.vert(3*i+2) );
+  }
+  bool result = soup.mergeVert( &ph ) == &ph && soup.mergeVert( ph ) == &ph && ph.numVert() == 4 && ph.isClosed() &&
+    soup.numVert() == 12 && soup.mergeVert() == &soup && ph_is_equal( ph, soup ) && zIsTol( soup.volume() - 1, TOL );
+  zAssert( C++::zPH3D::mergeVert, result );
+}
+
 void assert_ph3d_file(void)
 {
   zPH3D src, dest;
@@ -190,6 +205,7 @@ int main(void)
   assert_ph3d_copy();
   assert_ph3d_recreate();
   assert_ph3d_check();
+  assert_ph3d_merge_vert();
   assert_ph3d_file();
   assert_pg2d_alloc();
   assert_pg2d_copy();

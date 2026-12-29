@@ -12,7 +12,7 @@
 /*! \struct zPH3D
  * \brief 3D polyhedron class.
  *
- * In C++, clone(), mirror(), scale() and flip() destroy the previous contents of the given destination.
+ * In C++, clone(), mirror(), scale(), flip() and mergeVert() destroy the previous contents of the given destination.
  * alloc(), createPrism(), createPyramid(), createTorus(), createLathe(), fromZTK(), readSTL(), readPLY(),
  * readOBJ() and readDAE() destroy the previous contents of the polyhedron if they succeed, and keep them
  * otherwise. allocVert() and allocFace() free the previous vertices and faces, respectively. writeSTL() and writePLY() write files in ASCII formats, while
@@ -50,6 +50,9 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zPH3D ){
   zPH3D *flip(zPH3D *dest) const;
   zPH3D *flip(zPH3D &dest) const;
   zPH3D *flip();
+  zPH3D *mergeVert(zPH3D *dest, double tol) const;
+  zPH3D *mergeVert(zPH3D &dest, double tol) const;
+  zPH3D *mergeVert(double tol);
   zPH3D *xform(const zFrame3D *frame, zPH3D *dest) const;
   zPH3D *xform(const zFrame3D &frame, zPH3D &dest) const;
   zPH3D *xformInv(const zFrame3D *frame, zPH3D *dest) const;
@@ -190,6 +193,21 @@ __ZEO_EXPORT zPH3D *zPH3DScale(const zPH3D *src, zPH3D *dest, double scale);
 __ZEO_EXPORT zPH3D *zPH3DFlip(const zPH3D *src, zPH3D *dest);
 __ZEO_EXPORT zPH3D *zPH3DScaleDRC(zPH3D *ph, double scale);
 __ZEO_EXPORT zPH3D *zPH3DFlipDRC(zPH3D *ph);
+
+/*! \brief merge vertices of a 3D polyhedron at the same position.
+ *
+ * zPH3DMergeVert() merges vertices of a 3D polyhedron \a src within a distance \a tol from each other,
+ * so that faces that touch each other share vertices. Each vertex is merged into the closest one of the
+ * preceding vertices that remain. Only vertices at exactly the same position are merged if \a tol is
+ * zero. Faces that degenerate due to the merge are removed.
+ * The result is put into \a dest.
+ * \return
+ * zPH3DMergeVert() returns a pointer \a dest if it succeeds. If it fails to allocate memory, it returns
+ * the null pointer.
+ * \notes
+ * \a dest has to be different from \a src.
+ */
+__ZEO_EXPORT zPH3D *zPH3DMergeVert(const zPH3D *src, zPH3D *dest, double tol);
 
 /*! \brief transform coordinates of a 3D polyhedron.
  *
@@ -429,6 +447,9 @@ inline zPH3D *zPH3D::scale(double scale){ return zPH3DScaleDRC( this, scale ); }
 inline zPH3D *zPH3D::flip(zPH3D *dest) const { zPH3D ph; return zPH3DFlip( this, &ph ) ? ph.moveto( *dest ) : NULL; }
 inline zPH3D *zPH3D::flip(zPH3D &dest) const { return flip( &dest ); }
 inline zPH3D *zPH3D::flip(){ return zPH3DFlipDRC( this ); }
+inline zPH3D *zPH3D::mergeVert(zPH3D *dest, double tol = zTOL) const { zPH3D ph; return zPH3DMergeVert( this, &ph, tol ) ? ph.moveto( *dest ) : NULL; }
+inline zPH3D *zPH3D::mergeVert(zPH3D &dest, double tol = zTOL) const { return mergeVert( &dest, tol ); }
+inline zPH3D *zPH3D::mergeVert(double tol = zTOL){ return mergeVert( this, tol ); }
 inline zPH3D *zPH3D::xform(const zFrame3D *frame, zPH3D *dest) const { return zPH3DXform( this, frame, dest ); }
 inline zPH3D *zPH3D::xform(const zFrame3D &frame, zPH3D &dest) const { return zPH3DXform( this, &frame, &dest ); }
 inline zPH3D *zPH3D::xformInv(const zFrame3D *frame, zPH3D *dest) const { return zPH3DXformInv( this, frame, dest ); }
