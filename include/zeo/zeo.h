@@ -17,6 +17,7 @@
  - trianglation of non-convex
  - bounding volume (AABB, OBB, bounding ball, convex-hull)
  - 2D Delaunay triangulation and Voronoi diagram
+ - 3D Delaunay tetrahedralization
  - collision checking (GJK, Muller-Preparata)
  - B-Rep (boundary representation) and boolean operations
  - elevation map
@@ -31,6 +32,7 @@
 #include <zeo/zeo_nurbs3d_fit.h>
 #include <zeo/zeo_vec3d_profile.h>
 #include <zeo/zeo_voronoi2d.h>
+#include <zeo/zeo_voronoi3d.h>
 #include <zeo/zeo_brep.h>
 #include <zeo/zeo_cc3d.h>
 #include <zeo/zeo_mapnet.h>

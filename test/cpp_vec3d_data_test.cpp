@@ -376,6 +376,28 @@ void assert_vec3ddata_pcd(void)
   zAssert( C++::zVec3DData (read/write of PCD files), result );
 }
 
+void assert_vec3ddata_delaunay(void)
+{
+  zVec3DData data;
+  zDelaunayTetra3DList tl;
+  zDelaunayTetra3DListCell *tc;
+  zPH3D ch;
+  double vol;
+  bool result = true;
+
+  data_gen_rand( data, N );
+  zeo::bv3d::convexHull( &data, &ch );
+  for( int i=0; i<2; i++ ){ /* the output is reused */
+    if( !zeo::delaunayTetrahedralize( &data, &tl ) || zListIsEmpty( &tl ) ) result = false;
+    vol = 0;
+    zListForEach( &tl, tc ) vol += tc->data.t.signedVolume();
+    if( !zIsTol( vol - ch.volume(), 1e-9 * ch.volume() ) ) result = false;
+  }
+  zDelaunayTetra3DList tl2( std::move( tl ) );
+  if( !tl.isEmpty() || tl2.isEmpty() || tl2.moveto( tl ) != &tl || tl.isEmpty() ) result = false;
+  zAssert( C++::zeo::delaunayTetrahedralize, result );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
@@ -394,6 +416,7 @@ int main(int argc, char *argv[])
   assert_vec3ddata_tree();
   assert_vec3ddata_stat();
   assert_vec3ddata_bv();
+  assert_vec3ddata_delaunay();
   assert_vec3ddata_registration();
   assert_vec3ddata_pcd();
   return 0;
