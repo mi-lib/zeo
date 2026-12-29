@@ -131,21 +131,12 @@ zSphere3D *zSphere3DFrom3(zSphere3D *sphere, const zVec3D *v1, const zVec3D *v2,
 /* create a 3D sphere from four points as the circumscribing sphere of them. */
 zSphere3D *zSphere3DFrom4(zSphere3D *sphere, const zVec3D *v1, const zVec3D *v2, const zVec3D *v3, const zVec3D *v4)
 {
-  zVec3D e1, e2, e3, c;
-  zTri3D t;
-  double r;
+  zTetra3D t;
+  zVec3D c;
 
-  zVec3DSub( v2, v1, &e1 );
-  zVec3DSub( v3, v1, &e2 );
-  zVec3DSub( v4, v1, &e3 );
-  /* the triple product, namely, six times the volume of the tetrahedron, is compared with the
-   * product of the lengths of the edges. */
-  if( !( fabs( zVec3DGrassmannProd( &e1, &e2, &e3 ) ) > zTOL * zVec3DNorm(&e1) * zVec3DNorm(&e2) * zVec3DNorm(&e3) ) )
-    return NULL;
-  zTri3DCreate( &t, &e1, &e2, &e3 );
-  r = zVec3DNorm( zTri3DConeCircumcenter( &t, &c ) );
-  zVec3DAddDRC( &c, v1 );
-  return zSphere3DCreate( sphere, &c, r, 0 );
+  zTetra3DCreate( &t, v1, v2, v3, v4 );
+  if( !zTetra3DCircumcenter( &t, &c ) ) return NULL;
+  return zSphere3DCreate( sphere, &c, zVec3DDist( &c, v1 ), 0 );
 }
 
 /* volume of a 3D sphere. */

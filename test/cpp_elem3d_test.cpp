@@ -130,9 +130,44 @@ void assert_tri3d(void)
   v3.create( 0, 1, 0 );
   tri.create( &v1, &v2, &v3 );
   zTri3DConeInertia( &tri, 2, &inertia_c );
-  if( tri.coneInertia( 2, &inertia ) != &inertia || !zMat3DMatch( &inertia, &inertia_c ) ||
-      tri.coneCircumcenter( &cp ) != &cp || !vec_is_near( cp, { 0.5, 0.5, 0.5 } ) ) result = false;
+  if( tri.coneInertia( 2, &inertia ) != &inertia || !zMat3DMatch( &inertia, &inertia_c ) ) result = false;
   zAssert( C++::zTri3D (cone), result );
+}
+
+void assert_tetra3d(void)
+{
+  zVec3D v[] = { { 0, 0, 0 }, { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }, p, cp, cp_c;
+  zTri3D tri;
+  zMat3D inertia, inertia_c;
+  double d;
+  bool result = true;
+
+  zTetra3D tetra;
+  if( tetra.vert(0) || tetra.vert(1) || tetra.vert(2) || tetra.vert(3) || tetra.init() != &tetra ) result = false;
+  if( tetra.create( &v[0], &v[1], &v[2], &v[3] ) != &tetra || tetra.vert(3) != &v[3] ) result = false;
+  if( tetra.face( 0, &tri ) != &tri || tetra.face( 3, tri ) != &tri || !vec_is_near( tri.norm, { 0, 0, -1 } ) ||
+      !vec_is_near( tetra.face(1).norm, { -1, 0, 0 } ) ) result = false;
+  if( !zIsTiny( tetra.signedVolume() - 1.0/6 ) || !zIsTiny( tetra.volume() - 1.0/6 ) ||
+      tetra.isDegenerate() || !tetra.isDegenerate( 0.6 ) || tetra.isDegenerate( 0.5 ) ) result = false;
+  zAssert( C++::zTetra3D (construction), result );
+  d = 1 / ( 3 + sqrt(3) );
+  zAssert( C++::zTetra3D (centers), vec_is_near( tetra.barycenter(), { 0.25, 0.25, 0.25 } ) &&
+    vec_is_near( tetra.circumcenter(), { 0.5, 0.5, 0.5 } ) && vec_is_near( tetra.incenter(), { d, d, d } ) &&
+    tetra.barycenter( &p ) == &p && tetra.circumcenter( &p ) == &p && tetra.incenter( &p ) == &p );
+  result = tetra.contigVert( { 5, 0, 0 } ) == &v[1] && tetra.contigVert( &v[2], &d ) == &v[2] && d == 0;
+  for( int i=0; i<N; i++ ){
+    p.create( zRandF(-1,1), zRandF(-1,1), zRandF(-1,1) );
+    d = zTetra3DClosest( &tetra, &p, &cp_c );
+    if( d != tetra.closest( p, &cp ) || !zVec3DMatch( &cp, &cp_c ) || d != tetra.closest( &p, &cp ) || d != tetra.distanceFromPoint( p ) || d != tetra.distanceFromPoint( &p ) ) result = false;
+    d = zTetra3DSignedClosest( &tetra, &p, &cp_c );
+    if( d != tetra.signedClosest( p, &cp ) || !zVec3DMatch( &cp, &cp_c ) || d != tetra.signedClosest( &p, &cp ) || d != tetra.signedDistanceFromPoint( p ) ||
+        d != tetra.signedDistanceFromPoint( &p ) || tetra.pointIsInside( p, 0.1 ) != ( d < 0.1 ) || tetra.pointIsInside( &p ) != ( d < zTOL ) ) result = false;
+  }
+  zAssert( C++::zTetra3D (distance from a point), result );
+  zTetra3DBaryInertia( &tetra, 2, &inertia_c );
+  result = tetra.baryInertia( 2, &inertia ) == &inertia && zMat3DMatch( &inertia, &inertia_c ) &&
+    tetra.baryInertiaMass( 2 * tetra.volume(), &inertia ) == &inertia && zMat3DMatch( &inertia, &inertia_c );
+  zAssert( C++::zTetra3D (inertia), result );
 }
 
 void assert_aabox3d(void)
@@ -222,6 +257,7 @@ int main(int argc, char *argv[])
   assert_edge3d();
   assert_plane3d();
   assert_tri3d();
+  assert_tetra3d();
   assert_aabox3d();
   assert_box3d();
   assert_sphere3d();

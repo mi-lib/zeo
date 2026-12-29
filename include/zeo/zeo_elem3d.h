@@ -333,7 +333,6 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zTri3D ){
   zMat3D *coneInertia(double density, zMat3D *inertia) const;
   zVec3D *coneBarycenter(const zVec3D *vert, zVec3D *center) const;
   zVec3D *coneBarycenter(const zVec3D &vert, zVec3D *center) const;
-  zVec3D *coneCircumcenter(zVec3D *center) const;
 #endif /* __cplusplus */
 };
 
@@ -521,7 +520,7 @@ __ZEO_EXPORT double zTri3DSignedDistFromPoint(const zTri3D *tri, const zVec3D *p
  */
 __ZEO_EXPORT ZEO_ELEM_TRIXD_POINT_IS_INSIDE_PROTOTYPE( 3D );
 
-/*! \brief volume, inertia, barycenter and circumcenter of cone.
+/*! \brief volume, inertia and barycenter of cone.
  *
  * zTri3DConeVolume() calculates the volume of a cone which consists
  * of a triangle \a tri as the base and a vector \a v as the vertex.
@@ -532,22 +531,16 @@ __ZEO_EXPORT ZEO_ELEM_TRIXD_POINT_IS_INSIDE_PROTOTYPE( 3D );
  *
  * zTri3DConeBarycenter() calculates the barycenter of a cone which
  * consists of \a tri and \a v and sets it into \a c.
- *
- * zTri3DConeCircumcenter() calculates the circumcenter of a cone which
- * consists of \a tri and the original point and puts it into \a c.
  * \return
  * zTri3DConeVolume() returns the volum calculated.
  *
  * zTri3DConeInertia() returns a pointer \a i.
  *
  * zTri3DConeBarycenter() returns a pointer \a c.
- *
- * zTri3DConeCircumcenter() returns a pointer \a c.
  */
 __ZEO_EXPORT double zTri3DConeVolume(const zTri3D *tri, const zVec3D *v);
 __ZEO_EXPORT zMat3D *zTri3DConeInertia(const zTri3D *tri, double density, zMat3D *i);
 __ZEO_EXPORT zVec3D *zTri3DConeBarycenter(const zTri3D *tri, const zVec3D *v, zVec3D *c);
-__ZEO_EXPORT zVec3D *zTri3DConeCircumcenter(const zTri3D *tri, zVec3D *c);
 
 /*! \brief print a 3D triangle.
  *
@@ -595,7 +588,6 @@ inline double zTri3D::coneVolume(const zVec3D &vert) const { return zTri3DConeVo
 inline zMat3D *zTri3D::coneInertia(double density, zMat3D *inertia) const { return zTri3DConeInertia( this, density, inertia ); }
 inline zVec3D *zTri3D::coneBarycenter(const zVec3D *vert, zVec3D *center) const { return zTri3DConeBarycenter( this, vert, center ); }
 inline zVec3D *zTri3D::coneBarycenter(const zVec3D &vert, zVec3D *center) const { return zTri3DConeBarycenter( this, &vert, center ); }
-inline zVec3D *zTri3D::coneCircumcenter(zVec3D *center) const { return zTri3DConeCircumcenter( this, center ); }
 #endif /* __cplusplus */
 
 /*! \struct zTri3DArray
@@ -603,16 +595,215 @@ inline zVec3D *zTri3D::coneCircumcenter(zVec3D *center) const { return zTri3DCon
  */
 ZEDA_DEF_ARRAY_CLASS( zTri3DArray, zTri3D );
 
-/* 3D tetrahedron. */
+/*! \struct zTetra3D
+ * \brief 3D tetrahedron class.
+ *
+ * The i-th face of a tetrahedron is the one opposite to the i-th vertex. The orientation of a
+ * tetrahedron is positive if the vertex 3 is in front of the triangle made of the vertices 0, 1 and 2.
+ *
+ * In C++, the methods do the same with the corresponding functions. Note that a tetrahedron refers to
+ * the given vertices by pointers. Keep the vertices while it is used.
+ */
+ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zTetra3D ){
+  zVec3D *v[4]; /*!< vertices */
+#ifdef __cplusplus
+  zTetra3D();
+  zTetra3D *init();
+  zTetra3D *create(const zVec3D *vert0, const zVec3D *vert1, const zVec3D *vert2, const zVec3D *vert3);
+  zVec3D *vert(int i) const;
+  zTri3D *face(int i, zTri3D *tri) const;
+  zTri3D *face(int i, zTri3D &tri) const;
+  zTri3D face(int i) const;
+  double signedVolume() const;
+  double volume() const;
+  bool isDegenerate(double tol = zTOL) const;
+  zVec3D *barycenter(zVec3D *center) const;
+  zVec3D barycenter() const;
+  zVec3D *circumcenter(zVec3D *center) const;
+  zVec3D circumcenter() const;
+  zVec3D *incenter(zVec3D *center) const;
+  zVec3D incenter() const;
+  zVec3D *contigVert(const zVec3D *point, double *distance = NULL) const;
+  zVec3D *contigVert(const zVec3D &point, double *distance = NULL) const;
+  double closest(const zVec3D *point, zVec3D *closestpoint) const;
+  double closest(const zVec3D &point, zVec3D *closestpoint) const;
+  double signedClosest(const zVec3D *point, zVec3D *closestpoint) const;
+  double signedClosest(const zVec3D &point, zVec3D *closestpoint) const;
+  double distanceFromPoint(const zVec3D *point) const;
+  double distanceFromPoint(const zVec3D &point) const;
+  double signedDistanceFromPoint(const zVec3D *point) const;
+  double signedDistanceFromPoint(const zVec3D &point) const;
+  bool pointIsInside(const zVec3D *point, double margin = zTOL) const;
+  bool pointIsInside(const zVec3D &point, double margin = zTOL) const;
+  zMat3D *baryInertiaMass(double mass, zMat3D *inertia) const;
+  zMat3D *baryInertia(double density, zMat3D *inertia) const;
+  void fprint(FILE *fp = stdout) const;
+#endif /* __cplusplus */
+};
 
 __BEGIN_DECLS
 
+#define zTetra3DVert(tetra,i)      (tetra)->v[(i)]
+#define zTetra3DSetVert(tetra,i,p) ( zTetra3DVert(tetra,i) = (p) )
+
+/*! \brief initialize, create and copy a 3D tetrahedron.
+ *
+ * zTetra3DInit() initializes a 3D tetrahedron \a tetra by setting the four vertices for the null pointer.
+ *
+ * zTetra3DCreate() creates a 3D tetrahedron \a tetra from four vertices \a v0, \a v1, \a v2 and \a v3.
+ * Neither the orientation nor the degeneracy of the tetrahedron is checked.
+ *
+ * zTetra3DCopy() copies a 3D tetrahedron \a src to \a dest.
+ * \return
+ * zTetra3DInit() and zTetra3DCreate() return a pointer \a tetra. zTetra3DCopy() returns a pointer \a dest.
+ */
+__ZEO_EXPORT zTetra3D *zTetra3DInit(zTetra3D *tetra);
+__ZEO_EXPORT zTetra3D *zTetra3DCreate(zTetra3D *tetra, const zVec3D *v0, const zVec3D *v1, const zVec3D *v2, const zVec3D *v3);
+#define _zTetra3DCopy(src,dest) do{ \
+  (dest)->v[0] = (src)->v[0]; \
+  (dest)->v[1] = (src)->v[1]; \
+  (dest)->v[2] = (src)->v[2]; \
+  (dest)->v[3] = (src)->v[3]; \
+} while(0)
+__ZEO_EXPORT zTetra3D *zTetra3DCopy(const zTetra3D *src, zTetra3D *dest);
+
+/*! \brief face of a 3D tetrahedron.
+ *
+ * zTetra3DFace() creates a 3D triangle \a face as the \a i th face of a 3D tetrahedron \a tetra,
+ * which is opposite to the \a i th vertex. The vertices of the faces 0, 1, 2 and 3 are ( 1, 2, 3 ),
+ * ( 0, 3, 2 ), ( 0, 1, 3 ) and ( 0, 2, 1 ), respectively, so that they direct outward if the
+ * orientation of \a tetra is positive, and inward if it is negative.
+ * \return
+ * zTetra3DFace() returns a pointer \a face. If the face is degenerate, it returns the null pointer in
+ * the same way with zTri3DCreate().
+ */
+__ZEO_EXPORT zTri3D *zTetra3DFace(const zTetra3D *tetra, int i, zTri3D *face);
+
+/*! \brief volume of a 3D tetrahedron.
+ *
+ * zTetra3DSignedVolume() calculates the signed volume of a 3D tetrahedron \a tetra.
+ *
+ * zTetra3DVolume() calculates the volume of \a tetra.
+ * \return
+ * zTetra3DSignedVolume() returns the volume, which is negative if the orientation of \a tetra is negative.
+ * zTetra3DVolume() returns the volume, which is not negative regardless of the orientation.
+ */
+__ZEO_EXPORT double zTetra3DSignedVolume(const zTetra3D *tetra);
+__ZEO_EXPORT double zTetra3DVolume(const zTetra3D *tetra);
+
+/*! \brief check if a 3D tetrahedron is degenerate.
+ *
+ * zTetra3DIsDegenerate() checks if a 3D tetrahedron \a tetra is degenerate, namely, if its minimum
+ * height is not larger than \a tol, which is an absolute length.
+ * \return
+ * zTetra3DIsDegenerate() returns the true value if \a tetra is degenerate, or the false value otherwise.
+ */
+__ZEO_EXPORT bool zTetra3DIsDegenerate(const zTetra3D *tetra, double tol);
+
+/*! \brief various centers of a 3D tetrahedron.
+ *
+ * zTetra3DBarycenter(), zTetra3DCircumcenter() and zTetra3DIncenter() calculate the barycenter, the
+ * circumcenter and the incenter of a 3D tetrahedron \a tetra, respectively. The result is put into \a c.
+ * \return
+ * zTetra3DBarycenter(), zTetra3DCircumcenter() and zTetra3DIncenter() return a pointer \a c.
+ * zTetra3DCircumcenter() returns the null pointer if six times the volume of \a tetra is not larger
+ * than the product of the lengths of the three edges from the vertex 0 and zTOL.
+ * zTetra3DIncenter() returns the null pointer if the areas of all faces are zero.
+ */
+__ZEO_EXPORT zVec3D *zTetra3DBarycenter(const zTetra3D *tetra, zVec3D *c);
+__ZEO_EXPORT zVec3D *zTetra3DCircumcenter(const zTetra3D *tetra, zVec3D *c);
+__ZEO_EXPORT zVec3D *zTetra3DIncenter(const zTetra3D *tetra, zVec3D *c);
+
+/*! \brief contiguous vertex of a 3D tetrahedron to a 3D point.
+ *
+ * zTetra3DContigVert() finds the closest vertex of a 3D tetrahedron \a tetra to a 3D point \a point.
+ * The distance between them is put into \a d, unless it is the null pointer.
+ * \return
+ * zTetra3DContigVert() returns a pointer to the found vertex.
+ */
+__ZEO_EXPORT zVec3D *zTetra3DContigVert(const zTetra3D *tetra, const zVec3D *point, double *d);
+
 /*! \brief closest point on a tetrahedron composed by four given 3D points to the origin. */
 __ZEO_EXPORT double zTetra3DClosestFromOrigin(const zVec3D *vert0, const zVec3D *vert1, const zVec3D *vert2, const zVec3D *vert3, double *s0, double *s1, double *s2, double *s3, zVec3D *closestpoint);
-/*! \brief closest point on a tetrahedron composed by four given 3D points to a 3D point. */
-__ZEO_EXPORT double zTetra3DClosest(const zVec3D *vert0, const zVec3D *vert1, const zVec3D *vert2, const zVec3D *vert3, const zVec3D *point, zVec3D *closestpoint);
+
+/*! \brief distance from a 3D point to a 3D tetrahedron.
+ *
+ * zTetra3DClosest() calculates the closest point on a 3D tetrahedron \a tetra to a 3D point \a point,
+ * and puts it into \a closestpoint. If \a point is inside of \a tetra, it is copied to \a closestpoint.
+ *
+ * zTetra3DSignedClosest() calculates the closest point on the surface of \a tetra to \a point, and puts
+ * it into \a closestpoint, even if \a point is inside of \a tetra.
+ *
+ * zTetra3DDistFromPoint() and zTetra3DSignedDistFromPoint() calculate only the distances.
+ *
+ * zTetra3DPointIsInside() checks if \a point is inside of \a tetra, namely, if the signed distance
+ * between them is less than \a margin.
+ *
+ * The results do not depend on the orientation of \a tetra.
+ * \return
+ * zTetra3DClosest() and zTetra3DDistFromPoint() return the distance from \a point to \a tetra, which is
+ * zero if \a point is inside of \a tetra.
+ * zTetra3DSignedClosest() and zTetra3DSignedDistFromPoint() return the signed distance, which is
+ * negative if \a point is inside of \a tetra.
+ * zTetra3DPointIsInside() returns the true value if \a point is inside of \a tetra, or the false value
+ * otherwise.
+ */
+__ZEO_EXPORT double zTetra3DClosest(const zTetra3D *tetra, const zVec3D *point, zVec3D *closestpoint);
+__ZEO_EXPORT double zTetra3DSignedClosest(const zTetra3D *tetra, const zVec3D *point, zVec3D *closestpoint);
+__ZEO_EXPORT double zTetra3DDistFromPoint(const zTetra3D *tetra, const zVec3D *point);
+__ZEO_EXPORT double zTetra3DSignedDistFromPoint(const zTetra3D *tetra, const zVec3D *point);
+__ZEO_EXPORT bool zTetra3DPointIsInside(const zTetra3D *tetra, const zVec3D *point, double margin);
+
+/*! \brief inertia tensor of a 3D tetrahedron about its barycenter.
+ *
+ * zTetra3DBaryInertiaMass() and zTetra3DBaryInertia() calculate the inertia tensor of a 3D tetrahedron
+ * \a tetra about its barycenter from the mass \a mass and the density \a density, respectively. The
+ * result is put into \a inertia.
+ * \return
+ * zTetra3DBaryInertiaMass() and zTetra3DBaryInertia() return a pointer \a inertia.
+ */
+__ZEO_EXPORT zMat3D *zTetra3DBaryInertiaMass(const zTetra3D *tetra, double mass, zMat3D *inertia);
+__ZEO_EXPORT zMat3D *zTetra3DBaryInertia(const zTetra3D *tetra, double density, zMat3D *inertia);
+
+/*! \brief print the vertices of a 3D tetrahedron to the current position of a file or to the standard output. */
+__ZEO_EXPORT void zTetra3DFPrint(FILE *fp, const zTetra3D *tetra);
+#define zTetra3DPrint(tetra) zTetra3DFPrint( stdout, (tetra) )
 
 __END_DECLS
+
+#ifdef __cplusplus
+inline zTetra3D::zTetra3D() : v{NULL,NULL,NULL,NULL} {}
+inline zTetra3D *zTetra3D::init(){ return zTetra3DInit( this ); }
+inline zTetra3D *zTetra3D::create(const zVec3D *vert0, const zVec3D *vert1, const zVec3D *vert2, const zVec3D *vert3){ return zTetra3DCreate( this, vert0, vert1, vert2, vert3 ); }
+inline zVec3D *zTetra3D::vert(int i) const { return zTetra3DVert( this, i ); }
+inline zTri3D *zTetra3D::face(int i, zTri3D *tri) const { return zTetra3DFace( this, i, tri ); }
+inline zTri3D *zTetra3D::face(int i, zTri3D &tri) const { return zTetra3DFace( this, i, &tri ); }
+inline zTri3D zTetra3D::face(int i) const { zTri3D tri; zTetra3DFace( this, i, &tri ); return tri; }
+inline double zTetra3D::signedVolume() const { return zTetra3DSignedVolume( this ); }
+inline double zTetra3D::volume() const { return zTetra3DVolume( this ); }
+inline bool zTetra3D::isDegenerate(double tol) const { return zTetra3DIsDegenerate( this, tol ); }
+inline zVec3D *zTetra3D::barycenter(zVec3D *center) const { return zTetra3DBarycenter( this, center ); }
+inline zVec3D zTetra3D::barycenter() const { zVec3D center; zTetra3DBarycenter( this, &center ); return center; }
+inline zVec3D *zTetra3D::circumcenter(zVec3D *center) const { return zTetra3DCircumcenter( this, center ); }
+inline zVec3D zTetra3D::circumcenter() const { zVec3D center; zTetra3DCircumcenter( this, &center ); return center; }
+inline zVec3D *zTetra3D::incenter(zVec3D *center) const { return zTetra3DIncenter( this, center ); }
+inline zVec3D zTetra3D::incenter() const { zVec3D center; zTetra3DIncenter( this, &center ); return center; }
+inline zVec3D *zTetra3D::contigVert(const zVec3D *point, double *distance) const { return zTetra3DContigVert( this, point, distance ); }
+inline zVec3D *zTetra3D::contigVert(const zVec3D &point, double *distance) const { return zTetra3DContigVert( this, &point, distance ); }
+inline double zTetra3D::closest(const zVec3D *point, zVec3D *closestpoint) const { return zTetra3DClosest( this, point, closestpoint ); }
+inline double zTetra3D::closest(const zVec3D &point, zVec3D *closestpoint) const { return zTetra3DClosest( this, &point, closestpoint ); }
+inline double zTetra3D::signedClosest(const zVec3D *point, zVec3D *closestpoint) const { return zTetra3DSignedClosest( this, point, closestpoint ); }
+inline double zTetra3D::signedClosest(const zVec3D &point, zVec3D *closestpoint) const { return zTetra3DSignedClosest( this, &point, closestpoint ); }
+inline double zTetra3D::distanceFromPoint(const zVec3D *point) const { return zTetra3DDistFromPoint( this, point ); }
+inline double zTetra3D::distanceFromPoint(const zVec3D &point) const { return zTetra3DDistFromPoint( this, &point ); }
+inline double zTetra3D::signedDistanceFromPoint(const zVec3D *point) const { return zTetra3DSignedDistFromPoint( this, point ); }
+inline double zTetra3D::signedDistanceFromPoint(const zVec3D &point) const { return zTetra3DSignedDistFromPoint( this, &point ); }
+inline bool zTetra3D::pointIsInside(const zVec3D *point, double margin) const { return zTetra3DPointIsInside( this, point, margin ); }
+inline bool zTetra3D::pointIsInside(const zVec3D &point, double margin) const { return zTetra3DPointIsInside( this, &point, margin ); }
+inline zMat3D *zTetra3D::baryInertiaMass(double mass, zMat3D *inertia) const { return zTetra3DBaryInertiaMass( this, mass, inertia ); }
+inline zMat3D *zTetra3D::baryInertia(double density, zMat3D *inertia) const { return zTetra3DBaryInertia( this, density, inertia ); }
+inline void zTetra3D::fprint(FILE *fp) const { zTetra3DFPrint( fp, this ); }
+#endif /* __cplusplus */
 
 #include <zeo/zeo_elem3d_box.h>    /* 3D box */
 #include <zeo/zeo_elem3d_sphere.h> /* 3D sphere */

@@ -1,3 +1,8 @@
+2026.12.29. Added tests of zTetra3D and zSphere3DFrom4 to elem3d_test and cpp_elem3d_test. [test]
+2026.12.29. Abolished zTri3DConeCircumcenter and zTri3D::coneCircumcenter. [zeo_elem3d]
+2026.12.29. Reimplemented zSphere3DFrom4 to use zTetra3DCircumcenter. [zeo_elem3d_sphere]
+2026.12.29. Reimplemented zTetra3DClosest to use zTetra3D instead of four vertices. [zeo_elem3d]
+2026.12.29. Added zTetra3D and its basic functions. [zeo_elem3d]
 2026.12.29. Added tests of zPH3DIsConvex for polyhedra with multiple degenerate faces to ph3d_test. [test]
 2026.12.29. Debugged zPH3DIsConvex and _zPH3DEdgeConcavity not to misjudge convex polyhedra with multiple degenerate faces as non-convex. [zeo_ph3d]
 2026.12.29. Abolished _zPH3DIsConvexHull. [zeo_ph3d]

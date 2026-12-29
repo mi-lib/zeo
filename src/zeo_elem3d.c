@@ -532,18 +532,6 @@ zMat3D *zTri3DConeInertia(const zTri3D *tri, double density, zMat3D *i)
   return i;
 }
 
-/* circumcenter of a 3D cone. */
-zVec3D *zTri3DConeCircumcenter(const zTri3D *tri, zVec3D *c)
-{
-  zVec3D v;
-
-  zVec3DZero( c );
-  zVec3DCatDRC( c, zVec3DSqrNorm(zTri3DVert(tri,0)), zVec3DOuterProd(zTri3DVert(tri,1),zTri3DVert(tri,2),&v) );
-  zVec3DCatDRC( c, zVec3DSqrNorm(zTri3DVert(tri,1)), zVec3DOuterProd(zTri3DVert(tri,2),zTri3DVert(tri,0),&v) );
-  zVec3DCatDRC( c, zVec3DSqrNorm(zTri3DVert(tri,2)), zVec3DOuterProd(zTri3DVert(tri,0),zTri3DVert(tri,1),&v) );
-  return zVec3DDivDRC( c, 2*zVec3DGrassmannProd(zTri3DVert(tri,0),zTri3DVert(tri,1),zTri3DVert(tri,2)) );
-}
-
 /* print information of a 3D triangle to a file. */
 void zTri3DFPrint(FILE *fp, const zTri3D *tri)
 {
@@ -564,6 +552,138 @@ void zTri3DFPrint(FILE *fp, const zTri3D *tri)
 /* ********************************************************** */
 /* 3D tetrahedron.
  * ********************************************************** */
+
+/* initialize a 3D tetrahedron. */
+zTetra3D *zTetra3DInit(zTetra3D *tetra)
+{
+  return zTetra3DCreate( tetra, NULL, NULL, NULL, NULL );
+}
+
+/* create a 3D tetrahedron. */
+zTetra3D *zTetra3DCreate(zTetra3D *tetra, const zVec3D *v0, const zVec3D *v1, const zVec3D *v2, const zVec3D *v3)
+{
+  zTetra3DSetVert( tetra, 0, (zVec3D*)v0 );
+  zTetra3DSetVert( tetra, 1, (zVec3D*)v1 );
+  zTetra3DSetVert( tetra, 2, (zVec3D*)v2 );
+  zTetra3DSetVert( tetra, 3, (zVec3D*)v3 );
+  return tetra;
+}
+
+/* copy a 3D tetrahedron. */
+zTetra3D *zTetra3DCopy(const zTetra3D *src, zTetra3D *dest)
+{
+  _zTetra3DCopy( src, dest );
+  return dest;
+}
+
+/* set only the vertices of the i-th face of a 3D tetrahedron, which is opposite to the i-th vertex. */
+static zTri3D *_zTetra3DFaceVert(const zTetra3D *tetra, int i, zTri3D *face)
+{
+  static const int id[4][3] = { { 1, 2, 3 }, { 0, 3, 2 }, { 0, 1, 3 }, { 0, 2, 1 } };
+
+  zTri3DSetVert( face, 0, zTetra3DVert(tetra,id[i][0]) );
+  zTri3DSetVert( face, 1, zTetra3DVert(tetra,id[i][1]) );
+  zTri3DSetVert( face, 2, zTetra3DVert(tetra,id[i][2]) );
+  return face;
+}
+
+/* face of a 3D tetrahedron. */
+zTri3D *zTetra3DFace(const zTetra3D *tetra, int i, zTri3D *face)
+{
+  return zTri3DCalcNorm( _zTetra3DFaceVert( tetra, i, face ) ) ? face : NULL;
+}
+
+/* signed volume of a 3D tetrahedron. */
+double zTetra3DSignedVolume(const zTetra3D *tetra)
+{
+  zTri3D base;
+  return zTri3DConeVolume( _zTetra3DFaceVert( tetra, 0, &base ), zTetra3DVert(tetra,0) );
+}
+
+/* volume of a 3D tetrahedron. */
+double zTetra3DVolume(const zTetra3D *tetra)
+{
+  return fabs( zTetra3DSignedVolume( tetra ) );
+}
+
+/* check if a 3D tetrahedron is degenerate.
+ * The minimum height is that from the face of the maximum area. */
+bool zTetra3DIsDegenerate(const zTetra3D *tetra, double tol)
+{
+  zTri3D face;
+  double s, smax = 0;
+  int i;
+
+  for( i=0; i<4; i++ )
+    if( ( s = zTri3DArea( _zTetra3DFaceVert( tetra, i, &face ) ) ) > smax ) smax = s;
+  return 3 * zTetra3DVolume( tetra ) <= tol * smax;
+}
+
+/* barycenter of a 3D tetrahedron. */
+zVec3D *zTetra3DBarycenter(const zTetra3D *tetra, zVec3D *c)
+{
+  zTri3D base;
+  return zTri3DConeBarycenter( _zTetra3DFaceVert( tetra, 0, &base ), zTetra3DVert(tetra,0), c );
+}
+
+/* circumcenter of a 3D tetrahedron. */
+zVec3D *zTetra3DCircumcenter(const zTetra3D *tetra, zVec3D *c)
+{
+  zVec3D e1, e2, e3, n1, n2, n3;
+  double l1, l2, l3, det;
+
+  _zVec3DSub( zTetra3DVert(tetra,1), zTetra3DVert(tetra,0), &e1 );
+  _zVec3DSub( zTetra3DVert(tetra,2), zTetra3DVert(tetra,0), &e2 );
+  _zVec3DSub( zTetra3DVert(tetra,3), zTetra3DVert(tetra,0), &e3 );
+  l1 = _zVec3DSqrNorm( &e1 );
+  l2 = _zVec3DSqrNorm( &e2 );
+  l3 = _zVec3DSqrNorm( &e3 );
+  _zVec3DOuterProd( &e2, &e3, &n1 );
+  _zVec3DOuterProd( &e3, &e1, &n2 );
+  _zVec3DOuterProd( &e1, &e2, &n3 );
+  /* the triple product, namely, six times the volume of the tetrahedron, is compared with the
+   * product of the lengths of the edges. */
+  det = _zVec3DInnerProd( &e1, &n1 );
+  if( !( fabs( det ) > zTOL * sqrt( l1 ) * sqrt( l2 ) * sqrt( l3 ) ) ) return NULL;
+  _zVec3DMul( &n1, l1, c );
+  _zVec3DCatDRC( c, l2, &n2 );
+  _zVec3DCatDRC( c, l3, &n3 );
+  _zVec3DDivDRC( c, 2 * det );
+  _zVec3DAddDRC( c, zTetra3DVert(tetra,0) );
+  return c;
+}
+
+/* incenter of a 3D tetrahedron, which is the mean of the vertices weighted by the areas of the
+ * opposite faces. */
+zVec3D *zTetra3DIncenter(const zTetra3D *tetra, zVec3D *c)
+{
+  zTri3D face;
+  double s, sum = 0;
+  int i;
+
+  zVec3DZero( c );
+  for( i=0; i<4; i++ ){
+    sum += ( s = zTri3DArea( _zTetra3DFaceVert( tetra, i, &face ) ) );
+    zVec3DCatDRC( c, s, zTetra3DVert(tetra,i) );
+  }
+  if( !( sum > 0 ) ) return NULL;
+  return zVec3DDivDRC( c, sum );
+}
+
+/* contiguous vertex of a 3D tetrahedron to a 3D point. */
+zVec3D *zTetra3DContigVert(const zTetra3D *tetra, const zVec3D *point, double *d)
+{
+  double dist, dist_min = HUGE_VAL;
+  int i, i_min = 0;
+
+  for( i=0; i<4; i++ )
+    if( ( dist = zVec3DSqrDist( point, zTetra3DVert(tetra,i) ) ) < dist_min ){
+      dist_min = dist;
+      i_min = i;
+    }
+  if( d ) *d = sqrt( dist_min );
+  return zTetra3DVert(tetra,i_min);
+}
 
 /* test if the closest point on a tetrahedron composed by four given 3D points to the origin is on a facet. */
 static bool _zTetra3DClosestFromOrigin_TestTri(const zVec3D *vert0, const zVec3D *vert1, const zVec3D *vert2, double *s0, double *s1, double *s2, double *s3, zVec3D *closestpoint, double *dist_min)
@@ -633,17 +753,95 @@ double zTetra3DClosestFromOrigin(const zVec3D *vert0, const zVec3D *vert1, const
   return zVec3DNorm( closestpoint );
 }
 
-/* closest point on a tetrahedron composed by four given 3D points to a 3D point. */
-double zTetra3DClosest(const zVec3D *vert0, const zVec3D *vert1, const zVec3D *vert2, const zVec3D *vert3, const zVec3D *point, zVec3D *closestpoint)
+/* closest point on a 3D tetrahedron to a 3D point. */
+double zTetra3DClosest(const zTetra3D *tetra, const zVec3D *point, zVec3D *closestpoint)
 {
   zVec3D v[4];
   double dist, s[4];
+  int i;
 
-  zVec3DSub( vert0, point, &v[0] );
-  zVec3DSub( vert1, point, &v[1] );
-  zVec3DSub( vert2, point, &v[2] );
-  zVec3DSub( vert3, point, &v[3] );
+  for( i=0; i<4; i++ )
+    zVec3DSub( zTetra3DVert(tetra,i), point, &v[i] );
   dist = zTetra3DClosestFromOrigin( &v[0], &v[1], &v[2], &v[3], &s[0], &s[1], &s[2], &s[3], closestpoint );
   zVec3DAddDRC( closestpoint, point );
   return dist;
+}
+
+/* signed closest point on the surface of a 3D tetrahedron to a 3D point. */
+double zTetra3DSignedClosest(const zTetra3D *tetra, const zVec3D *point, zVec3D *closestpoint)
+{
+  zTri3D face;
+  zVec3D cp;
+  double d, dist;
+  int i;
+
+  if( ( dist = zTetra3DClosest( tetra, point, closestpoint ) ) > 0 ) return dist;
+  for( dist=HUGE_VAL, i=0; i<4; i++ ){
+    zTetra3DFace( tetra, i, &face ); /* the normal vector is zero if degenerate */
+    if( ( d = zTri3DClosest( &face, point, &cp ) ) < dist ){
+      dist = d;
+      zVec3DCopy( &cp, closestpoint );
+    }
+  }
+  return -dist;
+}
+
+/* distance from a 3D point to a 3D tetrahedron. */
+double zTetra3DDistFromPoint(const zTetra3D *tetra, const zVec3D *point)
+{
+  zVec3D cp;
+  return zTetra3DClosest( tetra, point, &cp );
+}
+
+/* signed distance from a 3D point to a 3D tetrahedron. */
+double zTetra3DSignedDistFromPoint(const zTetra3D *tetra, const zVec3D *point)
+{
+  zVec3D cp;
+  return zTetra3DSignedClosest( tetra, point, &cp );
+}
+
+/* check if a 3D point is inside of a 3D tetrahedron. */
+bool zTetra3DPointIsInside(const zTetra3D *tetra, const zVec3D *point, double margin)
+{
+  return zTetra3DSignedDistFromPoint( tetra, point ) < margin;
+}
+
+/* inertia tensor about barycenter of a 3D tetrahedron from mass.
+ * The second moment about the barycenter is one twentieth of the mass times the sum of those of the
+ * vertices relative to the barycenter. */
+zMat3D *zTetra3DBaryInertiaMass(const zTetra3D *tetra, double mass, zMat3D *inertia)
+{
+  zVec3D c, r;
+  zMat3D m;
+  int i;
+
+  zTetra3DBarycenter( tetra, &c );
+  zMat3DZero( inertia );
+  for( i=0; i<4; i++ ){
+    _zVec3DSub( zTetra3DVert(tetra,i), &c, &r );
+    _zVec3DTripleProdToMat3D( &r, &r, &m );
+    _zMat3DSubDRC( inertia, &m );
+  }
+  return zMat3DMulDRC( inertia, mass / 20 );
+}
+
+/* inertia tensor about barycenter of a 3D tetrahedron. */
+zMat3D *zTetra3DBaryInertia(const zTetra3D *tetra, double density, zMat3D *inertia)
+{
+  return zTetra3DBaryInertiaMass( tetra, density * zTetra3DVolume( tetra ), inertia );
+}
+
+/* print information of a 3D tetrahedron to a file. */
+void zTetra3DFPrint(FILE *fp, const zTetra3D *tetra)
+{
+  int i;
+
+  if( !tetra ){
+    fprintf( fp, "(null tetrahedron)\n" );
+    return;
+  }
+  for( i=0; i<4; i++ ){
+    fprintf( fp, "vert: %d ", i );
+    zVec3DFPrint( fp, zTetra3DVert(tetra,i) );
+  }
 }

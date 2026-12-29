@@ -909,6 +909,7 @@ void assert_tri3D_list_align(void)
 
 void assert_tetra3D_closest_trivial(void)
 {
+  zTetra3D tetra;
   zVec3D v[4], point, closestpoint;
 
   zVec3DCreate( &v[0],-0.5*cos(zPI/6), -0.5,-1.0 );
@@ -916,33 +917,36 @@ void assert_tetra3D_closest_trivial(void)
   zVec3DCreate( &v[2],              0,    1,-1.0 );
   zVec3DCreate( &v[3],              0,    0, 2.0 );
 
+  zTetra3DCreate( &tetra, &v[0], &v[1], &v[2], &v[3] );
+
   /* trivial case 1 */
-  zTetra3DClosest( &v[0], &v[1], &v[2], &v[3], ZVEC3DZERO, &closestpoint );
+  zTetra3DClosest( &tetra, ZVEC3DZERO, &closestpoint );
   zAssert( zTetra3DClosest (trivial case 1), zVec3DEqual( ZVEC3DZERO, &closestpoint ) );
   /* trivial case 2 */
   zVec3DCreate( &point, 0, 0, -2 );
-  zTetra3DClosest( &v[0], &v[1], &v[2], &v[3], &point, &closestpoint );
+  zTetra3DClosest( &tetra, &point, &closestpoint );
   zAssert( zTetra3DClosest (trivial case 2), closestpoint.c.x == 0 && closestpoint.c.y == 0 && closestpoint.c.z == -1.0 );
   /* trivial case 3 */
   zVec3DCreate( &point, 0, -1, -1 );
-  zTetra3DClosest( &v[0], &v[1], &v[2], &v[3], &point, &closestpoint );
+  zTetra3DClosest( &tetra, &point, &closestpoint );
   zAssert( zTetra3DClosest (trivial case 3), closestpoint.c.x == 0 && closestpoint.c.y == -0.5 && closestpoint.c.z == -1 );
   /* trivial case 4 */
   zVec3DCreate( &point,-2, -1, -1 );
-  zTetra3DClosest( &v[0], &v[1], &v[2], &v[3], &point, &closestpoint );
+  zTetra3DClosest( &tetra, &point, &closestpoint );
   zAssert( zTetra3DClosest (trivial case 4), zVec3DEqual( &v[0], &closestpoint ) );
   /* trivial case 5 */
   zVec3DCreate( &point, 2, -1, -1 );
-  zTetra3DClosest( &v[0], &v[1], &v[2], &v[3], &point, &closestpoint );
+  zTetra3DClosest( &tetra, &point, &closestpoint );
   zAssert( zTetra3DClosest (trivial case 5), zVec3DEqual( &v[1], &closestpoint ) );
   /* trivial case 6 */
   zVec3DCreate( &point, 0, 0, 3 );
-  zTetra3DClosest( &v[0], &v[1], &v[2], &v[3], &point, &closestpoint );
+  zTetra3DClosest( &tetra, &point, &closestpoint );
   zAssert( zTetra3DClosest (trivial case 6), zVec3DEqual( &v[3], &closestpoint ) );
 }
 
 void assert_tetra3D_closest(void)
 {
+  zTetra3D tetra;
   zVec3D vert[4], point, closestpoint, test_point;
   int i, j;
   const int n = 10000;
@@ -953,10 +957,11 @@ void assert_tetra3D_closest(void)
   zVec3DCreate( &vert[1], zRandF( 0,5), zRandF(-5,0), zRandF(-5,0) );
   zVec3DCreate( &vert[2], zRandF(-5,5), zRandF( 0,5), zRandF(-5,5) );
   zVec3DCreate( &vert[3], zRandF(-5,5), zRandF(-5,5), zRandF( 0,5) );
+  zTetra3DCreate( &tetra, &vert[0], &vert[1], &vert[2], &vert[3] );
 
   for( i=0; i<n; i++ ){
     zVec3DCreate( &point, zRandF(-5,5), zRandF(-5,5), zRandF(-5,5) );
-    dist = zTetra3DClosest( &vert[0], &vert[1], &vert[2], &vert[3], &point, &closestpoint );
+    dist = zTetra3DClosest( &tetra, &point, &closestpoint );
     for( j=0; j<4; j++ ){
       zVec3DInterDiv( &closestpoint, &vert[j], 0.1, &test_point );
       if( zVec3DDist( &point, &test_point ) < dist ) result = false;
@@ -987,6 +992,191 @@ void assert_tetra3D_closest_from_origin(void)
     }
   }
   zAssert( zTetra3DClosestFromOrigin, result );
+}
+
+/* a tetrahedron that is not thin, with a random orientation */
+void create_tetra3D_rand(zTetra3D *tetra, zVec3D v[4])
+{
+  int i;
+
+  zTetra3DCreate( tetra, &v[0], &v[1], &v[2], &v[3] );
+  do{
+    for( i=0; i<4; i++ )
+      zVec3DCreate( &v[i], zRandF(-5,5), zRandF(-5,5), zRandF(-5,5) );
+  } while( zTetra3DIsDegenerate( tetra, 0.5 ) );
+}
+
+void assert_tetra3D_create(void)
+{
+  zTetra3D tetra, copy;
+  zTri3D face;
+  zVec3D v[4], c, d;
+  double vol, area, hmin;
+  int i, j, k;
+  const int n = 1000;
+  bool result_create, result_face = true, result_volume = true, result_degenerate = true;
+
+  zTetra3DInit( &tetra );
+  result_create = !zTetra3DVert(&tetra,0) && !zTetra3DVert(&tetra,1) && !zTetra3DVert(&tetra,2) && !zTetra3DVert(&tetra,3);
+  if( zTetra3DCreate( &tetra, &v[0], &v[1], &v[2], &v[3] ) != &tetra || zTetra3DCopy( &tetra, &copy ) != &copy ) result_create = false;
+  for( i=0; i<4; i++ )
+    if( zTetra3DVert(&tetra,i) != &v[i] || zTetra3DVert(&copy,i) != &v[i] ) result_create = false;
+  zAssert( zTetra3DInit + zTetra3DCreate + zTetra3DCopy, result_create );
+
+  for( i=0; i<n; i++ ){
+    create_tetra3D_rand( &tetra, v );
+    /* orientation and outward faces */
+    vol = zTetra3DSignedVolume( &tetra );
+    if( zOrient3D( v[0].e, v[1].e, v[2].e, v[3].e ) != ( vol > 0 ? 1 : -1 ) ) result_volume = false;
+    if( zTetra3DVolume( &tetra ) != fabs( vol ) ) result_volume = false;
+    hmin = HUGE_VAL;
+    for( j=0; j<4; j++ ){
+      if( zTetra3DFace( &tetra, j, &face ) != &face ) result_face = false;
+      for( k=0; k<3; k++ )
+        if( zTri3DVert(&face,k) == &v[j] ) result_face = false;
+      zVec3DSub( &v[j], zTri3DVert(&face,0), &d );
+      if( zVec3DInnerProd( &d, zTri3DNorm(&face) ) * vol >= 0 ) result_face = false;
+      area = zTri3DArea( &face );
+      if( !zIsTol( fabs( zVec3DInnerProd( &d, zTri3DNorm(&face) ) ) * area / 3 - fabs( vol ), 1.0e-10 ) ) result_volume = false;
+      hmin = zMin( hmin, 3 * fabs( vol ) / area );
+    }
+    if( zTetra3DIsDegenerate( &tetra, hmin * ( 1 - 1.0e-9 ) ) || !zTetra3DIsDegenerate( &tetra, hmin * ( 1 + 1.0e-9 ) ) ) result_degenerate = false;
+    /* coplanar vertices */
+    zTri3DCreate( &face, &v[0], &v[1], &v[2] );
+    zTri3DBarycenter( &face, &v[3] );
+    if( !zTetra3DIsDegenerate( &tetra, zTOL ) || zTetra3DCircumcenter( &tetra, &c ) ) result_degenerate = false;
+  }
+  zAssert( zTetra3DFace, result_face );
+  zAssert( zTetra3DSignedVolume + zTetra3DVolume, result_volume );
+  zAssert( zTetra3DIsDegenerate, result_degenerate );
+}
+
+void assert_tetra3D_center(void)
+{
+  zTetra3D tetra;
+  zTri3D face;
+  zSphere3D sphere;
+  zVec3D v[4], c, p;
+  double d[4], r;
+  int i, j;
+  const int n = 1000;
+  bool result_bary = true, result_circum = true, result_in = true, result_sphere = true, result_contig = true;
+
+  for( i=0; i<n; i++ ){
+    create_tetra3D_rand( &tetra, v );
+    zVec3DZero( &p );
+    for( j=0; j<4; j++ ) zVec3DCatDRC( &p, 0.25, &v[j] );
+    if( zTetra3DBarycenter( &tetra, &c ) != &c || !zVec3DEqual( &p, &c ) ) result_bary = false;
+    /* equidistant from the vertices */
+    if( zTetra3DCircumcenter( &tetra, &c ) != &c ) result_circum = false;
+    for( j=0; j<4; j++ ) d[j] = zVec3DDist( &c, &v[j] );
+    for( j=1; j<4; j++ )
+      if( !zIsTol( d[j] - d[0], 1.0e-9 * d[0] ) ) result_circum = false;
+    if( zSphere3DFrom4( &sphere, &v[0], &v[1], &v[2], &v[3] ) != &sphere ) result_sphere = false;
+    for( j=0; j<4; j++ )
+      if( !zIsTol( zSphere3DSignedDistFromPoint( &sphere, &v[j] ), 1.0e-9 * d[0] ) ) result_sphere = false;
+    /* equidistant from the faces and inside */
+    if( zTetra3DIncenter( &tetra, &c ) != &c || !zTetra3DPointIsInside( &tetra, &c, 0 ) ) result_in = false;
+    for( j=0; j<4; j++ ){
+      zTetra3DFace( &tetra, j, &face );
+      d[j] = fabs( zTri3DDistFromPointToPlane( &face, &c ) );
+      if( !zIsTol( d[j] - d[0], 1.0e-10 ) ) result_in = false;
+    }
+    /* contiguous vertex */
+    zVec3DCreate( &p, zRandF(-10,10), zRandF(-10,10), zRandF(-10,10) );
+    for( r=HUGE_VAL, j=0; j<4; j++ ) r = zMin( r, zVec3DDist( &p, &v[j] ) );
+    if( !zIsTiny( zVec3DDist( &p, zTetra3DContigVert( &tetra, &p, &d[0] ) ) - r ) || !zIsTiny( d[0] - r ) ) result_contig = false;
+    if( zTetra3DContigVert( &tetra, &v[i%4], NULL ) != &v[i%4] ) result_contig = false;
+  }
+  /* coincident vertices */
+  for( j=1; j<4; j++ ) zVec3DCopy( &v[0], &v[j] );
+  if( zTetra3DIncenter( &tetra, &c ) ) result_in = false;
+  if( zSphere3DFrom4( &sphere, &v[0], &v[1], &v[2], &v[3] ) ) result_sphere = false;
+  zAssert( zTetra3DBarycenter, result_bary );
+  zAssert( zTetra3DCircumcenter, result_circum );
+  zAssert( zTetra3DIncenter, result_in );
+  zAssert( zTetra3DContigVert, result_contig );
+  zAssert( zSphere3DFrom4, result_sphere );
+}
+
+void assert_tetra3D_signed_closest(void)
+{
+  zTetra3D tetra;
+  zTri3D face;
+  zVec3D v[4], p, cp, cps, q;
+  double w[4], sum, dist, distcp, d, dmax;
+  int i, j;
+  const int n = 10000;
+  bool result_in = true, result_out = true, result_degenerate = true;
+
+  for( i=0; i<n; i++ ){
+    create_tetra3D_rand( &tetra, v );
+    /* a point inside of the tetrahedron */
+    for( sum=0, j=0; j<4; j++ ) sum += ( w[j] = zRandF(0.01,1) );
+    for( zVec3DZero( &p ), j=0; j<4; j++ ) zVec3DCatDRC( &p, w[j] / sum, &v[j] );
+    for( dmax=-HUGE_VAL, j=0; j<4; j++ ){
+      zTetra3DFace( &tetra, j, &face );
+      dmax = zMax( dmax, -fabs( zTri3DDistFromPointToPlane( &face, &p ) ) );
+    }
+    dist = zTetra3DSignedClosest( &tetra, &p, &cps );
+    if( !zIsTol( dist - dmax, 1.0e-10 ) || !zIsTol( zVec3DDist( &p, &cps ) + dist, 1.0e-10 ) ||
+        !zIsTol( zTetra3DSignedDistFromPoint( &tetra, &cps ), 1.0e-10 ) ) result_in = false;
+    if( zTetra3DClosest( &tetra, &p, &cp ) != 0 || !zVec3DMatch( &p, &cp ) || zTetra3DDistFromPoint( &tetra, &p ) != 0 ) result_in = false;
+    if( !zTetra3DPointIsInside( &tetra, &p, 0 ) || zTetra3DPointIsInside( &tetra, &p, dist - 1.0e-9 ) ) result_in = false;
+    /* a point outside of the tetrahedron beyond the j-th face */
+    j = i % 4;
+    zTetra3DFace( &tetra, j, &face );
+    zTri3DProjPoint( &face, &p, &q );
+    zVec3DInterDiv( &p, &q, 1 + zRandF(0.1,10), &q );
+    dist = zTetra3DSignedClosest( &tetra, &q, &cps );
+    distcp = zTetra3DClosest( &tetra, &q, &cp );
+    if( dist <= 0 || dist != distcp || !zVec3DMatch( &cp, &cps ) || dist != zTetra3DDistFromPoint( &tetra, &q ) ||
+        dist != zTetra3DSignedDistFromPoint( &tetra, &q ) || !zIsTol( zVec3DDist( &q, &cp ) - dist, 1.0e-10 ) ) result_out = false;
+    if( zTetra3DPointIsInside( &tetra, &q, 0 ) || !zTetra3DPointIsInside( &tetra, &q, dist + 1.0e-9 ) ) result_out = false;
+    for( d=HUGE_VAL, j=0; j<4; j++ ){
+      zTetra3DFace( &tetra, j, &face );
+      d = zMin( d, zTri3DDistFromPoint( &face, &q ) );
+    }
+    if( !zIsTol( dist - d, 1.0e-10 ) ) result_out = false;
+    /* a flat tetrahedron has no inside */
+    zVec3DInterDiv( &v[0], &v[1], 0.5, &v[3] );
+    if( !zIsTol( zTetra3DSignedDistFromPoint( &tetra, &v[3] ), 1.0e-10 ) || zTetra3DSignedDistFromPoint( &tetra, &p ) < -1.0e-10 ) result_degenerate = false;
+  }
+  zAssert( zTetra3DSignedClosest + zTetra3DPointIsInside (inside), result_in );
+  zAssert( zTetra3DSignedClosest + zTetra3DPointIsInside (outside), result_out );
+  zAssert( zTetra3DSignedClosest (degenerate case), result_degenerate );
+}
+
+void assert_tetra3D_inertia(void)
+{
+  zTetra3D tetra;
+  zTri3D face;
+  zVec3D v[4], c;
+  zMat3D inertia, inertia_mass, i_cone, i_sum;
+  double density;
+  int i, j;
+  const int n = 1000;
+  bool result = true;
+
+  for( i=0; i<n; i++ ){
+    create_tetra3D_rand( &tetra, v );
+    density = zRandF(0.1,10);
+    zTetra3DBaryInertia( &tetra, density, &inertia );
+    zTetra3DBaryInertiaMass( &tetra, density * zTetra3DVolume( &tetra ), &inertia_mass );
+    if( !zMat3DMatch( &inertia, &inertia_mass ) ) result = false;
+    /* sum of those of the cones from the barycenter, at which the origin is located */
+    zTetra3DBarycenter( &tetra, &c );
+    for( j=0; j<4; j++ ) zVec3DSubDRC( &v[j], &c );
+    zMat3DZero( &i_sum );
+    for( j=0; j<4; j++ ){
+      zTetra3DFace( &tetra, j, &face );
+      zMat3DAddDRC( &i_sum, zTri3DConeInertia( &face, density, &i_cone ) );
+    }
+    if( zTetra3DSignedVolume( &tetra ) < 0 ) zMat3DMulDRC( &i_sum, -1 );
+    zMat3DSubDRC( &i_sum, &inertia );
+    if( zMat3DNorm( &i_sum ) > 1.0e-10 * zMat3DNorm( &inertia ) ) result = false;
+  }
+  zAssert( zTetra3DBaryInertia + zTetra3DBaryInertiaMass, result );
 }
 
 void assert_aabox3D_create(void)
@@ -1303,6 +1493,10 @@ int main(void)
   assert_tetra3D_closest_trivial();
   assert_tetra3D_closest();
   assert_tetra3D_closest_from_origin();
+  assert_tetra3D_create();
+  assert_tetra3D_center();
+  assert_tetra3D_signed_closest();
+  assert_tetra3D_inertia();
   assert_closest_from_origin_degenerate3D();
   assert_aabox3D_create();
   assert_aabox3D_equal();
