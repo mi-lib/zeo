@@ -179,6 +179,17 @@ zPH3D *zPH3DMergeVert(const zPH3D *src, zPH3D *dest, double tol)
   return ret;
 }
 
+/* directly merge vertices of a 3D polyhedron at the same position. */
+zPH3D *zPH3DMergeVertDRC(zPH3D *ph, double tol)
+{
+  zPH3D tmp;
+
+  if( !zPH3DMergeVert( ph, &tmp, tol ) ) return NULL;
+  zArrayMoveTo( zPH3DVertArray(&tmp), zPH3DVertArray(ph) );
+  zArrayMoveTo( zPH3DFaceArray(&tmp), zPH3DFaceArray(ph) );
+  return ph;
+}
+
 /* transform coordinates of vertices of a 3D polyhedron. */
 zPH3D *zPH3DXform(const zPH3D *src, const zFrame3D *frame, zPH3D *dest)
 {

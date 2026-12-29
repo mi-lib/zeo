@@ -201,13 +201,17 @@ __ZEO_EXPORT zPH3D *zPH3DFlipDRC(zPH3D *ph);
  * preceding vertices that remain. Only vertices at exactly the same position are merged if \a tol is
  * zero. Faces that degenerate due to the merge are removed.
  * The result is put into \a dest.
+ *
+ * zPH3DMergeVertDRC() directly merges vertices of a 3D polyhedron \a ph in the same way. The arrays of
+ * vertices and faces are reallocated, so that pointers to the previous ones become invalid.
  * \return
- * zPH3DMergeVert() returns a pointer \a dest if it succeeds. If it fails to allocate memory, it returns
- * the null pointer.
+ * zPH3DMergeVert() and zPH3DMergeVertDRC() return pointers \a dest and \a ph, respectively, if they
+ * succeed. If they fail to allocate memory, they return the null pointer, where \a ph is unchanged.
  * \notes
  * \a dest has to be different from \a src.
  */
 __ZEO_EXPORT zPH3D *zPH3DMergeVert(const zPH3D *src, zPH3D *dest, double tol);
+__ZEO_EXPORT zPH3D *zPH3DMergeVertDRC(zPH3D *ph, double tol);
 
 /*! \brief transform coordinates of a 3D polyhedron.
  *
@@ -449,7 +453,7 @@ inline zPH3D *zPH3D::flip(zPH3D &dest) const { return flip( &dest ); }
 inline zPH3D *zPH3D::flip(){ return zPH3DFlipDRC( this ); }
 inline zPH3D *zPH3D::mergeVert(zPH3D *dest, double tol = zTOL) const { zPH3D ph; return zPH3DMergeVert( this, &ph, tol ) ? ph.moveto( *dest ) : NULL; }
 inline zPH3D *zPH3D::mergeVert(zPH3D &dest, double tol = zTOL) const { return mergeVert( &dest, tol ); }
-inline zPH3D *zPH3D::mergeVert(double tol = zTOL){ return mergeVert( this, tol ); }
+inline zPH3D *zPH3D::mergeVert(double tol = zTOL){ return zPH3DMergeVertDRC( this, tol ); }
 inline zPH3D *zPH3D::xform(const zFrame3D *frame, zPH3D *dest) const { return zPH3DXform( this, frame, dest ); }
 inline zPH3D *zPH3D::xform(const zFrame3D &frame, zPH3D &dest) const { return zPH3DXform( this, &frame, &dest ); }
 inline zPH3D *zPH3D::xformInv(const zFrame3D *frame, zPH3D *dest) const { return zPH3DXformInv( this, frame, dest ); }

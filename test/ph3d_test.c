@@ -837,7 +837,7 @@ void assert_ph3d_merge_vert(void)
   zVec3D loop[] = { _vec3D_( 2, 0, 0 ), _vec3D_( 3, 0, 0 ), _vec3D_( 3, 0, 1 ), _vec3D_( 2, 0, 1 ) };
   zVec3D center = _vec3D_( 0, 0, 0 ), axis = _vec3D_( 0, 0, 1 );
   zPH3D torus, soup, ph;
-  bool result_exact, result_noise, result_degenerate, result_empty;
+  bool result_exact, result_noise, result_degenerate, result_empty, result_drc;
   int i;
 
   zPH3DCreateTorus( &torus, loop, 4, 12, &center, &axis );
@@ -848,6 +848,12 @@ void assert_ph3d_merge_vert(void)
     zPH3DIsClosed( &ph ) && zIsTiny( zPH3DVolume(&ph) - zPH3DVolume(&torus) );
   for( i=0; i<zPH3DFaceNum(&ph); i++ )
     if( !zVec3DEqual( zPH3DFaceNorm(&ph,i), zPH3DFaceNorm(&torus,i) ) ) result_exact = false;
+  result_drc = zPH3DMergeVertDRC( &soup, 0 ) == &soup && zPH3DIsClosed( &soup ) &&
+    zPH3DVertNum(&soup) == zPH3DVertNum(&ph) && zPH3DFaceNum(&soup) == zPH3DFaceNum(&ph);
+  for( i=0; i<zPH3DVertNum(&ph) && result_drc; i++ )
+    if( !zVec3DMatch( zPH3DVert(&soup,i), zPH3DVert(&ph,i) ) ) result_drc = false;
+  for( i=0; i<3*zPH3DFaceNum(&ph) && result_drc; i++ )
+    if( zPH3DFaceVert(&soup,i/3,i%3) - zPH3DVertBuf(&soup) != zPH3DFaceVert(&ph,i/3,i%3) - zPH3DVertBuf(&ph) ) result_drc = false;
   zPH3DDestroy( &ph );
   zPH3DDestroy( &soup );
   /* vertices with noise, which are merged only by a tolerance */
@@ -866,11 +872,13 @@ void assert_ph3d_merge_vert(void)
   zPH3DDestroy( &soup );
   zPH3DDestroy( &torus );
   zPH3DInit( &soup );
-  result_empty = zPH3DMergeVert( &soup, &ph, 0 ) == &ph && zPH3DVertNum(&ph) == 0 && zPH3DFaceNum(&ph) == 0;
+  result_empty = zPH3DMergeVert( &soup, &ph, 0 ) == &ph && zPH3DVertNum(&ph) == 0 && zPH3DFaceNum(&ph) == 0 &&
+    zPH3DMergeVertDRC( &soup, 0 ) == &soup && zPH3DVertNum(&soup) == 0 && zPH3DFaceNum(&soup) == 0;
   zAssert( zPH3DMergeVert, result_exact );
   zAssert( zPH3DMergeVert (with tolerance), result_noise );
   zAssert( zPH3DMergeVert (degenerate faces), result_degenerate );
   zAssert( zPH3DMergeVert (empty), result_empty );
+  zAssert( zPH3DMergeVertDRC, result_drc );
 }
 
 int main(int argc, char *argv[])

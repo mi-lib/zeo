@@ -1,3 +1,6 @@
+2026.12.29. Added a test of zPH3DMergeVertDRC to ph3d_test. [test]
+2026.12.29. Reimplemented zPH3D::mergeVert to use zPH3DMergeVertDRC. [zeo_ph3d]
+2026.12.29. Added zPH3DMergeVertDRC. [zeo_ph3d]
 2026.12.29. Added tests of zPH3DMergeVert to ph3d_test and cpp_ph3d_test. [test]
 2026.12.29. Added zPH3DMergeVert. [zeo_ph3d]
 2026.12.29. Added tests of 3D Voronoi diagram to voronoi3d_test and cpp_vec3d_data_test. [test]
