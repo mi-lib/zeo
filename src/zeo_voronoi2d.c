@@ -318,7 +318,7 @@ void zVoronoi2DListDestroy(zVoronoi2DList *vl)
 
   while( !zListIsEmpty( vl ) ){
     zListDeleteHead( vl, &vc );
-    zListDestroy( zVoronoi2DLoopCell, &vc->data.loop );
+    zVec2DListDestroy( &vc->data.loop );
     zFree( vc );
   }
 }
@@ -336,22 +336,6 @@ static zVoronoi2DCell *_zVoronoi2DListAdd(zVoronoi2DList *vl, zVec2D *seed)
   zListInit( &vc->data.loop );
   zListInsertHead( vl, vc );
   return vc;
-}
-
-/* add a node of a 2D Voronoi cell */
-static zVoronoi2DLoopCell *_zVoronoi2DCellAddLoop(zVoronoi2DData *vd, zDelaunayTri2D *t, zDelaunayTri2D *a, zVec2D *node)
-{
-  zVoronoi2DLoopCell *lc;
-
-  if( !( lc = zAlloc( zVoronoi2DLoopCell, 1 ) ) ){
-    ZALLOCERROR();
-    return NULL;
-  }
-  lc->data.t[0] = t;
-  lc->data.t[1] = a;
-  zVec2DCopy( node, &lc->data.node );
-  zListInsertHead( &vd->loop, lc );
-  return lc;
 }
 
 /* 2D Voronoi node of a triangle. That of an outer triangle is put on the unbounded edge that is dual to
@@ -406,11 +390,11 @@ static bool _zVoronoi2DCellFindLoop(zVoronoi2DData *vd, zDelaunayTri2D *t, int i
   is_outer = _zVoronoi2DNode( t, inf, size, &node, &n );
   do{
     a = t->adj[i];
-    if( !_zVoronoi2DCellAddLoop( vd, t, a, &node ) ) return false;
+    if( !zVec2DListAdd( &vd->loop, &node ) ) return false;
     is_outer_next = _zVoronoi2DNode( a, inf, size, &next, &n_next );
     if( is_outer && is_outer_next ){
       _zVoronoi2DNodeCorner( vd->seed, &node, &n, &next, &n_next, &corner );
-      if( !_zVoronoi2DCellAddLoop( vd, t, a, &corner ) ) return false;
+      if( !zVec2DListAdd( &vd->loop, &corner ) ) return false;
     }
     i = ( _zDelaunayTri2DFindAdj( a, t ) + 1 ) % 3;
     t = a;
@@ -447,12 +431,12 @@ static bool _zVoronoi2DListFromDelaunayTri2DList(zVoronoi2DList *vl, zVec2DData 
 void zVoronoi2DListFPrint(FILE *fp, const zVoronoi2DList *vl)
 {
   zVoronoi2DCell *vc;
-  zVoronoi2DLoopCell *lc;
+  zVec2DListCell *lc;
 
   zListForEach( vl, vc ){
     zListForEach( &vc->data.loop, lc )
-      zVec2DValueNLFPrint( fp, &lc->data.node );
-    zVec2DValueNLFPrint( fp, &zListTail(&vc->data.loop)->data.node );
+      zVec2DValueNLFPrint( fp, &lc->data );
+    zVec2DValueNLFPrint( fp, &zListTail(&vc->data.loop)->data );
     fprintf( fp, "\n" );
   }
 }

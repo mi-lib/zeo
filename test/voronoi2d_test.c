@@ -16,7 +16,7 @@ void data_gen_rand(zVec2DData *data)
 bool check_loop_size(zVoronoi2DList *vl)
 {
   zVoronoi2DCell *vc;
-  zVoronoi2DLoopCell *lc;
+  zVec2DListCell *lc;
   int count;
 
   zListForEach( vl, vc ){
@@ -31,13 +31,13 @@ bool check_loop_size(zVoronoi2DList *vl)
 bool check_node(zVec2DData *data, zVoronoi2DList *vl)
 {
   zVoronoi2DCell *vc;
-  zVoronoi2DLoopCell *lc;
+  zVec2DListCell *lc;
   double d;
 
   zListForEach( vl, vc ){
     zListForEach( &vc->data.loop, lc ){
-      d = zVec2DDist( vc->data.seed, &lc->data.node );
-      if( !zIsTol( zVec2DDataNN( data, &lc->data.node, NULL ) - d, 1e-6 * ( 1 + d ) ) ) return false;
+      d = zVec2DDist( vc->data.seed, &lc->data );
+      if( !zIsTol( zVec2DDataNN( data, &lc->data, NULL ) - d, 1e-6 * ( 1 + d ) ) ) return false;
     }
   }
   return true;
@@ -140,7 +140,7 @@ bool check_turn(zVec2D *a, zVec2D *b, zVec2D *node)
   return zVec2DOuterProd( a, b ) <= 1e-10 * ( 1 + na ) * ( 1 + nb ) + err * ( na + nb + err );
 }
 
-zVoronoi2DLoopCell *loop_next(zVoronoi2DLoop *loop, zVoronoi2DLoopCell *lc)
+zVec2DListCell *loop_next(zVec2DList *loop, zVec2DListCell *lc)
 {
   return zListCellNext(lc) == zListRoot(loop) ? zListTail(loop) : zListCellNext(lc);
 }
@@ -149,17 +149,17 @@ zVoronoi2DLoopCell *loop_next(zVoronoi2DLoop *loop, zVoronoi2DLoopCell *lc)
 bool check_cell(zVoronoi2DList *vl)
 {
   zVoronoi2DCell *vc;
-  zVoronoi2DLoopCell *lc, *lc1, *lc2;
+  zVec2DListCell *lc, *lc1, *lc2;
   zVec2D d, e1, e2;
 
   zListForEach( vl, vc )
     zListForEach( &vc->data.loop, lc ){
       lc1 = loop_next( &vc->data.loop, lc );
       lc2 = loop_next( &vc->data.loop, lc1 );
-      zVec2DSub( &lc1->data.node, &lc->data.node, &e1 );
-      zVec2DSub( &lc2->data.node, &lc1->data.node, &e2 );
-      zVec2DSub( vc->data.seed, &lc->data.node, &d );
-      if( !check_turn( &e1, &d, &lc->data.node ) || !check_turn( &e1, &e2, &lc1->data.node ) ) return false;
+      zVec2DSub( &lc1->data, &lc->data, &e1 );
+      zVec2DSub( &lc2->data, &lc1->data, &e2 );
+      zVec2DSub( vc->data.seed, &lc->data, &d );
+      if( !check_turn( &e1, &d, &lc->data ) || !check_turn( &e1, &e2, &lc1->data ) ) return false;
     }
   return true;
 }

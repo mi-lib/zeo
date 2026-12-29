@@ -1,3 +1,4 @@
+2026.12.29. Replaced zVoronoi2DLoop by zVec2DList, and abolished zVoronoi2DLoopData, zVoronoi2DLoopCell, zVoronoi2DLoop and _zVoronoi2DCellAddLoop. [zeo_voronoi2d]
 2026.12.28. Added tests of zVec2DInCircle2D to orient_test. [test]
 2026.12.28. Added tests of zVec2DDataDelaunayTriangulate, and those of zVec2DDataVoronoiDiagram for grids, concyclic, duplicate and collinear points to voronoi2d_test. [test]
 2026.12.28. Added _zDelaunayTri2DCircumcenter, and debugged zDelaunayTri2DListVoronoi2DFPrint not to refer to freed triangles, and not to miss thin triangles. [zeo_voronoi2d]

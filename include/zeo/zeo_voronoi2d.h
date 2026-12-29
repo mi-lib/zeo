@@ -63,21 +63,12 @@ __END_DECLS
 
 /* 2D Voronoi diagram */
 
-/*! \struct zVoronoi2DLoopData
- * \brief 2D Voronoi node class vor Voronoi diagram.
- */
-ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zVoronoi2DLoopData ){
-  zVec2D node;    /*!< node */
-  zDelaunayTri2D *t[2]; /*!< pointers to triangles from the node to the next */
-};
-ZEDA_DEF_LIST_CLASS( zVoronoi2DLoop, zVoronoi2DLoopCell, zVoronoi2DLoopData );
-
 /*! \struct zVoronoi2DData
  * \brief 2D Voronoi cell class.
  */
 ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zVoronoi2DData ){
-  zVec2D *seed;
-  zVoronoi2DLoop loop;
+  zVec2D *seed;    /*!< seed */
+  zVec2DList loop; /*!< loop of nodes */
 };
 /*! \struct zVoronoi2DList
  * \brief list of 2D Voronoi cells.
