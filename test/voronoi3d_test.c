@@ -179,9 +179,10 @@ void assert_coplanar(void)
 {
   zVec3DData data;
   zDelaunayTetra3DList tl;
+  zVoronoi3DList vl;
   zVec3D v;
   int i, k;
-  bool result = true;
+  bool result = true, result_voronoi = true;
 
   zEchoOff();
   for( k=0; k<4; k++ ){ /* empty, coincident, collinear and coplanar */
@@ -192,10 +193,124 @@ void assert_coplanar(void)
       zVec3DDataAdd( &data, &v );
     }
     if( zVec3DDataDelaunayTetrahedralize( &data, &tl ) || !zListIsEmpty( &tl ) ) result = false;
+    if( zVec3DDataVoronoiDiagram( &data, &vl ) || !zListIsEmpty( &vl ) ) result_voronoi = false;
     zVec3DDataDestroy( &data );
   }
   zEchoOn();
   zAssert( zVec3DDataDelaunayTetrahedralize (coplanar points), result );
+  zAssert( zVec3DDataVoronoiDiagram (coplanar points), result_voronoi );
+}
+
+/* check if cells of a 3D Voronoi diagram are closed and convex, have their own seeds inside, and fill the box. */
+bool check_voronoi(zVec3DData *data, zVoronoi3DList *vl)
+{
+  zVoronoi3DCell *vc;
+  zAABox3D box;
+  zPH3D *ph;
+  zVec3D *v;
+  double vol = 0, margin, d, tol;
+  int i, num = 0;
+  bool result = true;
+
+  zVec3DDataAABB( data, &box, NULL );
+  margin = 0.5 * zVec3DDist( &box.min, &box.max );
+  for( i=0; i<3; i++ ){
+    box.min.e[i] -= margin;
+    box.max.e[i] += margin;
+  }
+  tol = 1e-9 * zVec3DDist( &box.min, &box.max );
+  zListForEach( vl, vc ){
+    ph = &vc->data.cell;
+    if( !zPH3DIsClosed( ph ) || !zPH3DIsConvex( ph ) || !zPH3DPointIsInside( ph, vc->data.seed, tol ) ) result = false;
+    vol += zPH3DVolume( ph );
+    /* the seed is the closest point to all vertices */
+    for( i=0; i<zPH3DVertNum(ph); i++ ){
+      d = zVec3DDist( zPH3DVert(ph,i), vc->data.seed );
+      zVec3DDataRewind( data );
+      while( ( v = zVec3DDataFetch( data ) ) )
+        if( zVec3DDist( zPH3DVert(ph,i), v ) < d - tol ) result = false;
+    }
+  }
+  /* all distinct points have cells */
+  zVec3DDataRewind( data );
+  while( ( v = zVec3DDataFetch( data ) ) ){
+    zListForEach( vl, vc )
+      if( vc->data.seed == v ) break;
+    if( vc != zListRoot(vl) ){
+      num++;
+      continue;
+    }
+    zListForEach( vl, vc )
+      if( zVec3DMatch( vc->data.seed, v ) ) break;
+    if( vc == zListRoot(vl) ) result = false;
+  }
+  return result && num == zListSize(vl) && zIsTol( vol / zAABox3DVolume( &box ) - 1, 1e-9 );
+}
+
+void assert_voronoi3d(void)
+{
+  zVec3DData data;
+  zVoronoi3DList vl;
+  int i, type;
+  bool result[DATA_TYPE_NUM];
+
+  for( type=0; type<DATA_TYPE_NUM; type++ ){
+    result[type] = true;
+    for( i=0; i<20; i++ ){
+      data_gen( &data, type );
+      if( !zVec3DDataVoronoiDiagram( &data, &vl ) || !check_voronoi( &data, &vl ) ) result[type] = false;
+      zVoronoi3DListDestroy( &vl );
+      zVec3DDataDestroy( &data );
+    }
+  }
+  zAssert( zVec3DDataVoronoiDiagram, result[DATA_RAND] );
+  zAssert( zVec3DDataVoronoiDiagram (grid), result[DATA_GRID] );
+  zAssert( zVec3DDataVoronoiDiagram (rotated grid), result[DATA_GRID_ROTATED] );
+  zAssert( zVec3DDataVoronoiDiagram (integer coordinates), result[DATA_INTEGER] );
+  zAssert( zVec3DDataVoronoiDiagram (points on a sphere), result[DATA_SPHERE] );
+  zAssert( zVec3DDataVoronoiDiagram (duplicate points), result[DATA_DUPLICATE] );
+  zAssert( zVec3DDataVoronoiDiagram (thin set), result[DATA_THIN] );
+  zAssert( zVec3DDataVoronoiDiagram (pyramid), result[DATA_PYRAMID] );
+}
+
+/* points perturbed by noises comparable with the tolerance, and points closer to each other than it */
+void assert_voronoi3d_noise(void)
+{
+  zVec3DData data;
+  zVoronoi3DList vl;
+  zVoronoi3DCell *vc;
+  zAABox3D box;
+  zVec3D v[N], p;
+  double vol, noise, margin;
+  int i, j, k;
+  bool result = true;
+
+  for( k=0; k<100; k++ ){
+    noise = pow( 10, zRandF(-15,-10) );
+    for( i=0; i<N; i++ ){
+      if( k % 2 && i >= N/2 ) zVec3DCopy( &v[i-N/2], &v[i] );
+      else zVec3DCreatePolar( &v[i], 1, acos( zRandF(-1,1) ), zRandF(-zPI,zPI) );
+      zVec3DCreate( &p, zRandF(-noise,noise), zRandF(-noise,noise), zRandF(-noise,noise) );
+      zVec3DAddDRC( &v[i], &p );
+    }
+    zVec3DDataAssignArrayDirect( &data, v, N );
+    if( !zVec3DDataVoronoiDiagram( &data, &vl ) ) result = false;
+    vol = 0;
+    zListForEach( &vl, vc ){
+      if( !zPH3DIsClosed( &vc->data.cell ) ) result = false;
+      vol += zPH3DVolume( &vc->data.cell );
+    }
+    zVec3DDataAABB( &data, &box, NULL );
+    margin = 0.5 * zVec3DDist( &box.min, &box.max );
+    for( j=0; j<3; j++ ){
+      box.min.e[j] -= margin;
+      box.max.e[j] += margin;
+    }
+    if( !zIsTol( vol / zAABox3DVolume( &box ) - 1, 1e-9 ) ) result = false;
+    zVoronoi3DListDestroy( &vl );
+    zVec3DDataDestroy( &data );
+  }
+  zAssert( zVec3DDataVoronoiDiagram (perturbed points), result );
 }
 
 int main(int argc, char *argv[])
@@ -204,6 +319,8 @@ int main(int argc, char *argv[])
   assert_delaunay3d();
   assert_delaunay3d_tetra();
   assert_schoenhardt();
+  assert_voronoi3d();
+  assert_voronoi3d_noise();
   assert_coplanar();
   return 0;
 }

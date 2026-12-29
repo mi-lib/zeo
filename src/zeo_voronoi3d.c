@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 #include <zeo/zeo_voronoi3d.h>
+#include <zeo/zeo_bv3d_aabb.h>
 
 /* *** 3D Delaunay tetrahedralization *** */
 
@@ -320,4 +321,459 @@ bool zVec3DDataDelaunayTetrahedralize(zVec3DData *data, zDelaunayTetra3DList *tl
   if( !_zDelaunay3DTetrahedralize( tl, data, &inf ) ) return false;
   _zDelaunay3DPurgeOuter( tl, &inf );
   return true;
+}
+
+/* *** 3D Voronoi diagram *** */
+
+/* destroy a list of 3D Voronoi cells */
+void zVoronoi3DListDestroy(zVoronoi3DList *vl)
+{
+  zVoronoi3DCell *vc;
+
+  while( !zListIsEmpty( vl ) ){
+    zListDeleteHead( vl, &vc );
+    zPH3DDestroy( &vc->data.cell );
+    zFree( vc );
+  }
+}
+
+/* add a new 3D Voronoi cell to a list */
+static zVoronoi3DCell *_zVoronoi3DListAdd(zVoronoi3DList *vl, zVec3D *seed)
+{
+  zVoronoi3DCell *vc;
+
+  if( !( vc = zAlloc( zVoronoi3DCell, 1 ) ) ){
+    ZALLOCERROR();
+    return NULL;
+  }
+  vc->data.seed = seed;
+  zPH3DInit( &vc->data.cell );
+  zListInsertHead( vl, vc );
+  return vc;
+}
+
+/* A 3D Voronoi cell is formed by cutting a box by the bisectors between the seed and the points
+ * connected with it in the Delaunay tetrahedralization. The circumcenters of the tetrahedra are not used,
+ * since they are inaccurate for thin tetrahedra. */
+
+/* node of a 3D Voronoi cell */
+typedef struct{
+  zVec3D pos;   /* position with respect to the seed */
+  double d;     /* signed distance from the bisector (positive if the node is cut off) */
+  int end[2];   /* both ends of the edge on which the node is created */
+  int next;     /* next node on the section */
+  int id;       /* identifier after the renumbering */
+} _zVoronoi3DNode;
+
+/* working memory to form a 3D Voronoi cell. The faces are loops of identifiers of nodes, which are
+ * counterclockwise from the outside and stored in series. */
+typedef struct{
+  _zVoronoi3DNode *node; /* nodes */
+  int node_num, node_capacity;
+  int *loop[2];          /* loops of all faces (the present and the next) */
+  int loop_capacity;
+  int *tail[2];          /* tails of loops of faces (the present and the next) */
+  int face_num, face_capacity;
+  zVec3D **neighbor;     /* points already used to cut the cell */
+  int neighbor_num, neighbor_capacity;
+} _zVoronoi3DWS;
+
+/* result of a cut of a 3D Voronoi cell */
+typedef enum{
+  _ZVORONOI3D_ERROR,    /* failure of memory allocation */
+  _ZVORONOI3D_INVALID,  /* the section is not a simple loop, or overlaps with a face */
+  _ZVORONOI3D_VANISHED, /* no thickness remains */
+  _ZVORONOI3D_OK
+} _zVoronoi3DResult;
+
+/* initialize working memory to form a 3D Voronoi cell. */
+static void _zVoronoi3DWSInit(_zVoronoi3DWS *ws)
+{
+  ws->node = NULL;
+  ws->loop[0] = ws->loop[1] = ws->tail[0] = ws->tail[1] = NULL;
+  ws->neighbor = NULL;
+  ws->node_num = ws->face_num = ws->neighbor_num = 0;
+  ws->node_capacity = ws->loop_capacity = ws->face_capacity = ws->neighbor_capacity = 0;
+}
+
+/* free working memory to form a 3D Voronoi cell. */
+static void _zVoronoi3DWSFree(_zVoronoi3DWS *ws)
+{
+  free( ws->node );
+  free( ws->loop[0] );
+  free( ws->loop[1] );
+  free( ws->tail[0] );
+  free( ws->tail[1] );
+  free( ws->neighbor );
+}
+
+/* expand a buffer in working memory to form a 3D Voronoi cell. */
+static void *_zVoronoi3DWSExpand(void *buf, size_t size, int capacity)
+{
+  void *newbuf;
+
+  if( !( newbuf = realloc( buf, size * capacity ) ) ) ZALLOCERROR();
+  return newbuf;
+}
+
+/* reserve working memory to form a 3D Voronoi cell. */
+static bool _zVoronoi3DWSReserve(_zVoronoi3DWS *ws, int node_num, int loop_size, int face_num)
+{
+  void *buf;
+  int i, capacity;
+
+  if( node_num > ws->node_capacity ){
+    capacity = 2 * node_num;
+    if( !( buf = _zVoronoi3DWSExpand( ws->node, sizeof(_zVoronoi3DNode), capacity ) ) ) return false;
+    ws->node = (_zVoronoi3DNode *)buf;
+    ws->node_capacity = capacity;
+  }
+  if( loop_size > ws->loop_capacity ){
+    capacity = 2 * loop_size;
+    for( i=0; i<2; i++ ){
+      if( !( buf = _zVoronoi3DWSExpand( ws->loop[i], sizeof(int), capacity ) ) ) return false;
+      ws->loop[i] = (int *)buf;
+    }
+    ws->loop_capacity = capacity;
+  }
+  if( face_num > ws->face_capacity ){
+    capacity = 2 * face_num;
+    for( i=0; i<2; i++ ){
+      if( !( buf = _zVoronoi3DWSExpand( ws->tail[i], sizeof(int), capacity ) ) ) return false;
+      ws->tail[i] = (int *)buf;
+    }
+    ws->face_capacity = capacity;
+  }
+  return true;
+}
+
+/* initialize a 3D Voronoi cell as a box. */
+static bool _zVoronoi3DWSSetBox(_zVoronoi3DWS *ws, const zAABox3D *box, const zVec3D *seed)
+{
+  static const int face[6][4] = {
+    { 0, 2, 3, 1 }, { 4, 5, 7, 6 }, { 0, 1, 5, 4 }, { 2, 6, 7, 3 }, { 0, 4, 6, 2 }, { 1, 3, 7, 5 } };
+  int i, j;
+
+  if( !_zVoronoi3DWSReserve( ws, 8, 24, 6 ) ) return false;
+  for( i=0; i<8; i++ )
+    zVec3DCreate( &ws->node[i].pos,
+      ( i & 1 ? box->max.c.x : box->min.c.x ) - seed->c.x,
+      ( i & 2 ? box->max.c.y : box->min.c.y ) - seed->c.y,
+      ( i & 4 ? box->max.c.z : box->min.c.z ) - seed->c.z );
+  for( i=0; i<6; i++ ){
+    for( j=0; j<4; j++ )
+      ws->loop[0][4*i+j] = face[i][j];
+    ws->tail[0][i] = 4 * ( i + 1 );
+  }
+  ws->node_num = 8;
+  ws->face_num = 6;
+  ws->neighbor_num = 0;
+  return true;
+}
+
+/* find a node of a 3D Voronoi cell on the section of an edge from a remaining node i to a node j to be
+ * cut off. num is the number of nodes before the cut. */
+static int _zVoronoi3DWSFindSection(_zVoronoi3DWS *ws, int i, int j, int num)
+{
+  _zVoronoi3DNode *ni, *nj, *node;
+  zVec3D e;
+  int k;
+
+  ni = &ws->node[i];
+  nj = &ws->node[j];
+  if( ni->d == 0 ) return i;
+  for( k=num; k<ws->node_num; k++ ) /* already created by the adjacent face */
+    if( ws->node[k].end[0] == i && ws->node[k].end[1] == j ) return k;
+  node = &ws->node[ws->node_num];
+  _zVec3DSub( &nj->pos, &ni->pos, &e );
+  zVec3DCat( &ni->pos, ni->d / ( ni->d - nj->d ), &e, &node->pos );
+  node->d = 0;
+  node->end[0] = i;
+  node->end[1] = j;
+  node->next = node->id = -1;
+  return ws->node_num++;
+}
+
+/* renumber nodes of a 3D Voronoi cell, and discard those not used. */
+static void _zVoronoi3DWSRenumber(_zVoronoi3DWS *ws)
+{
+  int i, num, size;
+
+  size = ws->tail[0][ws->face_num-1];
+  for( i=0; i<size; i++ )
+    ws->node[ws->loop[0][i]].id = 0;
+  for( num=0, i=0; i<ws->node_num; i++ )
+    if( ws->node[i].id == 0 ){
+      ws->node[i].id = num;
+      _zVec3DCopy( &ws->node[i].pos, &ws->node[num].pos );
+      num++;
+    }
+  for( i=0; i<size; i++ )
+    ws->loop[0][i] = ws->node[ws->loop[0][i]].id;
+  ws->node_num = num;
+}
+
+/* mark nodes of a 3D Voronoi cell connected with the i-th node on the same side of the bisector. */
+static void _zVoronoi3DWSMark(_zVoronoi3DWS *ws, int i)
+{
+  _zVoronoi3DNode *n0, *n1;
+  int j, k, head;
+  bool is_marked;
+
+  for( j=0; j<ws->node_num; j++ )
+    ws->node[j].id = -1;
+  ws->node[i].id = 0;
+  do{
+    is_marked = false;
+    for( head=0, j=0; j<ws->face_num; head=ws->tail[0][j++] )
+      for( k=head; k<ws->tail[0][j]; k++ ){
+        n0 = &ws->node[ws->loop[0][k]];
+        n1 = &ws->node[ws->loop[0][k+1<ws->tail[0][j]?k+1:head]];
+        if( ( n0->d > 0 ) == ( n1->d > 0 ) && n0->id != n1->id ){
+          n0->id = n1->id = 0;
+          is_marked = true;
+        }
+      }
+  } while( is_marked );
+}
+
+/* separate nodes of a 3D Voronoi cell into two connected groups, one to remain and the other to be cut
+ * off, so that the section is a simple loop. Only nodes about tol from the bisector move to the other
+ * group, since the cell is convex except for errors. No nodes are regarded as on the bisector. */
+static void _zVoronoi3DWSSeparate(_zVoronoi3DWS *ws, double tol)
+{
+  int i, imin = 0, imax = 0;
+
+  for( i=0; i<ws->node_num; i++ ){
+    if( ws->node[i].d == 0 ) ws->node[i].d = -tol;
+    if( ws->node[i].d < ws->node[imin].d ) imin = i;
+    if( ws->node[i].d > ws->node[imax].d ) imax = i;
+  }
+  _zVoronoi3DWSMark( ws, imax );
+  for( i=0; i<ws->node_num; i++ )
+    if( ws->node[i].d > 0 && ws->node[i].id < 0 ) ws->node[i].d = -tol;
+  _zVoronoi3DWSMark( ws, imin );
+  for( i=0; i<ws->node_num; i++ )
+    if( ws->node[i].d <= 0 && ws->node[i].id < 0 ) ws->node[i].d = tol;
+}
+
+/* cut faces of a 3D Voronoi cell by the bisector, and add the section to them. */
+static _zVoronoi3DResult _zVoronoi3DWSCutFace(_zVoronoi3DWS *ws)
+{
+  int i, j, k, n0, n1, head, num, size = 0, size0, face_num = 0, section_num = 0, in, out, crossing, start = -1;
+  bool is_on;
+
+  num = ws->node_num;
+  for( i=0; i<num; i++ )
+    ws->node[i].next = ws->node[i].id = -1;
+  /* each face gets at most two new nodes, and the section has at most one node per face. */
+  if( !_zVoronoi3DWSReserve( ws, num + 2*ws->face_num, ws->tail[0][ws->face_num-1] + 3*ws->face_num, ws->face_num + 1 ) )
+    return _ZVORONOI3D_ERROR;
+  for( head=0, i=0; i<ws->face_num; head=ws->tail[0][i++] ){
+    size0 = size;
+    in = out = -1;
+    crossing = 0;
+    is_on = true;
+    for( j=head; j<ws->tail[0][i]; j++ ){
+      n0 = ws->loop[0][j];
+      n1 = ws->loop[0][j+1<ws->tail[0][i]?j+1:head];
+      if( ws->node[n0].d <= 0 ){
+        ws->loop[1][size++] = n0;
+        if( ws->node[n0].d < 0 ) is_on = false;
+        if( ws->node[n1].d > 0 ){ /* going out */
+          if( ++crossing > 1 ) goto INVALID;
+          if( ( out = _zVoronoi3DWSFindSection( ws, n0, n1, num ) ) != n0 ) ws->loop[1][size++] = out;
+        }
+      } else
+      if( ws->node[n1].d <= 0 ){ /* coming in */
+        if( ( in = _zVoronoi3DWSFindSection( ws, n1, n0, num ) ) != n1 ) ws->loop[1][size++] = in;
+      }
+    }
+    if( in != out ){ /* the section runs oppositely to the face */
+      ws->node[start=in].next = out;
+      section_num++;
+    }
+    if( size - size0 >= 3 ){
+      if( is_on ) goto INVALID; /* would overlap with the section */
+      ws->tail[1][face_num++] = size;
+    } else
+      size = size0;
+  }
+  if( section_num < 2 ) goto INVALID;
+  for( k=start, i=0; i<section_num; i++ ){
+    if( k < 0 || ( i > 0 && k == start ) ) goto INVALID;
+    ws->loop[1][size++] = k;
+    k = ws->node[k].next;
+  }
+  if( k != start ) goto INVALID;
+  if( section_num >= 3 ) /* otherwise, the section is an edge shared by two faces */
+    ws->tail[1][face_num++] = size;
+  ws->face_num = face_num;
+  zSwap( int*, ws->loop[0], ws->loop[1] );
+  zSwap( int*, ws->tail[0], ws->tail[1] );
+  _zVoronoi3DWSRenumber( ws );
+  return _ZVORONOI3D_OK;
+
+ INVALID:
+  ws->node_num = num;
+  return _ZVORONOI3D_INVALID;
+}
+
+/* cut a 3D Voronoi cell by the bisector between the seed and a point p. Nodes within tol from the bisector
+ * are regarded as on it. */
+static _zVoronoi3DResult _zVoronoi3DWSCut(_zVoronoi3DWS *ws, const zVec3D *seed, const zVec3D *p, double tol)
+{
+  _zVoronoi3DResult result;
+  zVec3D n;
+  double h;
+  int i;
+  bool is_cut = false, is_left = false;
+
+  _zVec3DSub( p, seed, &n );
+  h = 0.5 * zVec3DNormalizeNCDRC( &n ); /* the points might be closer than zTOL. */
+  for( i=0; i<ws->node_num; i++ ){
+    ws->node[i].d = _zVec3DInnerProd( &ws->node[i].pos, &n ) - h;
+    if( zIsTol( ws->node[i].d, tol ) ) ws->node[i].d = 0;
+    if( ws->node[i].d > 0 ) is_cut = true;
+    if( ws->node[i].d < 0 ) is_left = true;
+  }
+  if( !is_cut ) return _ZVORONOI3D_OK;
+  if( !is_left ) return _ZVORONOI3D_VANISHED;
+  if( ( result = _zVoronoi3DWSCutFace( ws ) ) != _ZVORONOI3D_INVALID ) return result;
+  _zVoronoi3DWSSeparate( ws, tol );
+  return _zVoronoi3DWSCutFace( ws );
+}
+
+/* cut a 3D Voronoi cell by the bisector between the seed and a point unless the point is already used. */
+static _zVoronoi3DResult _zVoronoi3DWSCutOnce(_zVoronoi3DWS *ws, const zVec3D *seed, zVec3D *p, double tol)
+{
+  void *buf;
+  int i, capacity;
+
+  for( i=0; i<ws->neighbor_num; i++ )
+    if( ws->neighbor[i] == p ) return _ZVORONOI3D_OK;
+  if( ws->neighbor_num == ws->neighbor_capacity ){
+    capacity = 2 * ws->neighbor_capacity + 16;
+    if( !( buf = _zVoronoi3DWSExpand( ws->neighbor, sizeof(zVec3D*), capacity ) ) ) return _ZVORONOI3D_ERROR;
+    ws->neighbor = (zVec3D **)buf;
+    ws->neighbor_capacity = capacity;
+  }
+  ws->neighbor[ws->neighbor_num++] = p;
+  return _zVoronoi3DWSCut( ws, seed, p, tol );
+}
+
+/* form a 3D Voronoi cell by visiting tetrahedra around the seed from a tetrahedron t. id is the
+ * identifier of the seed, which has to be negative to be distinguished from those for the Delaunay
+ * tetrahedralization. */
+static _zVoronoi3DResult _zVoronoi3DWSFindCell(_zVoronoi3DWS *ws, const zVec3D *seed, zDelaunayTetra3D *t, const zVec3D *inf, const zAABox3D *box, double tol, int id)
+{
+  _zDelaunay3DCell *tc, *tail, *ac;
+  zVec3D *v;
+  _zVoronoi3DResult result;
+  int i;
+
+  if( !_zVoronoi3DWSSetBox( ws, box, seed ) ) return _ZVORONOI3D_ERROR;
+  tc = tail = _zDelaunay3DTetraCell( t );
+  tc->id = id;
+  tc->next = NULL;
+  for( ; tc; tc=tc->next ){
+    t = &tc->cell.data;
+    for( i=0; i<4; i++ ){
+      if( ( v = zTetra3DVert(&t->t,i) ) == seed ) continue;
+      if( v != inf && ( result = _zVoronoi3DWSCutOnce( ws, seed, v, tol ) ) != _ZVORONOI3D_OK ) return result;
+      ac = _zDelaunay3DTetraCell( t->adj[i] ); /* shares the seed */
+      if( ac->id == id ) continue;
+      ac->id = id;
+      ac->next = NULL;
+      tail = tail->next = ac;
+    }
+  }
+  return _ZVORONOI3D_OK;
+}
+
+/* convert a 3D Voronoi cell to a polyhedron. */
+static bool _zVoronoi3DWSToPH(const _zVoronoi3DWS *ws, const zVec3D *seed, zPH3D *ph)
+{
+  const int *loop;
+  int i, j, head, k = 0;
+
+  if( !zPH3DAlloc( ph, ws->node_num, ws->tail[0][ws->face_num-1] - 2 * ws->face_num ) ) return false;
+  for( i=0; i<ws->node_num; i++ )
+    zVec3DAdd( seed, &ws->node[i].pos, zPH3DVert(ph,i) );
+  for( head=0, i=0; i<ws->face_num; head=ws->tail[0][i++] ){
+    loop = &ws->loop[0][head];
+    for( j=2; j<ws->tail[0][i]-head; j++ )
+      zTri3DCreate( zPH3DFace(ph,k++), zPH3DVert(ph,loop[0]), zPH3DVert(ph,loop[j-1]), zPH3DVert(ph,loop[j]) );
+  }
+  return true;
+}
+
+/* convert a list of 3D Delaunay tetrahedra with outer tetrahedra to a list of 3D Voronoi cells */
+static bool _zVoronoi3DListFromDelaunayTetra3DList(zVoronoi3DList *vl, zVec3DData *data, zDelaunayTetra3DList *tl, const zVec3D *inf)
+{
+  _zVoronoi3DWS ws;
+  _zVoronoi3DResult result;
+  zVec3D *v;
+  zVoronoi3DCell *vc;
+  zDelaunayTetra3D *t;
+  zAABox3D box;
+  double margin, tol;
+  int i, id = 0;
+  bool ret = false;
+
+  zVec3DDataAABB( data, &box, NULL );
+  margin = 0.5 * zVec3DDist( &box.min, &box.max );
+  for( i=0; i<3; i++ ){
+    box.min.e[i] -= margin;
+    box.max.e[i] += margin;
+  }
+  tol = zTOL * zVec3DDist( &box.min, &box.max );
+  _zVoronoi3DWSInit( &ws );
+  zVec3DDataRewind( data );
+  while( ( v = zVec3DDataFetch( data ) ) ){
+    t = _zDelaunayTetra3DListFind( tl, v, inf );
+    if( _zDelaunayTetra3DFindVert( t, v ) < 0 ) continue; /* coincides with another point */
+    if( ( result = _zVoronoi3DWSFindCell( &ws, v, t, inf, &box, tol, --id ) ) == _ZVORONOI3D_VANISHED ) continue;
+    if( result != _ZVORONOI3D_OK ) goto TERMINATE;
+    if( !( vc = _zVoronoi3DListAdd( vl, v ) ) ) goto TERMINATE;
+    if( !_zVoronoi3DWSToPH( &ws, v, &vc->data.cell ) ) goto TERMINATE;
+  }
+  ret = true;
+ TERMINATE:
+  _zVoronoi3DWSFree( &ws );
+  return ret;
+}
+
+/* print out edges of the faces of 3D Voronoi cells to the current position of a file (for debug) */
+void zVoronoi3DListFPrint(FILE *fp, const zVoronoi3DList *vl)
+{
+  zVoronoi3DCell *vc;
+  const zTri3D *face;
+  int i, j;
+
+  zListForEach( vl, vc )
+    for( i=0; i<zPH3DFaceNum(&vc->data.cell); i++ ){
+      face = zPH3DFace(&vc->data.cell,i);
+      for( j=0; j<=3; j++ )
+        zVec3DValueNLFPrint( fp, zTri3DVert(face,j%3) );
+      fprintf( fp, "\n" );
+    }
+}
+
+/* 3D Voronoi diagram */
+bool zVec3DDataVoronoiDiagram(zVec3DData *data, zVoronoi3DList *vl)
+{
+  zVec3D inf; /* only the pointer is used */
+  zDelaunayTetra3DList tl;
+  bool ret;
+
+  zListInit( vl );
+  zVec3DCreate( &inf, 0, 0, 0 );
+  if( !_zDelaunay3DTetrahedralize( &tl, data, &inf ) ) return false;
+  if( !( ret = _zVoronoi3DListFromDelaunayTetra3DList( vl, data, &tl, &inf ) ) ){
+    ZRUNERROR( ZEO_ERR_VORONOI_CONV );
+    zVoronoi3DListDestroy( vl );
+  }
+  zDelaunayTetra3DListDestroy( &tl );
+  return ret;
 }

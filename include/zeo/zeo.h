@@ -17,7 +17,7 @@
  - trianglation of non-convex
  - bounding volume (AABB, OBB, bounding ball, convex-hull)
  - 2D Delaunay triangulation and Voronoi diagram
- - 3D Delaunay tetrahedralization
+ - 3D Delaunay tetrahedralization and Voronoi diagram
  - collision checking (GJK, Muller-Preparata)
  - B-Rep (boundary representation) and boolean operations
  - elevation map

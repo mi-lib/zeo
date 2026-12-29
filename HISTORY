@@ -1,3 +1,5 @@
+2026.12.29. Added tests of 3D Voronoi diagram to voronoi3d_test and cpp_vec3d_data_test. [test]
+2026.12.29. Added zVoronoi3DData, zVoronoi3DList, zVoronoi3DListDestroy, zVoronoi3DListFPrint and zVec3DDataVoronoiDiagram. [zeo_voronoi3d]
 2026.12.29. Added voronoi3d_test, and added a test of 3D Delaunay tetrahedralization to cpp_vec3d_data_test. [test]
 2026.12.29. Added zDelaunayTetra3D, zDelaunayTetra3DList and zVec3DDataDelaunayTetrahedralize. [zeo_voronoi3d]
 2026.12.29. Added tests of zVec3DInSphere3D to orient_test. [test]

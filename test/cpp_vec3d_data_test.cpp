@@ -398,6 +398,24 @@ void assert_vec3ddata_delaunay(void)
   zAssert( C++::zeo::delaunayTetrahedralize, result );
 }
 
+void assert_vec3ddata_voronoi(void)
+{
+  zVec3DData data;
+  zVoronoi3DList vl;
+  zVoronoi3DCell *vc;
+  bool result = true;
+
+  data_gen_rand( data, N );
+  for( int i=0; i<2; i++ ){ /* the output is reused */
+    if( !zeo::voronoiDiagram( &data, &vl ) || zListSize( &vl ) != zVec3DDataSize( &data ) ) result = false;
+    zListForEach( &vl, vc )
+      if( !vc->data.cell.isConvex() || !vc->data.cell.pointIsInside( vc->data.seed ) ) result = false;
+  }
+  zVoronoi3DList vl2( std::move( vl ) );
+  if( !vl.isEmpty() || vl2.isEmpty() || vl2.moveto( vl ) != &vl || vl.isEmpty() ) result = false;
+  zAssert( C++::zeo::voronoiDiagram (3D), result );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
@@ -417,6 +435,7 @@ int main(int argc, char *argv[])
   assert_vec3ddata_stat();
   assert_vec3ddata_bv();
   assert_vec3ddata_delaunay();
+  assert_vec3ddata_voronoi();
   assert_vec3ddata_registration();
   assert_vec3ddata_pcd();
   return 0;
