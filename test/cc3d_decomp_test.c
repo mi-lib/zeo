@@ -203,6 +203,29 @@ void assert_convex_decomp_ring(void)
   zAssert( zPH3DConvexDecomp (ring), result );
 }
 
+/* tori must be divided radially into as many parts as the segments. */
+void assert_convex_decomp_torus(void)
+{
+  const int size[][2] = { { 12, 12 }, { 8, 7 }, { 16, 32 } };
+  zVec3D loop[16], center = _vec3D_( 0, 0, 0 ), axis = _vec3D_( 0, 0, 1 );
+  zPH3D ph;
+  double angle;
+  int i, j;
+  bool result = true;
+
+  for( i=0; i<3; i++ ){
+    for( j=0; j<size[i][0]; j++ ){
+      angle = zPIx2 * j / size[i][0];
+      zVec3DCreate( &loop[j], 3 + cos(angle), 0, sin(angle) );
+    }
+    zPH3DCreateTorus( &ph, loop, size[i][0], size[i][1], &center, &axis );
+    xform_rand( &ph );
+    if( decomp( &ph ) != size[i][1] ) result = false;
+    zPH3DDestroy( &ph );
+  }
+  zAssert( zPH3DConvexDecomp (torus), result );
+}
+
 /* create a bowl, all planes of the rim of which meet at a point. */
 void create_bowl(zPH3D *ph)
 {
@@ -376,6 +399,7 @@ int main(void)
   zRandInit();
   assert_convex_decomp_boxes();
   assert_convex_decomp_ring();
+  assert_convex_decomp_torus();
   assert_cc3d_bowl();
   assert_convex_decomp_approx();
   assert_convex_decomp_schoenhardt();

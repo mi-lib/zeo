@@ -881,10 +881,36 @@ void assert_ph3d_merge_vert(void)
   zAssert( zPH3DMergeVertDRC, result_drc );
 }
 
+/* normal vectors of all faces of a torus must be consistent with the vertices. */
+void assert_ph3d_create_torus(void)
+{
+  zVec3D loop[16], center, axis;
+  zPH3D torus;
+  zTri3D tri;
+  int i;
+  bool result;
+
+  for( i=0; i<8; i++ ){ /* a bowl */
+    zVec3DCreate( &loop[i], cos(zPI_2*(i+0.5)/8), 0, -sin(zPI_2*(i+0.5)/8) );
+    zVec3DMul( &loop[i], 0.9, &loop[15-i] );
+  }
+  zVec3DZero( &center );
+  zVec3DCreate( &axis, 0, 0, 1 );
+  zPH3DCreateTorus( &torus, loop, 16, 24, &center, &axis );
+  result = zPH3DIsClosed( &torus ) && zPH3DVolume( &torus ) > 0;
+  for( i=0; i<zPH3DFaceNum(&torus); i++ ){
+    zTri3DCreate( &tri, zPH3DFaceVert(&torus,i,0), zPH3DFaceVert(&torus,i,1), zPH3DFaceVert(&torus,i,2) );
+    if( !zVec3DEqual( zTri3DNorm(&tri), zPH3DFaceNorm(&torus,i) ) ) result = false;
+  }
+  zPH3DDestroy( &torus );
+  zAssert( zPH3DCreateTorus, result );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
   assert_ph3d_create_prism_pyramid();
+  assert_ph3d_create_torus();
   assert_ph3d_closestpoint();
   assert_ph3d_closest_nonconvex();
   assert_ph3d_closest_degenerate();

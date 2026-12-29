@@ -1,3 +1,6 @@
+2026.12.29. Added tests of zPH3DCreateTorus to ph3d_test, and of convex decomposition of tori to cc3d_decomp_test. [test]
+2026.12.29. Debugged zPH3DCreateTorus to compute normal vectors of faces after all vertices are created. [zeo_ph3d]
+2026.12.29. Added _zPH3DDecompRemain and modified _zPH3DDecompCandAdd to prefer planes that leave fewer reflex edges. [zeo_cc3d]
 2026.12.29. Added a test of zVec3DDataConvexHullSimplify for almost identical points to convexhull3d_test. [test]
 2026.12.29. Added tests of approximate decomposition to cc3d_decomp_test and cpp_cc3d_test, and a test of zCC3DFromPH3D for bowls to cc3d_decomp_test. [test]
 2026.12.29. Debugged _zTri3DProjIsInside not to warn for a triangle with a very short edge. [zeo_elem3d]

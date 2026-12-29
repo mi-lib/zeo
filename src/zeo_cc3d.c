@@ -2484,8 +2484,10 @@ bool zCC3DCheck(zCC3D *cc)
  *
  * The planes are chosen among the extensions of the two faces adjacent to a reflex edge and the
  * bisector of them, all of which resolve the edge (B. Chazelle, 1984). The best one is that which
- * minimizes the sum of the volumes of the convex hulls of the resultant parts. It is evaluated without
- * actually cutting cells. Since the number of the planes is finite and a plane does not cross the parts
+ * minimizes the sum of the volumes of the convex hulls of the resultant parts and a penalty proportional
+ * to the number of reflex edges left after the cut. The latter is necessary to prefer a plane that resolves
+ * many edges at once, for example, the radial planes of a torus. They are evaluated without actually
+ * cutting cells. Since the number of the planes is finite and a plane does not cross the parts
  * already divided by it, the division terminates. If no plane divides a non-convex part, for example,
  * due to an edge shared by more than two faces, it is separated into cells.
  *
@@ -2529,6 +2531,9 @@ bool zCC3DCheck(zCC3D *cc)
  * the volume of the convex hull. */
 #define _ZEO_PH3D_DECOMP_PENALTY_WEIGHT 0.1
 
+/* weight of the penalty for reflex edges left after a cut with respect to the volume of the convex hull. */
+#define _ZEO_PH3D_DECOMP_REMAIN_WEIGHT 0.3
+
 /* gain of the ratio of reflex edges resolved by a plane. A plane that resolves the inverse of it of all the
  * edges in length is not penalized. */
 #define _ZEO_PH3D_DECOMP_RESOLVE_GAIN 2
@@ -2545,7 +2550,7 @@ typedef struct{
   zVec3D norm;   /* normal vector */
   double d;      /* signed distance from the center of the polyhedron along the normal vector */
   double weight; /* weighted sum of the lengths of reflex edges resolved by the plane in the current part */
-  double cost;   /* sum of the volumes of the convex hulls after the cut */
+  double cost;   /* sum of the volumes of the convex hulls after the cut and the penalties */
 } _zPH3DDecompPlane;
 
 /* a reflex edge */
@@ -3341,14 +3346,39 @@ static double _zPH3DDecompPenalty(_zPH3DDecompWS *ws, const _zPH3DDecompPlane *p
   return _ZEO_PH3D_DECOMP_PENALTY_WEIGHT * hullvol * ( 1 - resolve );
 }
 
+/* ratio of the number of reflex edges of a part left after a cut by a plane to that before the cut, where
+ * an edge across the plane is counted twice, since it is left on both sides. */
+static double _zPH3DDecompRemain(_zPH3DDecompWS *ws, const _zPH3DDecompPart *part, int id)
+{
+  const _zPH3DDecompPlane *plane;
+  const _zPH3DDecompEdge *edge;
+  zVec3D d;
+  double s[2];
+  int i, k, num = 0;
+
+  if( zArraySize(&part->edge) == 0 ) return 0;
+  plane = zArrayElemNC( &ws->plane, id );
+  for( i=0; i<zArraySize(&part->edge); i++ ){
+    edge = zArrayElemNC( &ws->edge, zIndexElemNC(&part->edge,i) );
+    if( edge->plane[0] == id || edge->plane[1] == id || edge->plane[2] == id ) continue; /* resolved */
+    for( k=0; k<2; k++ ){
+      zVec3DSub( &edge->v[k], &plane->p, &d );
+      s[k] = zVec3DInnerProd( &plane->norm, &d );
+    }
+    num += zMin( s[0], s[1] ) < -ws->cc.tol && zMax( s[0], s[1] ) > ws->cc.tol ? 2 : 1;
+  }
+  return (double)num / zArraySize(&part->edge);
+}
+
 /* evaluate a plane, and add it to the candidates if it crosses the current part. */
-static bool _zPH3DDecompCandAdd(_zPH3DDecompWS *ws, int id, double resolve, double hullvol, double *best)
+static bool _zPH3DDecompCandAdd(_zPH3DDecompWS *ws, const _zPH3DDecompPart *part, int id, double resolve, double hullvol, double *best)
 {
   _zPH3DDecompPlane *plane;
   double penalty;
 
   plane = zArrayElemNC( &ws->plane, id );
-  penalty = _zPH3DDecompPenalty( ws, plane, resolve, hullvol );
+  penalty = _zPH3DDecompPenalty( ws, plane, resolve, hullvol )
+          + _ZEO_PH3D_DECOMP_REMAIN_WEIGHT * hullvol * _zPH3DDecompRemain( ws, part, id );
   if( ( plane->cost = _zPH3DDecompEvalCut( ws, plane, *best - penalty ) ) < 0 ) return false;
   if( plane->cost == HUGE_VAL ) return true;
   plane->cost += penalty;
@@ -3368,7 +3398,7 @@ static void _zPH3DDecompMeshAABB(_zPH3DDecompWS *ws, zAABox3D *box)
 }
 
 /* add planes perpendicular to the axes at regular intervals to the candidates. */
-static bool _zPH3DDecompCandAxis(_zPH3DDecompWS *ws, const zAABox3D *box, double hullvol, double *best)
+static bool _zPH3DDecompCandAxis(_zPH3DDecompWS *ws, const _zPH3DDecompPart *part, const zAABox3D *box, double hullvol, double *best)
 {
   zVec3D p, norm;
   int i, k;
@@ -3380,7 +3410,7 @@ static bool _zPH3DDecompCandAxis(_zPH3DDecompWS *ws, const zAABox3D *box, double
       zVec3DCopy( &box->min, &p );
       p.e[k] += ( box->max.e[k] - box->min.e[k] ) * i / ( _ZEO_PH3D_DECOMP_AXIS_NUM + 1 );
       if( !_zPH3DDecompAddPlane( ws, &p, &norm ) ||
-          !_zPH3DDecompCandAdd( ws, zArraySize(&ws->plane)-1, 0, hullvol, best ) ) return false;
+          !_zPH3DDecompCandAdd( ws, part, zArraySize(&ws->plane)-1, 0, hullvol, best ) ) return false;
     }
   }
   return true;
@@ -3429,7 +3459,7 @@ static bool _zPH3DDecompCandEdge(_zPH3DDecompWS *ws, _zPH3DDecompPart *part, con
   qsort( order, n, sizeof(_zPH3DDecompPlaneOrder), _zPH3DDecompPlaneOrderCmp );
   zArraySetSize( &ws->cand, 0 );
   for( i=0; i<n && zArraySize(&ws->cand)<num; i++ )
-    if( !_zPH3DDecompCandAdd( ws, order[i].id, -order[i].d/total, hullvol, best ) ) goto TERMINATE;
+    if( !_zPH3DDecompCandAdd( ws, part, order[i].id, -order[i].d/total, hullvol, best ) ) goto TERMINATE;
   ret = true;
  TERMINATE:
   zFree( order );
@@ -3445,7 +3475,7 @@ static bool _zPH3DDecompCand(_zPH3DDecompWS *ws, _zPH3DDecompPart *part)
   _zPH3DDecompMeshAABB( ws, &box );
   hullvol = zPH3DVolume( &part->hull );
   return _zPH3DDecompCandEdge( ws, part, &box, hullvol, &best ) &&
-         ( ws->conc == 0 || _zPH3DDecompCandAxis( ws, &box, hullvol, &best ) );
+         ( ws->conc == 0 || _zPH3DDecompCandAxis( ws, part, &box, hullvol, &best ) );
 }
 
 /* ********************************************************** */

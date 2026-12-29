@@ -722,21 +722,25 @@ zPH3D *zPH3DCreateTorus(zPH3D *torus, const zVec3D loop[], int n, int div, const
   zVec3D d, a, *v;
 
   if( !zPH3DAlloc( torus, n*div, 2*n*div ) ) return NULL;
-  for( i0=n-1, i=0; i<n; i0=i++ ){
+  /* vertices */
+  for( i=0; i<n; i++ ){
     zVec3DSub( &loop[i], center, &d );
-    for( j0=div-1, j=0; j<div; j0=j++ ){
-      /* vertices */
+    for( j=0; j<div; j++ ){
       zVec3DMul( axis, zPIx2 * j / div, &a );
       zVec3DRot( &d, &a, zPH3DVert( torus, ( k = i*div+j ) ) );
       zVec3DAddDRC( zPH3DVert(torus,k), center );
-      /* faces */
+    }
+  }
+  /* faces, the normal vectors of which are computed from the vertices */
+  for( i0=n-1, i=0; i<n; i0=i++ )
+    for( j0=div-1, j=0; j<div; j0=j++ ){
       v = zPH3DVert( torus, i0*div+j0 );
+      k = i*div + j;
       zTri3DCreate( zPH3DFace(torus,2*k  ),
         zPH3DVert(torus,k), zPH3DVert(torus,i0*div+j), v );
       zTri3DCreate( zPH3DFace(torus,2*k+1),
         zPH3DVert(torus,k), v, zPH3DVert(torus,i*div+j0) );
     }
-  }
   /* facet direction correction */
   if( zPH3DVolume(torus) < 0 )
     for( i=0; i<zPH3DFaceNum(torus); i++ )
