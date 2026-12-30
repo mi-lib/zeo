@@ -121,6 +121,21 @@ void assert_tri_list(void)
   zAssert( C++::zTri3DList, result && check_list_move( list ) );
 }
 
+void assert_sphere_list(void)
+{
+  zSphere3DList list;
+  zSphere3D sphere;
+  zSphere3DListCell *cp;
+  bool result = true;
+
+  for( int i=0; i<N; i++ ){
+    sphere.create( { zRandF(-10,10), zRandF(-10,10), zRandF(-10,10) }, zRandF(0,5) );
+    if( !( cp = i % 2 ? list.add( sphere ) : list.add( &sphere ) ) || cp != zListHead(&list) ||
+        !zVec3DMatch( &cp->data.center, &sphere.center ) || cp->data.radius != sphere.radius ) result = false;
+  }
+  zAssert( C++::zSphere3DList, result && check_list_move( list ) );
+}
+
 void assert_aabox_list(void)
 {
   zAABox3DList list;
@@ -232,6 +247,7 @@ int main(int argc, char *argv[])
   assert_vec_list();
   assert_vec6d_list();
   assert_tri_list();
+  assert_sphere_list();
   assert_aabox_list();
   assert_shape_list();
   assert_voronoi_list();

@@ -114,11 +114,39 @@ void assert_dist(void)
   zAssert( zSphere3DClosest + zSphere3DSignedDistFromPoint + zSphere3DDistFromPoint, result );
 }
 
+void assert_list(void)
+{
+  zSphere3DList list;
+  zSphere3DListCell *cp;
+  zSphere3D sphere[100];
+  int i, n = 100;
+  bool result = true;
+
+  zListInit( &list );
+  for( i=0; i<n; i++ ){
+    generate_sphere_rand( &sphere[i] );
+    zSphere3DSetDiv( &sphere[i], i + 3 );
+    if( !( cp = zSphere3DListAdd( &list, &sphere[i] ) ) || cp != zListHead(&list) ) result = false;
+  }
+  if( zListSize(&list) != n ) result = false;
+  i = 0;
+  zListForEach( &list, cp ){ /* in the order of addition */
+    if( !zVec3DMatch( zSphere3DCenter(&cp->data), zSphere3DCenter(&sphere[i]) ) ||
+        zSphere3DRadius(&cp->data) != zSphere3DRadius(&sphere[i]) ||
+        zSphere3DDiv(&cp->data) != zSphere3DDiv(&sphere[i]) ) result = false;
+    i++;
+  }
+  zSphere3DListDestroy( &list );
+  if( i != n || !zListIsEmpty(&list) ) result = false;
+  zAssert( zSphere3DListAdd + zSphere3DListDestroy, result );
+}
+
 int main(void)
 {
   zRandInit();
   assert_volume_inertia();
   assert_inside();
   assert_dist();
+  assert_list();
   return EXIT_SUCCESS;
 }

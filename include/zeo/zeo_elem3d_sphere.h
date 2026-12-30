@@ -201,4 +201,44 @@ inline zMat3D *zSphere3D::baryInertiaMass(double mass, zMat3D *inertia) const { 
 inline zMat3D *zSphere3D::baryInertia(double density, zMat3D *inertia) const { return zSphere3DBaryInertia( this, density, inertia ); }
 #endif /* __cplusplus */
 
+/*! \struct zSphere3DList
+ * \brief list of 3D spheres.
+ *
+ * In C++, the destructor frees all cells of the list. A cell taken out by deleteHead(), deleteTail() or
+ * purge() has to be freed by the caller.
+ */
+#ifdef __cplusplus
+ZEDA_DEF_LIST_CLASS( _zSphere3DList, zSphere3DListCell, zSphere3D );
+struct zSphere3DList : public _zSphere3DList {
+  ZEO_LIST_DEF_CLASS_METHOD( zSphere3DList, zSphere3DListCell )
+  zSphere3DListCell *add(const zSphere3D *sphere);
+  zSphere3DListCell *add(const zSphere3D &sphere);
+};
+#else
+ZEDA_DEF_LIST_CLASS( zSphere3DList, zSphere3DListCell, zSphere3D );
+#endif /* __cplusplus */
+
+__BEGIN_DECLS
+
+/*! \brief add a 3D sphere to a list.
+ *
+ * zSphere3DListAdd() adds a copy of a 3D sphere \a sphere at the head of a list of 3D spheres \a list.
+ * \return
+ * zSphere3DListAdd() returns a pointer to the newly added cell. If it fails to allocate memory, the null
+ * pointer is returned.
+ */
+__ZEO_EXPORT zSphere3DListCell *zSphere3DListAdd(zSphere3DList *list, const zSphere3D *sphere);
+
+/*! \brief destroy a list of 3D spheres. */
+#define zSphere3DListDestroy(list) zListDestroy( zSphere3DListCell, list )
+
+__END_DECLS
+
+#ifdef __cplusplus
+inline zSphere3DList::~zSphere3DList(){ this->destroy(); }
+inline void zSphere3DList::destroy(){ zSphere3DListDestroy( this ); }
+inline zSphere3DListCell *zSphere3DList::add(const zSphere3D *sphere){ return zSphere3DListAdd( this, sphere ); }
+inline zSphere3DListCell *zSphere3DList::add(const zSphere3D &sphere){ return zSphere3DListAdd( this, &sphere ); }
+#endif /* __cplusplus */
+
 #endif /* __ZEO_ELEM3D_SPHERE_H__ */

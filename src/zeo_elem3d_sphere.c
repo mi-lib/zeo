@@ -160,3 +160,21 @@ zMat3D *zSphere3DBaryInertia(const zSphere3D *sphere, double density, zMat3D *in
 {
   return zSphere3DBaryInertiaMass( sphere, density * zSphere3DVolume( sphere ), inertia );
 }
+
+/* ********************************************************** */
+/* list of 3D spheres
+ * ********************************************************** */
+
+/* add a 3D sphere to a list. */
+zSphere3DListCell *zSphere3DListAdd(zSphere3DList *list, const zSphere3D *sphere)
+{
+  zSphere3DListCell *cell;
+
+  if( !( cell = zAlloc( zSphere3DListCell, 1 ) ) ){
+    ZALLOCERROR();
+    return NULL;
+  }
+  zSphere3DCopy( sphere, &cell->data );
+  zListInsertHead( list, cell );
+  return cell;
+}

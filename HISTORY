@@ -1,3 +1,5 @@
+2026.12.30. Added tests of zSphere3DList to sphere_test and cpp_list_test. [test]
+2026.12.30. Added zSphere3DList, zSphere3DListAdd and zSphere3DListDestroy. [zeo_elem3d_sphere]
 2026.12.30. Debugged _zShape3DPHClone and _zShape3DPHMirror to free memory if they fail. [zeo_shape3d_ph]
 2026.12.30. Reimplemented convex_decomp_test to use zMultiShape3DAddShape, zMultiShape3DFromPH3DList and zMultiShape3DAddOptic. [example]
 2026.12.30. Added tests of zMultiShape3DAddShape, zMultiShape3DMerge, zMultiShape3DAddPH3DList and zMultiShape3DFromPH3DList to multishape3d_test and cpp_shape3d_test. [test]
