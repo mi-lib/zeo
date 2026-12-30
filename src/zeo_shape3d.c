@@ -272,6 +272,42 @@ zShape3D *zShape3DToPH(zShape3D *shape)
   return NULL;
 }
 
+/* put a sphere itself into a list instead of filling it. */
+static int _zShape3DFillSphereSelf(const zSphere3D *sphere, double fillratio, zSphere3DList *list)
+{
+  if( !( fillratio > 0 && fillratio <= 1 ) ){
+    ZRUNERROR( ZEO_ERR_PH_INVALID_FILLRATIO, fillratio );
+    return 0;
+  }
+  if( !( zSphere3DRadius(sphere) > 0 ) ){
+    ZRUNERROR( ZEO_ERR_PH_NOVOLUME );
+    return 0;
+  }
+  zSphere3DListAdd( list, sphere );
+  return zListSize(list);
+}
+
+/* fill a 3D shape with spheres. */
+int zShape3DFillSphere(const zShape3D *shape, double fillratio, double tol, zSphere3DList *list)
+{
+  zPH3D ph;
+
+  zListInit( list );
+  if( _zShape3DIsEmpty( shape ) ){
+    ZRUNERROR( ZEO_ERR_SHAPE_EMPTY );
+    return 0;
+  }
+  if( shape->com == &zeo_shape3d_ph_com )
+    return zPH3DFillSphere( (const zPH3D*)shape->body, fillratio, tol, list );
+  if( shape->com == &zeo_shape3d_sphere_com )
+    return _zShape3DFillSphereSelf( (const zSphere3D*)shape->body, fillratio, list );
+  zPH3DInit( &ph );
+  if( shape->com->_toPH( shape->body, &ph ) )
+    zPH3DFillSphere( &ph, fillratio, tol, list );
+  zPH3DDestroy( &ph );
+  return zListSize(list);
+}
+
 /* convert a shape to a NURBS surface. */
 zShape3D *zShape3DToNURBS(zShape3D *shape)
 {

@@ -52,8 +52,8 @@
 #define ZEO_ERR_PH_NOTCONNECTED               "faces of a polyhedron not connected with each other"
 #define ZEO_ERR_PH_SELFINTERSECT              "polyhedron intersecting itself"
 #define ZEO_ERR_PH_TOOSMALL_ARC               "too small radius of an arc: %g"
-#define ZEO_ERR_PH_INVALID_FILLRATIO          "invalid ratio to fill a polyhedron: %g"
-#define ZEO_ERR_PH_NOVOLUME                   "polyhedron without volume to be filled"
+#define ZEO_ERR_PH_INVALID_FILLRATIO          "invalid ratio to fill a shape: %g"
+#define ZEO_ERR_PH_NOVOLUME                   "shape without volume to be filled"
 
 #define ZEO_ERR_TOOLONGNAME                   "too long name, truncated to %s"
 
@@ -193,6 +193,7 @@
 
 #define ZEO_WARN_PH_VERT_UNMATCH                   "%d: unmatched identifier of a vertex"
 #define ZEO_WARN_PH_DUPDEF                         "duplicate definition of polyhedron, ignored"
+#define ZEO_WARN_PH_NOTCLOSED                      "polyhedron not closed, the result might be inaccurate"
 #define ZEO_WARN_PH_FILLRATIO                      "polyhedron filled with %d spheres by ratio %g less than %g"
 
 #define ZEO_WARN_STL_MISSINGLOOP                   "missing the initiator of outer loop"

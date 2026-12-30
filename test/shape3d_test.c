@@ -568,6 +568,110 @@ void assert_multishape_clone(void)
   zAssert( zMultiShape3DClone (failure), result_failure );
 }
 
+/* check if spheres fill a shape by a specified ratio, and stick out of it within a depth. */
+bool check_fill_sphere(const zShape3D *shape, const zSphere3DList *list, const zVec3D *center, double range, double fillratio, double depth)
+{
+  zSphere3DListCell *cp;
+  zVec3D p;
+  int i, n = 0, filled = 0;
+
+  zListForEach( list, cp )
+    if( zShape3DSignedDistFromPoint( shape, zSphere3DCenter(&cp->data) ) + zSphere3DRadius(&cp->data) > depth ) return false;
+  for( i=0; i<10000; i++ ){
+    zVec3DCreate( &p, zRandF(-range,range), zRandF(-range,range), zRandF(-range,range) );
+    zVec3DAddDRC( &p, center );
+    if( !zShape3DPointIsInside( shape, &p, zTOL ) ) continue;
+    n++;
+    zListForEach( list, cp )
+      if( zSphere3DPointIsInside( &cp->data, &p, zTOL ) ){
+        filled++;
+        break;
+      }
+  }
+  return n > 0 && filled > fillratio * n;
+}
+
+void assert_fill_sphere(void)
+{
+  zShape3D shape[8];
+  zSphere3DList list;
+  zVec3D center, bottom, top, ax, ay, az;
+  double volume;
+  int i, n;
+  bool result = true, result_ph, result_default;
+
+  generate_frame_rand( &center, &ax, &ay, &az );
+  zVec3DCat( &center,-0.8, &az, &bottom );
+  zVec3DCat( &center, 0.8, &az, &top );
+  zShape3DBoxCreate( &shape[0], &center, &ax, &ay, &az, 1, 1.2, 1.6 );
+  zShape3DEllipsCreate( &shape[1], &center, &ax, &ay, &az, 0.6, 0.7, 1, 0 );
+  zShape3DCylCreate( &shape[2], &bottom, &top, 0.5, 0 );
+  zShape3DECylCreate( &shape[3], &bottom, &top, 0.5, 0.7, &ax, 0 );
+  zShape3DCapsuleCreate( &shape[4], &bottom, &top, 0.5, 0 );
+  zShape3DConeCreate( &shape[5], &bottom, &top, 0.7, 0 );
+  zShape3DEllipsCreate( &shape[6], &center, &ax, &ay, &az, 0.6, 0.7, 1, 0 );
+  zShape3DToNURBS( &shape[6] );
+  zShape3DBoxCreate( &shape[7], &center, &ax, &ay, &az, 1, 1.2, 1.6 );
+  zShape3DToPH( &shape[7] );
+  zEchoOff();
+  for( i=0; i<8; i++ ){
+    volume = zShape3DVolume( &shape[i] );
+    n = zShape3DFillSphere( &shape[i], 0.8, 0.1, &list );
+    /* half of the longest side of the bounding box is less than 1.5 */
+    if( n < 1 || n != zListSize(&list) || !check_fill_sphere( &shape[i], &list, &center, 1.5, 0.7, 0.15 ) ||
+        zShape3DVolume( &shape[i] ) != volume ){
+      eprintf( "failed to fill %s\n", shape[i].com->typestr );
+      result = false;
+    }
+    zSphere3DListDestroy( &list );
+  }
+  n = zShape3DFillSphere( &shape[7], 0.8, 0.1, &list );
+  zSphere3DListDestroy( &list );
+  result_ph = n == zPH3DFillSphere( zShape3DPH(&shape[7]), 0.8, 0.1, &list );
+  zSphere3DListDestroy( &list );
+  n = zShape3DFillSphereDefault( &shape[0], &list );
+  zSphere3DListDestroy( &list );
+  result_default = n == zShape3DFillSphere( &shape[0], ZEO_FILL_SPHERE_RATIO_DEFAULT, ZEO_FILL_SPHERE_TOL_DEFAULT, &list );
+  zSphere3DListDestroy( &list );
+  zEchoOn();
+  for( i=0; i<8; i++ ) zShape3DDestroy( &shape[i] );
+  zAssert( zShape3DFillSphere, result );
+  zAssert( zShape3DFillSphere (polyhedron), result_ph );
+  zAssert( zShape3DFillSphereDefault, result_default );
+}
+
+void assert_fill_sphere_special(void)
+{
+  zShape3D shape;
+  zSphere3DList list;
+  zSphere3D *sphere;
+  zVec3D center;
+  bool result_sphere, result_invalid = true;
+
+  zVec3DCreate( &center, 1, 2, 3 );
+  zShape3DSphereCreate( &shape, &center, 0.5, 12 );
+  result_sphere = zShape3DFillSphere( &shape, 0.9, 0.05, &list ) == 1 && zListSize(&list) == 1;
+  if( result_sphere ){
+    sphere = &zListHead(&list)->data;
+    result_sphere = zVec3DMatch( zSphere3DCenter(sphere), &center ) && zSphere3DRadius(sphere) == 0.5 && zSphere3DDiv(sphere) == 12;
+  }
+  zSphere3DListDestroy( &list );
+  zEchoOff();
+  if( zShape3DFillSphere( &shape, 0, 0.05, &list ) != 0 || !zListIsEmpty(&list) ) result_invalid = false;
+  if( zShape3DFillSphere( &shape, 1.1, 0.05, &list ) != 0 || !zListIsEmpty(&list) ) result_invalid = false;
+  zSphere3DSetRadius( zShape3DSphere(&shape), 0 );
+  if( zShape3DFillSphere( &shape, 0.9, 0.05, &list ) != 0 || !zListIsEmpty(&list) ) result_invalid = false;
+  zShape3DDestroy( &shape );
+  if( zShape3DFillSphere( &shape, 0.9, 0.05, &list ) != 0 || !zListIsEmpty(&list) ) result_invalid = false;
+  zShape3DBoxCreate( &shape, &center, ZVEC3DX, ZVEC3DY, ZVEC3DZ, 1, 1, 0 );
+  if( zShape3DFillSphere( &shape, 0.9, 0.05, &list ) != 0 || !zListIsEmpty(&list) ) result_invalid = false;
+  if( zShape3DFillSphere( &shape, 0, 0.05, &list ) != 0 || !zListIsEmpty(&list) ) result_invalid = false;
+  zShape3DDestroy( &shape );
+  zEchoOn();
+  zAssert( zShape3DFillSphere (sphere), result_sphere );
+  zAssert( zShape3DFillSphere (invalid cases), result_invalid );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
@@ -582,6 +686,8 @@ int main(int argc, char *argv[])
   assert_to_nurbs();
   assert_ph_to_nurbs();
   assert_contigvert();
+  assert_fill_sphere();
+  assert_fill_sphere_special();
   assert_multishape_clone();
   return 0;
 }

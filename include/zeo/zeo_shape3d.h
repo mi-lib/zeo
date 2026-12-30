@@ -93,6 +93,8 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zShape3D ){
   zMat3D *inertia(double density, zMat3D *_inertia) const;
   zMat3D inertia(double density) const;
   zShape3D *toPH();
+  int fillSphere(zSphere3DList *list, double fillratio, double tol) const;
+  int fillSphere(zSphere3DList &list, double fillratio, double tol) const;
   zShape3D *toNURBS();
   zVec3DOctree *putInOctree(zVec3DOctree *octree) const;
   zShape3D *readSTL(const char *filename);
@@ -234,6 +236,29 @@ __ZEO_EXPORT zMat3D *zShape3DInertia(const zShape3D *shape, double density, zMat
  * zShape3DToPH() returns a pointer \a shape if it succeeds. Otherwise, it returns the null pointer.
  */
 __ZEO_EXPORT zShape3D *zShape3DToPH(zShape3D *shape);
+
+/*! \brief fill a 3D shape with spheres.
+ *
+ * zShape3DFillSphere() finds spheres that approximately fill a 3D shape \a shape for collision checking.
+ * The result is stored as a list of spheres pointed by \a list. \a shape is not changed.
+ * See zPH3DFillSphere() for the meanings of \a fillratio and \a tol.
+ * If \a shape is a sphere, \a list has only a copy of it. The other shapes are converted to polyhedra
+ * internally, so that \a fillratio and \a tol are for the polyhedron converted from \a shape. A polyhedron
+ * and a NURBS surface have to be closed. Otherwise, zShape3DFillSphere() warns it, and the result might be
+ * inaccurate.
+ *
+ * zShape3DFillSphereDefault() does the same with zShape3DFillSphere() with ZEO_FILL_SPHERE_RATIO_DEFAULT
+ * and ZEO_FILL_SPHERE_TOL_DEFAULT for \a fillratio and \a tol, respectively.
+ * \return
+ * zShape3DFillSphere() and zShape3DFillSphereDefault() return the number of spheres, which is always the
+ * size of \a list. If \a shape is empty or does not have volume, if \a fillratio is invalid, or if they
+ * fail to allocate memory, they return zero and make \a list empty.
+ * \sa
+ * zPH3DFillSphere
+ */
+__ZEO_EXPORT int zShape3DFillSphere(const zShape3D *shape, double fillratio, double tol, zSphere3DList *list);
+#define zShape3DFillSphereDefault(shape,list) \
+  zShape3DFillSphere( shape, ZEO_FILL_SPHERE_RATIO_DEFAULT, ZEO_FILL_SPHERE_TOL_DEFAULT, list )
 
 /*! \brief convert a shape to a NURBS surface.
  *
@@ -446,6 +471,8 @@ inline zMat3D zShape3D::inertiaMass(double mass) const { zMat3D inertia; zShape3
 inline zMat3D *zShape3D::inertia(double density, zMat3D *_inertia) const { return zShape3DInertia( this, density, _inertia ); }
 inline zMat3D zShape3D::inertia(double density) const { zMat3D _inertia; zShape3DInertia( this, density, &_inertia ); return _inertia; }
 inline zShape3D *zShape3D::toPH(){ return zShape3DToPH( this ); }
+inline int zShape3D::fillSphere(zSphere3DList *list, double fillratio = ZEO_FILL_SPHERE_RATIO_DEFAULT, double tol = ZEO_FILL_SPHERE_TOL_DEFAULT) const { list->destroy(); return zShape3DFillSphere( this, fillratio, tol, list ); }
+inline int zShape3D::fillSphere(zSphere3DList &list, double fillratio = ZEO_FILL_SPHERE_RATIO_DEFAULT, double tol = ZEO_FILL_SPHERE_TOL_DEFAULT) const { return fillSphere( &list, fillratio, tol ); }
 inline zShape3D *zShape3D::toNURBS(){ return zShape3DToNURBS( this ); }
 inline zVec3DOctree *zShape3D::putInOctree(zVec3DOctree *octree) const { return zShape3DPutInOctree( this, octree ); }
 inline zShape3D *zShape3D::readSTL(const char *filename){ destroyBody(); return zShape3DReadFileSTL( this, filename ); }

@@ -299,7 +299,9 @@ __ZEO_EXPORT bool zPH3DPointIsInside(const zPH3D *ph, const zVec3D *point, doubl
  * overlap. zListForEach() visits them in this order. The result is always the same for the same arguments.
  * The number of spheres is limited to ZEO_FILL_SPHERE_NUM_MAX. If the volume filled with them does not
  * reach \a fillratio, zPH3DFillSphere() warns it, and the spheres found so far are stored in \a list.
- * \a ph can be non-convex, but has to be closed.
+ * \a ph can be non-convex, but has to be closed (see zPH3DIsClosed()). Otherwise, zPH3DFillSphere() warns it,
+ * and the spheres might stick out of \a ph beyond the tolerance or might not fill it. If faces of \a ph do not
+ * share vertices, apply zPH3DMergeVert() in advance.
  *
  * zPH3DFillSphereDefault() does the same with zPH3DFillSphere() with ZEO_FILL_SPHERE_RATIO_DEFAULT and
  * ZEO_FILL_SPHERE_TOL_DEFAULT for \a fillratio and \a tol, respectively.

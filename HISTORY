@@ -1,3 +1,6 @@
+2026.12.30. Added tests of zShape3DFillSphere to shape3d_test and cpp_shape3d_test, and of zPH3DFillSphere for an open polyhedron to ph3d_test. [test]
+2026.12.30. Added zShape3DFillSphere, zShape3DFillSphereDefault and _zShape3DFillSphereSelf. [zeo_shape3d, zeo_errmsg]
+2026.12.30. Modified zPH3DFillSphere to warn if the polyhedron is not closed. [zeo_ph3d, zeo_errmsg]
 2026.12.30. Added tests of zPH3DFillSphere to ph3d_test and cpp_ph3d_test. [test]
 2026.12.30. Added zPH3DFillSphere and zPH3DFillSphereDefault. [zeo_ph3d, zeo_errmsg]
 2026.12.30. Added tests of zSphere3DList to sphere_test and cpp_list_test. [test]

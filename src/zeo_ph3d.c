@@ -698,6 +698,7 @@ int zPH3DFillSphere(const zPH3D *ph, double fillratio, double tol, zSphere3DList
     ZRUNERROR( ZEO_ERR_PH_NOVOLUME );
     return 0;
   }
+  if( !zPH3DIsClosed( ph ) ) ZRUNWARN( ZEO_WARN_PH_NOTCLOSED );
   if( !_zPH3DFillGridCreate( &grid, ph, &box, volume ) ) return 0;
   if( _zPH3DFillGridSphere( &grid, fillratio, 0.5 * length * zMax( tol, 0 ), list ) ){
     if( zListIsEmpty( list ) )

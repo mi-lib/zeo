@@ -1008,6 +1008,25 @@ void assert_ph3d_fill_sphere(void)
   zAssert( zPH3DFillSphereDefault, result_default );
 }
 
+/* an open polyhedron is filled in spite of a warning. */
+void assert_ph3d_fill_sphere_open(void)
+{
+  zPH3D ph;
+  zSphere3DList list;
+  int n;
+  bool result;
+
+  create_shape_to_fill( &ph, 0, 1 );
+  zTri3DCopy( zPH3DFace(&ph,0), zPH3DFace(&ph,1) ); /* a face is lost */
+  zEchoOff();
+  n = zPH3DFillSphere( &ph, 0.6, 0.1, &list );
+  zEchoOn();
+  result = !zPH3DIsClosed( &ph ) && n > 0 && n == zListSize(&list);
+  zSphere3DListDestroy( &list );
+  zPH3DDestroy( &ph );
+  zAssert( zPH3DFillSphere (open polyhedron), result );
+}
+
 void assert_ph3d_fill_sphere_invalid(void)
 {
   zPH3D ph;
@@ -1047,6 +1066,7 @@ int main(int argc, char *argv[])
   assert_ph3d_volume_barycenter_far();
   assert_ph3d_inertia();
   assert_ph3d_fill_sphere();
+  assert_ph3d_fill_sphere_open();
   assert_ph3d_fill_sphere_invalid();
   assert_ph3d_read_ply();
   assert_ph3d_read_stl();

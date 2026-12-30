@@ -286,6 +286,23 @@ void assert_multishape_add(void)
   zAssert( C++::zMultiShape3D::addPH3DList + fromPH3DList, result_list );
 }
 
+void assert_fill_sphere(void)
+{
+  zShape3D shape;
+  zSphere3DList list;
+  int n;
+  bool result;
+
+  shape.createCylinder( { 0, 0, -1 }, { 0, 0, 1 }, 0.5 );
+  n = shape.fillSphere( list, 0.7, 0.1 );
+  result = n > 1 && n == zListSize(&list) && shape.fillSphere( &list, 0.7, 0.1 ) == n && zListSize(&list) == n; /* the output is reused */
+  n = shape.fillSphere( list );
+  if( n <= 1 || shape.fillSphere( &list ) != n || zListSize(&list) != n ) result = false;
+  shape.createSphere( { 1, 2, 3 }, 2 );
+  if( shape.fillSphere( list ) != 1 || zListHead(&list)->data.radius != 2 ) result = false;
+  zAssert( C++::zShape3D::fillSphere, result );
+}
+
 int main(int argc, char *argv[])
 {
   assert_class();
@@ -298,6 +315,7 @@ int main(int argc, char *argv[])
   assert_empty();
   assert_file();
   assert_to_nurbs();
+  assert_fill_sphere();
   assert_multishape_boundingball();
   assert_multishape_to_ph();
   assert_multishape_optic();
