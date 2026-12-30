@@ -514,6 +514,60 @@ void assert_contigvert(void)
   zAssert( zMultiShape3DContigVert + zMultiShape3DClosest, result_ms );
 }
 
+void assert_multishape_clone(void)
+{
+  zMultiShape3D org, *cln;
+  zOpticalInfo optic;
+  zVec3D center;
+  char name[BUFSIZ];
+  int i;
+  bool result, result_failure;
+
+  strcpy( name, "external" );
+  zOpticalInfoCreateSimple( &optic, 0, 0, 1, name );
+  zMultiShape3DInit( &org );
+  zMultiShape3DAllocOpticArray( &org, 2 );
+  zMultiShape3DAllocShapeArray( &org, 4 );
+  for( i=0; i<2; i++ ){
+    sprintf( name, "optic%d", i );
+    zOpticalInfoCreateSimple( zMultiShape3DOptic(&org,i), i, 0, 0, name );
+  }
+  for( i=0; i<4; i++ ){
+    zVec3DCreate( &center, 3*i, 0, 0 );
+    zShape3DSphereCreate( zMultiShape3DShape(&org,i), &center, 1, 8 );
+    sprintf( name, "shape%d", i );
+    zNameSet( zMultiShape3DShape(&org,i), name );
+  }
+  zShape3DSetOptic( zMultiShape3DShape(&org,0), zMultiShape3DOptic(&org,1) );
+  zShape3DSetOptic( zMultiShape3DShape(&org,1), zMultiShape3DOptic(&org,0) );
+  zShape3DSetOptic( zMultiShape3DShape(&org,2), NULL );
+  zShape3DSetOptic( zMultiShape3DShape(&org,3), &optic ); /* optical information out of the multiple shapes */
+  if( ( result = ( cln = zMultiShape3DClone( &org ) ) != NULL ) ){
+    result = zMultiShape3DOpticNum(cln) == 2 && zMultiShape3DShapeNum(cln) == 4 &&
+      zMultiShape3DOpticBuf(cln) != zMultiShape3DOpticBuf(&org) &&
+      zShape3DOptic(zMultiShape3DShape(cln,0)) == zMultiShape3DOptic(cln,1) &&
+      zShape3DOptic(zMultiShape3DShape(cln,1)) == zMultiShape3DOptic(cln,0) &&
+      !zShape3DOptic(zMultiShape3DShape(cln,2)) &&
+      zShape3DOptic(zMultiShape3DShape(cln,3)) == &optic;
+    for( i=0; i<2; i++ )
+      if( strcmp( zName(zMultiShape3DOptic(cln,i)), zName(zMultiShape3DOptic(&org,i)) ) != 0 ||
+          zMultiShape3DOptic(cln,i)->diffuse.r != zMultiShape3DOptic(&org,i)->diffuse.r ) result = false;
+    for( i=0; i<4; i++ )
+      if( strcmp( zName(zMultiShape3DShape(cln,i)), zName(zMultiShape3DShape(&org,i)) ) != 0 ) result = false;
+    zMultiShape3DDestroy( cln );
+    free( cln );
+  }
+  /* an empty shape cannot be cloned */
+  zShape3DDestroy( zMultiShape3DShape(&org,2) );
+  zEchoOff();
+  result_failure = zMultiShape3DClone( &org ) == NULL;
+  zEchoOn();
+  zMultiShape3DDestroy( &org );
+  zOpticalInfoDestroy( &optic );
+  zAssert( zMultiShape3DClone (optical information), result );
+  zAssert( zMultiShape3DClone (failure), result_failure );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
@@ -528,5 +582,6 @@ int main(int argc, char *argv[])
   assert_to_nurbs();
   assert_ph_to_nurbs();
   assert_contigvert();
+  assert_multishape_clone();
   return 0;
 }

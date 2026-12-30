@@ -33,6 +33,17 @@ void zMultiShape3DDestroy(zMultiShape3D *ms)
   zArrayFree( zMultiShape3DTextureArray(ms) );
 }
 
+/* find the clone of a set of optical information referred to by a shape. That out of the original multiple
+ * shapes is shared. */
+static zOpticalInfo *_zMultiShape3DFindClonedOptic(const zMultiShape3D *org, const zMultiShape3D *cln, zOpticalInfo *optic)
+{
+  int i;
+
+  for( i=0; i<zMultiShape3DOpticNum(org); i++ )
+    if( optic == zMultiShape3DOptic(org,i) ) return zMultiShape3DOptic(cln,i);
+  return optic;
+}
+
 /* find the clone of a texture referred to by a shape. A texture out of the original multiple shapes is shared. */
 static zTexture *_zMultiShape3DFindClonedTexture(const zMultiShape3D *org, const zMultiShape3D *cln, zTexture *texture)
 {
@@ -53,29 +64,32 @@ zMultiShape3D *zMultiShape3DClone(const zMultiShape3D *org)
     ZALLOCERROR();
     return NULL;
   }
+  zMultiShape3DInit( cln );
   /* optical info. array */
   zMultiShape3DAllocOpticArray( cln, zMultiShape3DOpticNum(org) );
-  if( zMultiShape3DOpticNum(cln) != zMultiShape3DOpticNum(org) ) return NULL;
+  if( zMultiShape3DOpticNum(cln) != zMultiShape3DOpticNum(org) ) goto FAILURE;
   for( i=0; i<zMultiShape3DOpticNum(cln); i++ )
-    if( !zOpticalInfoClone( zMultiShape3DOptic(org,i), zMultiShape3DOptic(cln,i) ) )
-      return NULL;
+    if( !zOpticalInfoClone( zMultiShape3DOptic(org,i), zMultiShape3DOptic(cln,i) ) ) goto FAILURE;
   /* texture array */
   zMultiShape3DAllocTextureArray( cln, zMultiShape3DTextureNum(org) );
-  if( zMultiShape3DTextureNum(cln) != zMultiShape3DTextureNum(org) ) return NULL;
+  if( zMultiShape3DTextureNum(cln) != zMultiShape3DTextureNum(org) ) goto FAILURE;
   for( i=0; i<zMultiShape3DTextureNum(cln); i++ )
-    if( !zTextureClone( zMultiShape3DTexture(org,i), zMultiShape3DTexture(cln,i) ) )
-      return NULL;
+    if( !zTextureClone( zMultiShape3DTexture(org,i), zMultiShape3DTexture(cln,i) ) ) goto FAILURE;
   /* shape array */
   zMultiShape3DAllocShapeArray( cln, zMultiShape3DShapeNum(org) );
-  if( zMultiShape3DShapeNum(cln) != zMultiShape3DShapeNum(org) ) return NULL;
+  if( zMultiShape3DShapeNum(cln) != zMultiShape3DShapeNum(org) ) goto FAILURE;
   for( i=0; i<zMultiShape3DShapeNum(cln); i++ ){
     if( !zShape3DClone( zMultiShape3DShape(org,i), zMultiShape3DShape(cln,i),
-          zMultiShape3DOptic( cln, zShape3DOptic(zMultiShape3DShape(org,i)) - zMultiShape3DOpticBuf(org) ) ) )
-      return NULL;
+          _zMultiShape3DFindClonedOptic( org, cln, zShape3DOptic(zMultiShape3DShape(org,i)) ) ) ) goto FAILURE;
     zShape3DSetTexture( zMultiShape3DShape(cln,i),
       _zMultiShape3DFindClonedTexture( org, cln, zShape3DTexture(zMultiShape3DShape(org,i)) ) );
   }
   return cln;
+
+ FAILURE:
+  zMultiShape3DDestroy( cln );
+  free( cln );
+  return NULL;
 }
 
 /* find contiguous vertex of multiple shapes to a point. */

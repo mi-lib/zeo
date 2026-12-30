@@ -102,6 +102,8 @@ __ZEO_EXPORT void zMultiShape3DDestroy(zMultiShape3D *ms);
 /*! \brief clone multiple 3D shapes.
  *
  * zMultiShape3DClone() creates a clone of multiple 3D shapes \a org.
+ * Sets of optical information and textures in \a org are also cloned and referred to by the cloned shapes.
+ * Those out of \a org are not cloned but shared by the shapes in \a org and the clone.
  * \return
  * zMultiShape3DClone() returns a pointer to the newly allocated instance of multiple shapes, if it succeeds.
  * Otherwise, it returns the null pointer.

@@ -1,3 +1,6 @@
+2026.12.30. Added tests of zMultiShape3DClone to shape3d_test. [test]
+2026.12.30. Debugged zMultiShape3DClone to share optical information out of the original shapes, and to free memory if it fails. [zeo_multishape3d]
+2026.12.30. Added _zMultiShape3DFindClonedOptic. [zeo_multishape3d]
 2026.12.29. Added tests of zCC3DToPH3D not to make degenerate faces and of convex decomposition of a polyhedron with degenerate faces to cc3d_decomp_test. [test]
 2026.12.29. Modified _zCC3DTriangulate not to make degenerate triangles from collinear vertices. [zeo_cc3d]
 2026.12.29. Debugged _zPH3DDecompFindEdge not to miss reflex edges next to degenerate faces. [zeo_cc3d]
