@@ -224,10 +224,14 @@ static void *_zShape3DPHAlloc(void){
 }
 static void *_zShape3DPHClone(const void *src){
   zPH3D *cln;
-  return ( cln = (zPH3D*)_zShape3DPHAlloc() ) ? zPH3DClone( (const zPH3D*)src, cln ) : NULL; }
+  if( !( cln = (zPH3D*)_zShape3DPHAlloc() ) ) return NULL;
+  if( !zPH3DClone( (const zPH3D*)src, cln ) ) zFree( cln );
+  return cln; }
 static void *_zShape3DPHMirror(const void *src, zAxis axis){
   zPH3D *mrr;
-  return ( mrr = (zPH3D*)_zShape3DPHAlloc() ) ? zPH3DMirror( (const zPH3D*)src, mrr, axis ) : NULL; }
+  if( !( mrr = (zPH3D*)_zShape3DPHAlloc() ) ) return NULL;
+  if( !zPH3DMirror( (const zPH3D*)src, mrr, axis ) ) zFree( mrr );
+  return mrr; }
 static void _zShape3DPHDestroy(void *body){
   zPH3DDestroy( (zPH3D*)body ); }
 static void *_zShape3DPHXform(const void *src, const zFrame3D *f, void *dest){
