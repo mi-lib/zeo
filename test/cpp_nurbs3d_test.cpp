@@ -94,6 +94,24 @@ void assert_property(void)
     curve.vecTan( curve.knotE(), &p, &t ) == &p && zVec3DDist( &p, ZVEC3DX ) < zTOL && zVec3DDist( &t, &d ) < 1.0e-9 );
 }
 
+void assert_insert_delete_knot(void)
+{
+  zNURBS3D src, surface, curve;
+  int r;
+
+  create_surface( src );
+  src.clone( surface );
+  bool result = ( r = surface.insertKnot( 0, surface.knotSlice(0,0) + 0.4 ) ) > 0 && surface.cpNum(0) == src.cpNum(0) + 1 && surface.cpNum(1) == src.cpNum(1) &&
+    surface.deleteKnot( 0, r, 1.0e-9 ) && equal( src, surface );
+  zAssert( C++::zNURBS3D::insertKnot + deleteKnot (surface), result );
+
+  curve.alloc( 5, 2 );
+  for( int j=0; j<5; j++ ) curve.setCP( j, zVec3D{ (double)j, (double)(j*j), 0 } );
+  result = ( r = curve.insertKnot( curve.knotS() + 0.4 ) ) > 0 && curve.cpNum() == 6 && curve.knotNum() == 9 &&
+    curve.deleteKnot( r, 1.0e-9 ) && curve.cpNum() == 5 && fabs( curve.cp(2)->e[zY] - 4 ) < 1.0e-9;
+  zAssert( C++::zNURBS3D::insertKnot + deleteKnot (curve), result );
+}
+
 void assert_geometry(void)
 {
   zNURBS3D nurbs;
@@ -224,6 +242,7 @@ int main(void)
   assert_class();
   assert_create();
   assert_property();
+  assert_insert_delete_knot();
   assert_geometry();
   assert_revolution();
   assert_torus();

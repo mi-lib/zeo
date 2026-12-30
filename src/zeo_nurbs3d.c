@@ -134,6 +134,115 @@ zNURBS3D *zNURBS3DXformInv(const zNURBS3D *src, const zFrame3D *f, zNURBS3D *des
   return dest;
 }
 
+/* a control point and weight of a net, where i is the index in the axis, and j is that in the other. */
+#define _zNURBS3DCPNetCell(cpnet,axis,i,j) ( (axis) == 0 ? zArray2ElemNC(cpnet,i,j) : zArray2ElemNC(cpnet,j,i) )
+
+/* number of values for a control point multiplied by the weight and the weight */
+#define ZNURBS3D_CPW_DIM 4
+
+/* prepare for insertion (dn=1) or deletion (dn=-1) of a knot in an axis. A net to store the resultant
+ * control points is allocated in cpnet. The control points multiplied by the weights and the weights are
+ * copied to an array to be returned, where a vacancy for an inserted control point is put at the end. */
+static double *_zNURBS3DKnotEditPrepare(const zNURBS3D *nurbs, int axis, int dn, zNURBS3DCPNet *cpnet)
+{
+  const zNURBS3DCPCell *cell;
+  double *array, *p;
+  int i, j, n1, n2;
+
+  zArray2Init( cpnet );
+  if( axis != 0 && axis != 1 ){
+    ZRUNERROR( ZEO_ERR_INVALID_AXIS, axis );
+    return NULL;
+  }
+  if( _zNURBS3DIsEmpty( nurbs ) ){
+    ZRUNERROR( ZEO_ERR_NURBS_EMPTY );
+    return NULL;
+  }
+  n1 = zNURBS3DCPNum( nurbs, axis );
+  n2 = zNURBS3DCPNum( nurbs, 1-axis );
+  if( !( array = zAlloc( double, ( n1 + 1 ) * n2 * ZNURBS3D_CPW_DIM ) ) ){
+    ZALLOCERROR();
+    return NULL;
+  }
+  if( n1 + dn > 0 ){ /* otherwise, there is no knot to be deleted */
+    zArray2Alloc( cpnet, zNURBS3DCPCell, axis == 0 ? n1 + dn : n2, axis == 0 ? n2 : n1 + dn );
+    if( !zArray2Buf(cpnet) ){
+      free( array );
+      return NULL;
+    }
+  }
+  for( p=array, i=0; i<n1; i++ )
+    for( j=0; j<n2; j++, p+=ZNURBS3D_CPW_DIM ){
+      cell = _zNURBS3DCPNetCell( &nurbs->cpnet, axis, i, j );
+      zVec3DMul( &cell->cp, cell->w, (zVec3D *)p );
+      p[3] = cell->w;
+    }
+  return array;
+}
+
+/* replace the control points with those after insertion (dn=1) or deletion (dn=-1) of a knot in an axis.
+ * Those from the i1-th to the i2-th are taken from an array, and the others are just copied in order not to
+ * be affected by rounding errors. For the same reason, the positions are kept if all the original control
+ * points concerned are at the same position, so that poles are not broken. */
+static void _zNURBS3DKnotEditFinish(zNURBS3D *nurbs, int axis, int dn, const double *array, int i1, int i2, zNURBS3DCPNet *cpnet)
+{
+  const zNURBS3DCPCell *src;
+  zNURBS3DCPCell *cell;
+  const double *p;
+  int i, j, n1, n2;
+  bool is_same;
+
+  n1 = zArray2Size( cpnet, axis );
+  n2 = zArray2Size( cpnet, 1-axis );
+  for( j=0; j<n2; j++ ){
+    src = _zNURBS3DCPNetCell( &nurbs->cpnet, axis, i1-1, j );
+    for( is_same=true, i=i1; is_same && i<=( dn > 0 ? i2 : i2+2 ); i++ )
+      is_same = zVec3DMatch( &src->cp, &_zNURBS3DCPNetCell(&nurbs->cpnet,axis,i,j)->cp );
+    for( i=0; i<n1; i++ ){
+      cell = _zNURBS3DCPNetCell( cpnet, axis, i, j );
+      memcpy( (void *)cell, (void *)_zNURBS3DCPNetCell(&nurbs->cpnet,axis,i>i2?i-dn:i,j), sizeof(zNURBS3DCPCell) );
+      if( i < i1 || i > i2 ) continue;
+      p = array + ( i*n2 + j ) * ZNURBS3D_CPW_DIM;
+      cell->w = p[3];
+      if( !is_same && p[3] != 0 ) zVec3DDiv( (const zVec3D *)p, p[3], &cell->cp );
+    }
+  }
+  zArray2Free( &nurbs->cpnet );
+  zArray2Assign( &nurbs->cpnet, zArray2RowSize(cpnet), zArray2ColSize(cpnet), zArray2Buf(cpnet) );
+  nurbs->cpnet.mode = ZEDA_ARRAY_ALLOCATED;
+  zArray2Init( cpnet );
+}
+
+/* insert a knot to a NURBS curve / surface. */
+int zNURBS3DInsertKnot(zNURBS3D *nurbs, int axis, double t)
+{
+  zNURBS3DCPNet cpnet;
+  double *array;
+  int r;
+
+  if( !( array = _zNURBS3DKnotEditPrepare( nurbs, axis, 1, &cpnet ) ) ) return -1;
+  if( ( r = zBSplineParamInsertKnot( &nurbs->param[axis], t, array, zNURBS3DCPNum(nurbs,1-axis), ZNURBS3D_CPW_DIM ) ) >= 0 )
+    _zNURBS3DKnotEditFinish( nurbs, axis, 1, array, r - zNURBS3DOrder(nurbs,axis), r-1, &cpnet );
+  zArray2Free( &cpnet );
+  free( array );
+  return r;
+}
+
+/* delete a knot from a NURBS curve / surface. */
+bool zNURBS3DDeleteKnot(zNURBS3D *nurbs, int axis, int i, double tol)
+{
+  zNURBS3DCPNet cpnet;
+  double *array;
+  bool ret;
+
+  if( !( array = _zNURBS3DKnotEditPrepare( nurbs, axis, -1, &cpnet ) ) ) return false;
+  if( ( ret = zBSplineParamDeleteKnot( &nurbs->param[axis], i, array, zNURBS3DCPNum(nurbs,1-axis), ZNURBS3D_CPW_DIM, tol ) ) )
+    _zNURBS3DKnotEditFinish( nurbs, axis, -1, array, i - zNURBS3DOrder(nurbs,axis), i-2, &cpnet );
+  zArray2Free( &cpnet );
+  free( array );
+  return ret;
+}
+
 /* compute a vector on a NURBS curve / surface. */
 zVec3D *zNURBS3DVec(const zNURBS3D *nurbs, double u, double v, zVec3D *p)
 {

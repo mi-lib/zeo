@@ -81,6 +81,10 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zNURBS3D ){
   void knotNormalize();
   void knotScale(int i, double knot_s, double knot_e);
   void knotScale(double knot_s, double knot_e);
+  int insertKnot(int axis, double t);
+  int insertKnot(double t);
+  bool deleteKnot(int axis, int i, double tol);
+  bool deleteKnot(int i, double tol);
   int slice(int i) const;
   int slice() const;
   void setSlice(int nu, int nv);
@@ -265,6 +269,33 @@ __ZEO_EXPORT zNURBS3D *zNURBS3DXformInv(const zNURBS3D *src, const zFrame3D *f, 
  * \a knot_s and ends to \a knot_e.
  */
 #define zNURBS3D1KnotScale(nurbs,knot_s,knot_e)  zNURBS3DKnotScale( nurbs, 1, knot_s, knot_e )
+
+/*! \brief insert and delete a knot of a NURBS curve / surface.
+ *
+ * zNURBS3DInsertKnot() inserts a knot \a t in \a axis (0 or 1) of a NURBS surface \a nurbs without changing
+ * the shape. The number of control points in the axis is increased by one. \a t has to be within the range of
+ * the axis, and the multiplicity of the knot must not exceed the order after the insertion.
+ *
+ * zNURBS3DDeleteKnot() deletes the \a i th knot in \a axis from \a nurbs. The number of control points in the
+ * axis is decreased by one. Only the knots inside of the ends of the range can be deleted, namely, \a i has
+ * to be more than the order and less than the number of control points in the axis.
+ * The deletion changes the shape in general. The knot is deleted only if the distance between the points on
+ * the original and the resultant surfaces at any parameters is guaranteed not to exceed \a tol, and all the
+ * weights around it are positive. A small positive value for \a tol deletes only redundant knots.
+ *
+ * zNURBS3D1InsertKnot() and zNURBS3D1DeleteKnot() are for curves.
+ * \return
+ * zNURBS3DInsertKnot() and zNURBS3D1InsertKnot() return the index of the inserted knot, or -1 if they fail.
+ * zNURBS3DDeleteKnot() and zNURBS3D1DeleteKnot() return the true value if they delete the knot. Otherwise,
+ * they return the false value.
+ * If they fail, \a nurbs is not changed.
+ * \notes
+ * The deviations are accumulated when knots are deleted repeatedly.
+ */
+__ZEO_EXPORT int zNURBS3DInsertKnot(zNURBS3D *nurbs, int axis, double t);
+__ZEO_EXPORT bool zNURBS3DDeleteKnot(zNURBS3D *nurbs, int axis, int i, double tol);
+#define zNURBS3D1InsertKnot(nurbs,t)     zNURBS3DInsertKnot( nurbs, 1, t )
+#define zNURBS3D1DeleteKnot(nurbs,i,tol) zNURBS3DDeleteKnot( nurbs, 1, i, tol )
 
 /*! \brief compute a vector on NURBS curve / surface.
  *
@@ -470,6 +501,10 @@ inline void zNURBS3D::knotNormalize(int i){ zNURBS3DKnotNormalize( this, i ); }
 inline void zNURBS3D::knotNormalize(){ zNURBS3D1KnotNormalize( this ); }
 inline void zNURBS3D::knotScale(int i, double knot_s, double knot_e){ zNURBS3DKnotScale( this, i, knot_s, knot_e ); }
 inline void zNURBS3D::knotScale(double knot_s, double knot_e){ zNURBS3D1KnotScale( this, knot_s, knot_e ); }
+inline int zNURBS3D::insertKnot(int axis, double t){ return zNURBS3DInsertKnot( this, axis, t ); }
+inline int zNURBS3D::insertKnot(double t){ return zNURBS3D1InsertKnot( this, t ); }
+inline bool zNURBS3D::deleteKnot(int axis, int i, double tol){ return zNURBS3DDeleteKnot( this, axis, i, tol ); }
+inline bool zNURBS3D::deleteKnot(int i, double tol){ return zNURBS3D1DeleteKnot( this, i, tol ); }
 inline int zNURBS3D::slice(int i) const { return zNURBS3DSlice( this, i ); }
 inline int zNURBS3D::slice() const { return zNURBS3D1Slice( this ); }
 inline void zNURBS3D::setSlice(int nu, int nv){ zNURBS3DSetSlice( this, nu, nv ); }

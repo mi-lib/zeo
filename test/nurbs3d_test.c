@@ -293,6 +293,268 @@ bool read_str(zNURBS3D *nurbs, const char *str)
   return read_nurbs( nurbs );
 }
 
+/* maximum distance between points on two NURBS at the same parameters */
+double max_deviation(const zNURBS3D *n1, const zNURBS3D *n2)
+{
+  const int n = 60;
+  zVec3D p1, p2;
+  double u, v, d, dmax = 0;
+  int i, j, nu;
+
+  nu = zNURBS3DCPNum(n1,0) == 1 ? 0 : n;
+  for( i=0; i<=nu; i++ ){
+    u = nu == 0 ? 0 : zNURBS3DKnotS(n1,0) + ( zNURBS3DKnotE(n1,0) - zNURBS3DKnotS(n1,0) ) * i / nu;
+    for( j=0; j<=n; j++ ){
+      v = zNURBS3DKnotS(n1,1) + ( zNURBS3DKnotE(n1,1) - zNURBS3DKnotS(n1,1) ) * j / n;
+      zNURBS3DVec( n1, u, v, &p1 );
+      zNURBS3DVec( n2, u, v, &p2 );
+      if( ( d = zVec3DDist( &p1, &p2 ) ) > dmax ) dmax = d;
+    }
+  }
+  return dmax;
+}
+
+/* multiplicity of a knot */
+int knot_multiplicity(const zNURBS3D *nurbs, int axis, double t)
+{
+  int i, count = 0;
+
+  for( i=0; i<zNURBS3DKnotNum(nurbs,axis); i++ )
+    if( zNURBS3DKnot(nurbs,axis,i) == t ) count++;
+  return count;
+}
+
+/* check if sizes of a NURBS are changed only by dn in an axis */
+bool check_size(const zNURBS3D *org, const zNURBS3D *nurbs, int axis, int dn)
+{
+  return zNURBS3DCPNum(nurbs,axis) == zNURBS3DCPNum(org,axis) + dn && zNURBS3DCPNum(nurbs,1-axis) == zNURBS3DCPNum(org,1-axis) &&
+    zNURBS3DKnotNum(nurbs,axis) == zNURBS3DKnotNum(org,axis) + dn && zNURBS3DKnotNum(nurbs,1-axis) == zNURBS3DKnotNum(org,1-axis) &&
+    zNURBS3DOrder(nurbs,0) == zNURBS3DOrder(org,0) && zNURBS3DOrder(nurbs,1) == zNURBS3DOrder(org,1) &&
+    zNURBS3DSlice(nurbs,0) == zNURBS3DSlice(org,0) && zNURBS3DSlice(nurbs,1) == zNURBS3DSlice(org,1);
+}
+
+/* a knot inserted to a surface does not change the shape, and the original surface is recovered by deleting it */
+void assert_insert_knot(void)
+{
+  zNURBS3D org, nurbs;
+  int i, r, axis, order[2];
+  double t;
+  const int num = 60;
+  const double tol = 1.0e-10;
+  bool result_insert = true, result_delete = true;
+
+  for( i=0; i<num; i++ ){
+    axis = i % 2;
+    order[0] = zRandI(1,4);
+    order[1] = zRandI(1,4);
+    create_rand( &org, order[0]+zRandI(2,5), order[1]+zRandI(2,5), order[0], order[1] );
+    zNURBS3DSetSlice( &org, 7, 9 );
+    t = i % 3 == 0 ? zNURBS3DKnot( &org, axis, order[axis]+1 ) : rand_param( &org, axis ); /* on a knot or between knots */
+    zNURBS3DClone( &org, &nurbs );
+    zEchoOff();
+    r = zNURBS3DInsertKnot( &nurbs, axis, t );
+    zEchoOn();
+    if( knot_multiplicity( &org, axis, t ) >= order[axis] ){ /* not to be inserted */
+      if( r != -1 || !nurbs_equal( &org, &nurbs, 0 ) ) result_insert = false;
+    } else{
+      if( r < 0 || zNURBS3DKnot(&nurbs,axis,r) != t || !check_size( &org, &nurbs, axis, 1 ) ||
+          max_deviation( &org, &nurbs ) > tol ) result_insert = false;
+      if( !zNURBS3DDeleteKnot( &nurbs, axis, r, tol ) || !nurbs_equal( &org, &nurbs, tol ) ) result_delete = false;
+    }
+    zNURBS3DDestroy( &org );
+    zNURBS3DDestroy( &nurbs );
+  }
+  zAssert( zNURBS3DInsertKnot, result_insert );
+  zAssert( zNURBS3DInsertKnot + zNURBS3DDeleteKnot (recovery), result_delete );
+}
+
+/* a knot has to be deleted if any deviation is accepted, and the deviation must not exceed the tolerance */
+void assert_delete_knot(void)
+{
+  zNURBS3D org, nurbs;
+  int i, j, k, axis, order[2], count = 0;
+  double d, tol;
+  const int num = 60;
+  bool result = true, result_tol = true;
+
+  for( i=0; i<num; i++ ){
+    axis = i % 2;
+    order[0] = zRandI(1,4);
+    order[1] = zRandI(1,4);
+    create_rand( &org, order[0]+zRandI(2,5), order[1]+zRandI(2,5), order[0], order[1] );
+    for( j=0; j<zNURBS3DCPNum(&org,0); j++ ) /* weights are kept positive after deletion */
+      for( k=0; k<zNURBS3DCPNum(&org,1); k++ )
+        zNURBS3DSetWeight( &org, j, k, i % 3 == 0 ? 1 : zRandF(1,1.01) );
+    j = zRandI( order[axis]+1, zNURBS3DCPNum(&org,axis)-1 );
+    zNURBS3DClone( &org, &nurbs );
+    if( !zNURBS3DDeleteKnot( &nurbs, axis, j, HUGE_VAL ) ){
+      if( i % 3 == 0 ) result = false; /* only failed due to weights */
+    } else{
+      if( !check_size( &org, &nurbs, axis, -1 ) ) result = false;
+      d = max_deviation( &org, &nurbs );
+      zNURBS3DDestroy( &nurbs );
+      zNURBS3DClone( &org, &nurbs );
+      if( zNURBS3DDeleteKnot( &nurbs, axis, j, 0.999*d ) || !nurbs_equal( &org, &nurbs, 0 ) ) result_tol = false;
+      for( tol=d; tol<1000*d; tol*=1.5 )
+        if( zNURBS3DDeleteKnot( &nurbs, axis, j, tol ) ){
+          if( max_deviation( &org, &nurbs ) > tol + zTOL ) result_tol = false;
+          count++;
+          break;
+        }
+    }
+    zNURBS3DDestroy( &org );
+    zNURBS3DDestroy( &nurbs );
+  }
+  zAssert( zNURBS3DDeleteKnot, result );
+  zAssert( zNURBS3DDeleteKnot (tolerance), result_tol && count > 0 );
+}
+
+/* curves compared with those of ZM */
+void assert_insert_delete_knot_curve(void)
+{
+  zNURBS3D nurbs;
+  zNURBS ans;
+  double t;
+  int i, j, k, order, size, r;
+  const int num = 40;
+  bool result = true;
+
+  for( i=0; i<num; i++ ){
+    order = i % 5 + 1;
+    size = order + zRandI(2,6);
+    zNURBS3D1Alloc( &nurbs, size, order );
+    zNURBSAlloc( &ans, 3, size, order );
+    for( j=0; j<size; j++ ){
+      zVec3DCreate( zNURBS3D1CP(&nurbs,j), zRandF(-1,1), zRandF(-1,1), zRandF(-1,1) );
+      zNURBS3D1SetWeight( &nurbs, j, zRandF(1,1.2) );
+      for( k=0; k<3; k++ ) zVecSetElemNC( zNURBSCP(&ans,j), k, zNURBS3D1CP(&nurbs,j)->e[k] );
+      zNURBSSetWeight( &ans, j, zNURBS3D1Weight(&nurbs,j) );
+    }
+    t = rand_param( &nurbs, 1 );
+    if( ( r = zNURBS3D1InsertKnot( &nurbs, t ) ) < 0 || r != zNURBSInsertKnot( &ans, t ) ) result = false;
+    for( k=0; k<2; k++ ){
+      if( zNURBS3D1CPNum(&nurbs) != zNURBSCPNum(&ans) || zNURBS3DCPNum(&nurbs,0) != 1 ||
+          !zVecMatch( nurbs.param[1].knot, ans.param.knot ) ) result = false;
+      for( j=0; result && j<zNURBSCPNum(&ans); j++ )
+        if( !zEqual( zNURBS3D1Weight(&nurbs,j), zNURBSWeight(&ans,j), zTOL ) ||
+            !zEqual( zNURBS3D1CP(&nurbs,j)->c.x, zVecElem(zNURBSCP(&ans,j),0), zTOL ) ||
+            !zEqual( zNURBS3D1CP(&nurbs,j)->c.y, zVecElem(zNURBSCP(&ans,j),1), zTOL ) ||
+            !zEqual( zNURBS3D1CP(&nurbs,j)->c.z, zVecElem(zNURBSCP(&ans,j),2), zTOL ) ) result = false;
+      if( k == 1 ) break;
+      r = zRandI( order+1, zNURBSCPNum(&ans)-1 );
+      if( zNURBS3D1DeleteKnot( &nurbs, r, HUGE_VAL ) != zNURBSDeleteKnot( &ans, r, HUGE_VAL ) ) result = false;
+    }
+    zNURBS3DDestroy( &nurbs );
+    zNURBSDestroy( &ans );
+  }
+  zAssert( zNURBS3D1InsertKnot + zNURBS3D1DeleteKnot, result );
+}
+
+/* poles and seams of closed surfaces are exactly kept even if they are far from the origin, so that the
+ * surfaces are still converted to closed polyhedra, and distances from points do not change */
+void assert_insert_delete_knot_closed(void)
+{
+  zNURBS3D org, nurbs;
+  zSphere3D sphere;
+  zCone3D cone;
+  zPH3D ph, ph_org;
+  zVec3D c1, c2, p;
+  double t;
+  int i, j, k, l, r[8], n, axis;
+  bool result = true, result_ph = true, result_dist = true;
+
+  for( k=0; k<6; k++ ){
+    if( k < 3 ){
+      zVec3DCreate( &c1, 0.1, 0.2, -0.3 );
+      zVec3DCreate( &c2, 0.3, 0.1, 1.7 );
+    } else{
+      zVec3DCreate( &c1, 1000.1, 2000.2, -3000.3 );
+      zVec3DCreate( &c2, 1000.3, 2000.1, -2998.3 );
+    }
+    switch( k % 3 ){
+    case 0: zSphere3DCreate( &sphere, &c1, 1, 0 ); zSphere3DToNURBS( &sphere, &org ); break;
+    case 1: zCone3DCreate( &cone, &c1, &c2, 1, 0 ); zCone3DToNURBS( &cone, &org ); break;
+    case 2: zNURBS3DCreateTorus( &org, &c1, ZVEC3DX, ZVEC3DY, ZVEC3DZ, 2, 0.5 ); break;
+    }
+    zNURBS3DSetSlice( &org, 12, 8 );
+    zNURBS3DClone( &org, &nurbs );
+    for( i=0; i<8; i++ ){ /* a short interval is included */
+      axis = i % 2;
+      t = i < 6 ? rand_param( &org, axis ) : zNURBS3DKnotS(&org,axis) + 1.0e-6;
+      if( ( r[i] = zNURBS3DInsertKnot( &nurbs, axis, t ) ) < 0 ) result = false;
+    }
+    if( max_deviation( &org, &nurbs ) > 3.0e-8 ) result = false;
+    n = zNURBS3DCPNum( &nurbs, 0 ) - 1;
+    for( j=0; j<zNURBS3DCPNum(&nurbs,1); j++ ) /* seam */
+      if( !zVec3DMatch( zNURBS3DCP(&nurbs,0,j), zNURBS3DCP(&nurbs,n,j) ) ) result = false;
+    l = zNURBS3DCPNum( &nurbs, 1 ) - 1;
+    for( i=0; i<=n; i++ )
+      if( k % 3 == 2 ){ /* seam of torus in the other direction */
+        if( !zVec3DMatch( zNURBS3DCP(&nurbs,i,0), zNURBS3DCP(&nurbs,i,l) ) ) result = false;
+      } else{ /* poles */
+        if( !zVec3DMatch( zNURBS3DCP(&nurbs,i,0), zNURBS3DCP(&nurbs,0,0) ) ||
+            !zVec3DMatch( zNURBS3DCP(&nurbs,i,l), zNURBS3DCP(&nurbs,0,l) ) ) result = false;
+      }
+    zNURBS3DToPH( &org, &ph_org );
+    zNURBS3DToPH( &nurbs, &ph );
+    if( zPH3DVertNum(&ph) != zPH3DVertNum(&ph_org) || zPH3DFaceNum(&ph) != zPH3DFaceNum(&ph_org) ||
+        euler( &ph ) != ( k % 3 == 2 ? 0 : 2 ) ) result_ph = false;
+    zPH3DDestroy( &ph_org );
+    zPH3DDestroy( &ph );
+    for( i=0; k<3 && i<50; i++ ){
+      zVec3DCreate( &p, c1.c.x + zRandF(-3,3), c1.c.y + zRandF(-3,3), c1.c.z + zRandF(-3,3) );
+      if( fabs( zNURBS3DDistFromPoint( &org, &p ) - zNURBS3DDistFromPoint( &nurbs, &p ) ) > 1.0e-8 ) result_dist = false;
+    }
+    for( i=7; i>=0; i-- )
+      if( !zNURBS3DDeleteKnot( &nurbs, i%2, r[i], 1.0e-7 ) ) result = false;
+    if( !check_size( &org, &nurbs, 0, 0 ) || max_deviation( &org, &nurbs ) > 1.0e-6 ) result = false;
+    zNURBS3DDestroy( &org );
+    zNURBS3DDestroy( &nurbs );
+  }
+  zAssert( zNURBS3DInsertKnot + zNURBS3DDeleteKnot (closed surface), result );
+  zAssert( zNURBS3DInsertKnot + zNURBS3DToPH, result_ph );
+  zAssert( zNURBS3DInsertKnot + zNURBS3DDistFromPoint, result_dist );
+}
+
+void assert_insert_delete_knot_invalid(void)
+{
+  zNURBS3D org, nurbs;
+  int i;
+  bool result = true;
+
+  create_rand( &org, 7, 8, 2, 3 );
+  zNURBS3DClone( &org, &nurbs );
+  zEchoOff();
+  for( i=0; i<2; i++ ){
+    if( zNURBS3DInsertKnot( &nurbs, i, zNURBS3DKnotS(&nurbs,i) - 0.1 ) != -1 ||
+        zNURBS3DInsertKnot( &nurbs, i, zNURBS3DKnotE(&nurbs,i) + 0.1 ) != -1 ||
+        zNURBS3DInsertKnot( &nurbs, i, zNURBS3DKnotS(&nurbs,i) ) != -1 ||
+        zNURBS3DDeleteKnot( &nurbs, i, -1, HUGE_VAL ) ||
+        zNURBS3DDeleteKnot( &nurbs, i, zNURBS3DOrder(&nurbs,i), HUGE_VAL ) ||
+        zNURBS3DDeleteKnot( &nurbs, i, zNURBS3DCPNum(&nurbs,i), HUGE_VAL ) ||
+        zNURBS3DDeleteKnot( &nurbs, i, zNURBS3DOrder(&nurbs,i)+1, -1 ) ) result = false;
+  }
+  if( zNURBS3DInsertKnot( &nurbs, -1, 1 ) != -1 || zNURBS3DInsertKnot( &nurbs, 2, 1 ) != -1 ||
+      zNURBS3DDeleteKnot( &nurbs, -1, 4, HUGE_VAL ) || zNURBS3DDeleteKnot( &nurbs, 2, 4, HUGE_VAL ) ) result = false;
+  if( !nurbs_equal( &org, &nurbs, 0 ) ) result = false;
+  zNURBS3DDestroy( &org );
+  zNURBS3DDestroy( &nurbs );
+  if( zNURBS3DInsertKnot( &nurbs, 0, 0 ) != -1 || zNURBS3DDeleteKnot( &nurbs, 0, 0, HUGE_VAL ) ) result = false; /* empty */
+  zNURBS3D1Alloc( &nurbs, 4, 3 ); /* a curve, which has only one control point in the first axis */
+  if( zNURBS3DDeleteKnot( &nurbs, 0, 0, HUGE_VAL ) || zNURBS3DDeleteKnot( &nurbs, 0, 1, HUGE_VAL ) ||
+      zNURBS3D1DeleteKnot( &nurbs, 4, HUGE_VAL ) || zNURBS3D1CPNum(&nurbs) != 4 ) result = false;
+  for( i=0; i<4; i++ ){ /* zero weights */
+    zVec3DCreate( zNURBS3D1CP(&nurbs,i), i, i*i, 0 );
+    zNURBS3D1SetWeight( &nurbs, i, i < 2 ? 0 : 1 );
+  }
+  if( zNURBS3D1InsertKnot( &nurbs, 0.5 * ( zNURBS3D1KnotS(&nurbs) + zNURBS3D1KnotE(&nurbs) ) ) < 0 ) result = false;
+  for( i=0; i<5; i++ )
+    if( zVec3DIsNan( zNURBS3D1CP(&nurbs,i) ) ) result = false;
+  zEchoOn();
+  zNURBS3DDestroy( &nurbs );
+  zAssert( zNURBS3DInsertKnot + zNURBS3DDeleteKnot (invalid cases), result );
+}
+
 void assert_ztk(void)
 {
   const char *invalid[] = {
@@ -1261,6 +1523,11 @@ int main(void)
   assert_fit_open();
   assert_fit_scatter_invalid();
   assert_fit_invalid();
+  assert_insert_knot();
+  assert_delete_knot();
+  assert_insert_delete_knot_curve();
+  assert_insert_delete_knot_closed();
+  assert_insert_delete_knot_invalid();
   assert_ztk();
   assert_empty();
   return 0;
