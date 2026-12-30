@@ -217,6 +217,50 @@ void assert_closed(void)
   zAssert( zShape3DMirror (NURBS), result_shape );
 }
 
+/* signed distances from closed surfaces with poles compared with those from the original shapes, where the
+ * surfaces are far from the origin, or have a knot close to an end. A half of points are near the axis, on
+ * which multiple points on the surface can be at the same distance. */
+void assert_signed_dist_pole(void)
+{
+  zNURBS3D nurbs;
+  zSphere3D sphere;
+  zCone3D cone;
+  zEllips3D ellips;
+  zVec3D c1, c2, p;
+  double ofs, r, d, ans, tol;
+  int i, j, k;
+  const double offset[] = { 0, 1.0e3, 1.0e5 };
+  const int num = 500;
+  bool result = true, result_sign = true;
+
+  for( i=0; i<3; i++ ){
+    ofs = offset[i];
+    tol = 1.0e-9 + 1.0e-11 * ofs;
+    zVec3DCreate( &c1, ofs+0.1, 2*ofs+0.2,-3*ofs-0.3 );
+    zVec3DCreate( &c2, ofs+0.1, 2*ofs+0.2,-3*ofs+1.7 );
+    for( j=0; j<6; j++ ){
+      switch( j % 3 ){
+      case 0: zSphere3DCreate( &sphere, &c1, 1, 0 ); zSphere3DToNURBS( &sphere, &nurbs ); break;
+      case 1: zCone3DCreate( &cone, &c1, &c2, 1, 0 ); zCone3DToNURBS( &cone, &nurbs ); break;
+      case 2: zEllips3DCreate( &ellips, &c1, ZVEC3DX, ZVEC3DY, ZVEC3DZ, 1, 0.7, 0.4, 0 ); zEllips3DToNURBS( &ellips, &nurbs ); break;
+      }
+      if( j >= 3 ) zNURBS3DInsertKnot( &nurbs, 0, zNURBS3DKnotS(&nurbs,0) + 1.0e-6 );
+      for( k=0; k<num; k++ ){
+        r = k % 2 == 0 ? 3 : pow( 10, zRandF(-13,-1) );
+        zVec3DCreate( &p, c1.c.x+zRandF(-r,r), c1.c.y+zRandF(-r,r), c1.c.z+zRandF(-4,4) );
+        ans = j % 3 == 0 ? zSphere3DSignedDistFromPoint( &sphere, &p ) :
+              j % 3 == 1 ? zCone3DSignedDistFromPoint( &cone, &p ) : zEllips3DSignedDistFromPoint( &ellips, &p );
+        d = zNURBS3DSignedDistFromPoint( &nurbs, &p );
+        if( fabs( fabs(d) - fabs(ans) ) > tol ) result = false;
+        if( fabs( ans ) > tol && d * ans < 0 ) result_sign = false;
+      }
+      zNURBS3DDestroy( &nurbs );
+    }
+  }
+  zAssert( zNURBS3DSignedDistFromPoint (poles), result );
+  zAssert( zNURBS3DSignedDistFromPoint (sign around poles), result_sign );
+}
+
 /* Euler characteristic of a polyhedron, or -1 if there is an edge that is not shared by two faces in
  * the opposite directions */
 int euler(const zPH3D *ph)
@@ -501,9 +545,9 @@ void assert_insert_delete_knot_closed(void)
         euler( &ph ) != ( k % 3 == 2 ? 0 : 2 ) ) result_ph = false;
     zPH3DDestroy( &ph_org );
     zPH3DDestroy( &ph );
-    for( i=0; k<3 && i<50; i++ ){
+    for( i=0; i<50; i++ ){
       zVec3DCreate( &p, c1.c.x + zRandF(-3,3), c1.c.y + zRandF(-3,3), c1.c.z + zRandF(-3,3) );
-      if( fabs( zNURBS3DDistFromPoint( &org, &p ) - zNURBS3DDistFromPoint( &nurbs, &p ) ) > 1.0e-8 ) result_dist = false;
+      if( fabs( zNURBS3DSignedDistFromPoint( &org, &p ) - zNURBS3DSignedDistFromPoint( &nurbs, &p ) ) > 1.0e-8 ) result_dist = false;
     }
     for( i=7; i>=0; i-- )
       if( !zNURBS3DDeleteKnot( &nurbs, i%2, r[i], 1.0e-7 ) ) result = false;
@@ -513,7 +557,7 @@ void assert_insert_delete_knot_closed(void)
   }
   zAssert( zNURBS3DInsertKnot + zNURBS3DDeleteKnot (closed surface), result );
   zAssert( zNURBS3DInsertKnot + zNURBS3DToPH, result_ph );
-  zAssert( zNURBS3DInsertKnot + zNURBS3DDistFromPoint, result_dist );
+  zAssert( zNURBS3DInsertKnot + zNURBS3DSignedDistFromPoint, result_dist );
 }
 
 void assert_insert_delete_knot_invalid(void)
@@ -1507,6 +1551,7 @@ int main(void)
   assert_clone_xform();
   assert_mirror();
   assert_closed();
+  assert_signed_dist_pole();
   assert_to_ph_merge();
   assert_chord_length_param();
   assert_fit_exact();

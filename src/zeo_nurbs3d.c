@@ -377,7 +377,8 @@ typedef struct{
   int num_found;       /* number of the closest points found in the current patch */
   double scale;        /* magnitude of coordinates */
   zVec3D cp;           /* the closest point */
-  zVec3D norm;         /* pseudo-normal vector at the closest point */
+  zVec3D norm;         /* pseudo-normal vector by the current patch at the closest point */
+  double side;         /* positive or negative if the original point is on the side of the normal vector or not */
 } _zNURBS3DClosestWork;
 
 /* basis functions concerned with the current patch and their derivatives with respect to a parameter. */
@@ -457,6 +458,18 @@ static bool _zNURBS3DClosestDiff(const _zNURBS3DClosestWork *work, const double 
     zVec3DDivDRC( &r->dd[i], den );
   }
   return true;
+}
+
+/* check if a point on the current patch is a pole with respect to the parameter of an axis, namely, if the
+ * derivative of the position with respect to it vanishes. It is also regarded as a pole if the displacement
+ * in the range of the parameter is as small as the rounding error of the position. */
+static bool _zNURBS3DClosestIsPole(const _zNURBS3DClosestWork *work, const _zNURBS3DDiff *diff, int axis)
+{
+  double d;
+
+  d = zVec3DNorm( &diff->d[axis] );
+  return d <= zTOL * zVec3DNorm( &diff->d[1-axis] ) ||
+         d * ( work->hi[axis] - work->lo[axis] ) <= zTOL * zVec3DNorm( &diff->s );
 }
 
 /* slope of the descent of the distance at a pole on a border of the current patch.
@@ -550,7 +563,7 @@ static double _zNURBS3DClosestDescent(const _zNURBS3DClosestWork *work, double x
     for( k=0; k<2; k++ ) norm[k] = zVec3DNorm( &r.d[k] );
     if( norm[0] == 0 && norm[1] == 0 ) break;
     for( k=0; k<2; k++ ){
-      is_pole[k] = norm[k] <= zTOL * norm[1-k];
+      is_pole[k] = _zNURBS3DClosestIsPole( work, &r, k );
       g[k] = is_pole[k] ? 0 : zVec3DInnerProd( &r.d[k], &e );
       is_free[k] = fabs( g[k] ) > zTOL * norm[k] * sqrt( f ) &&
         !( x[k] <= work->lo[k] && g[k] < 0 ) && !( x[k] >= work->hi[k] && g[k] > 0 );
@@ -648,6 +661,7 @@ static bool _zNURBS3DClosestWorkCreate(_zNURBS3DClosestWork *work, const zNURBS3
     work->scale = _zMax( work->scale, _zMax( fabs( p->e[i] ), fabs( zNURBS3DCP(nurbs,0,0)->e[i] ) ) );
   zVec3DZero( &work->cp );
   zVec3DZero( &work->norm );
+  work->side = 0;
   for( i=0; i<2; i++ ){
     n[i] = zNURBS3DOrder(nurbs,i) + 1;
     work->div[i] = zNURBS3DOrder(nurbs,i) > 1 ?
@@ -758,7 +772,7 @@ static void _zNURBS3DClosestAddNorm(_zNURBS3DClosestWork *work, const double x[]
     side[k] = x[k] <= work->lo[k] + tol ? 1 : x[k] >= work->hi[k] - tol ? -1 : 0;
   }
   for( k=0; k<2; k++ ){
-    if( zVec3DNorm( &diff->d[k] ) > zTOL * zVec3DNorm( &diff->d[1-k] ) ) continue;
+    if( !_zNURBS3DClosestIsPole( work, diff, k ) ) continue;
     if( side[1-k] == 0 ) return;
     /* a pole, around which the directions to leave it are turned */
     y[1-k] = x[1-k];
@@ -800,7 +814,7 @@ static bool _zNURBS3DClosestIsFound(_zNURBS3DClosestWork *work, const double x[]
   for( i=0; i<work->num_found; i++ ){
     y = &work->found[2*i];
     for( k=0; k<2; k++ ) /* the parameter of a pole is arbitrary */
-      if( zVec3DNorm( &diff->d[k] ) > zTOL * zVec3DNorm( &diff->d[1-k] ) &&
+      if( !_zNURBS3DClosestIsPole( work, diff, k ) &&
           fabs( x[k] - y[k] ) > ZNURBS3D_CLOSEST_POS_TOL * ( work->hi[k] - work->lo[k] ) ) break;
     if( k == 2 ) return true;
   }
@@ -810,28 +824,34 @@ static bool _zNURBS3DClosestIsFound(_zNURBS3DClosestWork *work, const double x[]
   return false;
 }
 
-/* update the pseudo-normal vector at the closest point, where x is the parameters of a local minimum in
- * the current patch, d is the distance to it, and dmin is the minimum distance found so far. It is
- * initialized if d is less than dmin, and the normal vector is added if it is the same point. */
-static void _zNURBS3DClosestUpdateNorm(_zNURBS3DClosestWork *work, const double x[], double d, double dmin)
+/* update the side of the surface on which the original point is, where x is the parameters of a local
+ * minimum in the current patch, d is the distance to it, and dmin is the minimum distance found so far. It
+ * is initialized if d is less than dmin, and the inner product of the error vector and the pseudo-normal
+ * vector by the patch is added if it is the same point. The error vector is computed for each, since
+ * different points at the same distance might not be distinguished if they are close to each other. */
+static void _zNURBS3DClosestUpdateSide(_zNURBS3DClosestWork *work, const double x[], double d, double dmin)
 {
   _zNURBS3DDiff r;
+  zVec3D e;
 
   if( d > dmin + zTOL * work->scale || !_zNURBS3DClosestDiff( work, x, 1, &r ) ) return;
   if( d < dmin - zTOL * work->scale ){
     zVec3DCopy( &r.s, &work->cp );
-    zVec3DZero( &work->norm );
+    work->side = 0;
     work->num_found = 0;
   } else
   if( zVec3DDist( &r.s, &work->cp ) > ZNURBS3D_CLOSEST_POS_TOL * work->scale ) return;
-  if( !_zNURBS3DClosestIsFound( work, x, &r ) && _zNURBS3DClosestPatchHasArea( work ) )
-    _zNURBS3DClosestAddNorm( work, x, &r );
+  if( _zNURBS3DClosestIsFound( work, x, &r ) || !_zNURBS3DClosestPatchHasArea( work ) ) return;
+  zVec3DZero( &work->norm );
+  _zNURBS3DClosestAddNorm( work, x, &r );
+  zVec3DSub( work->p, &r.s, &e );
+  work->side += zVec3DInnerProd( &e, &work->norm );
 }
 
 /* find the closest point in the current patch by descending the distance from the local minima among
- * samples. f, u and v are updated if a closer point is found. If norm is true, the pseudo-normal vector is
- * also updated. */
-static void _zNURBS3DClosestInPatch(_zNURBS3DClosestWork *work, bool norm, double *f, double *u, double *v)
+ * samples. f, u and v are updated if a closer point is found. If side is true, the side of the surface on
+ * which the original point is is also updated. */
+static void _zNURBS3DClosestInPatch(_zNURBS3DClosestWork *work, bool side, double *f, double *u, double *v)
 {
   double x[2], fn;
   int i, j, k, n[2];
@@ -851,7 +871,7 @@ static void _zNURBS3DClosestInPatch(_zNURBS3DClosestWork *work, bool norm, doubl
       x[0] = work->lo[0] + ( work->hi[0] - work->lo[0] ) * i / work->div[0];
       x[1] = work->lo[1] + ( work->hi[1] - work->lo[1] ) * j / work->div[1];
       fn = _zNURBS3DClosestDescent( work, x, work->dist[i*(work->div[1]+1)+j] );
-      if( norm ) _zNURBS3DClosestUpdateNorm( work, x, sqrt( fn ), sqrt( *f ) );
+      if( side ) _zNURBS3DClosestUpdateSide( work, x, sqrt( fn ), sqrt( *f ) );
       if( fn < *f ){
         *f = fn;
         *u = x[0];
@@ -861,11 +881,11 @@ static void _zNURBS3DClosestInPatch(_zNURBS3DClosestWork *work, bool norm, doubl
 }
 
 /* closest point of a 3D point on a NURBS surface.
- * If norm is not the null pointer, the pseudo-normal vector at the closest point is stored in it, which
- * is not normalized. The closest point can be shared by multiple patches at an edge or a vertex, which are
- * not necessarily adjacent to each other in the space of the parameters. Hence, all the patches at the same
- * distance are examined in this case. */
-static double _zNURBS3DClosest(const zNURBS3D *nurbs, const zVec3D *p, zVec3D *nn, double *u, double *v, zVec3D *norm)
+ * If is_inside is not the null pointer, whether the point is on the opposite side of the pseudo-normal
+ * vector at the closest point is stored in it. The closest point can be shared by multiple patches at an
+ * edge or a vertex, which are not necessarily adjacent to each other in the space of the parameters. Hence,
+ * all the patches at the same distance are examined in this case. */
+static double _zNURBS3DClosest(const zNURBS3D *nurbs, const zVec3D *p, zVec3D *nn, double *u, double *v, bool *is_inside)
 {
   _zNURBS3DClosestWork work;
   double utmp, vtmp, f = HUGE_VAL;
@@ -876,11 +896,11 @@ static double _zNURBS3DClosest(const zNURBS3D *nurbs, const zVec3D *p, zVec3D *n
   *u = 0.5 * ( zNURBS3DKnotS(nurbs,0) + zNURBS3DKnotE(nurbs,0) );
   *v = 0.5 * ( zNURBS3DKnotS(nurbs,1) + zNURBS3DKnotE(nurbs,1) );
   if( !_zNURBS3DClosestWorkCreate( &work, nurbs, p ) ) return HUGE_VAL;
-  while( work.num > 0 && ( work.heap[0].d < f || ( norm && sqrt( work.heap[0].d ) <= sqrt( f ) + zTOL * work.scale ) ) ){
+  while( work.num > 0 && ( work.heap[0].d < f || ( is_inside && sqrt( work.heap[0].d ) <= sqrt( f ) + zTOL * work.scale ) ) ){
     _zNURBS3DClosestPopPatch( &work );
-    _zNURBS3DClosestInPatch( &work, norm != NULL, &f, u, v );
+    _zNURBS3DClosestInPatch( &work, is_inside != NULL, &f, u, v );
   }
-  if( norm ) zVec3DCopy( &work.norm, norm );
+  if( is_inside ) *is_inside = work.side < 0;
   _zNURBS3DClosestWorkDestroy( &work );
   if( !zNURBS3DVec( nurbs, *u, *v, nn ) ) return HUGE_VAL;
   return zVec3DDist( p, nn );
@@ -902,12 +922,12 @@ double zNURBS3DDistFromPoint(const zNURBS3D *nurbs, const zVec3D *p)
 /* signed distance from a 3D point to a NURBS surface. */
 double zNURBS3DSignedDistFromPoint(const zNURBS3D *nurbs, const zVec3D *p)
 {
-  zVec3D cp, e, norm;
+  zVec3D cp;
   double d;
+  bool is_inside;
 
-  if( ( d = _zNURBS3DClosest( nurbs, p, &cp, NULL, NULL, &norm ) ) == HUGE_VAL ) return d;
-  zVec3DSub( p, &cp, &e );
-  return zVec3DInnerProd( &e, &norm ) < 0 ? -d : d;
+  if( ( d = _zNURBS3DClosest( nurbs, p, &cp, NULL, NULL, &is_inside ) ) == HUGE_VAL ) return d;
+  return is_inside ? -d : d;
 }
 
 /* check if a 3D point is inside of a NURBS surface. */
