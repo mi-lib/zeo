@@ -199,6 +199,23 @@ void assert_sphere3d_fit(void)
   zAssert( C++::zSphere3D::fit, result );
 }
 
+void assert_ph3d_fill_sphere(void)
+{
+  zPH3D ph;
+  zSphere3DList list;
+  int n;
+  bool result;
+
+  tetra_create( ph );
+  n = ph.fillSphere( list, 0.7, 0.1 );
+  result = n > 1 && n == zListSize(&list);
+  if( ph.fillSphere( &list, 0.7, 0.1 ) != n || zListSize(&list) != n ) result = false; /* the output is reused */
+  list.destroy();
+  n = zPH3DFillSphereDefault( &ph, &list );
+  if( ph.fillSphere( &list ) != n || ph.fillSphere( list ) != n || zListSize(&list) != n ) result = false;
+  zAssert( C++::zPH3D::fillSphere, result );
+}
+
 int main(void)
 {
   zRandInit();
@@ -207,6 +224,7 @@ int main(void)
   assert_ph3d_check();
   assert_ph3d_merge_vert();
   assert_ph3d_file();
+  assert_ph3d_fill_sphere();
   assert_pg2d_alloc();
   assert_pg2d_copy();
   assert_sphere3d_fit();

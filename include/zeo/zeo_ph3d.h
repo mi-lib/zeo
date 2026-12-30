@@ -71,6 +71,8 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zPH3D ){
   double signedDistanceFromPoint(const zVec3D &point) const;
   bool pointIsInside(const zVec3D *point, double margin) const;
   bool pointIsInside(const zVec3D &point, double margin) const;
+  int fillSphere(zSphere3DList *list, double fillratio, double tol) const;
+  int fillSphere(zSphere3DList &list, double fillratio, double tol) const;
   double volume() const;
   zVec3D *barycenter(zVec3D *center) const;
   zVec3D barycenter() const;
@@ -276,6 +278,40 @@ __ZEO_EXPORT double zPH3DDistFromPoint(const zPH3D *ph, const zVec3D *point);
 __ZEO_EXPORT double zPH3DSignedDistFromPoint(const zPH3D *ph, const zVec3D *point);
 __ZEO_EXPORT bool zPH3DPointIsInside(const zPH3D *ph, const zVec3D *point, double margin);
 
+/*! \brief default ratio of the volume of a polyhedron to be filled with spheres */
+#define ZEO_FILL_SPHERE_RATIO_DEFAULT ( 0.9 )
+/*! \brief default tolerance of spheres to stick out of a polyhedron */
+#define ZEO_FILL_SPHERE_TOL_DEFAULT   ( 0.05 )
+/*! \brief maximum number of spheres to fill a polyhedron */
+#define ZEO_FILL_SPHERE_NUM_MAX       100
+
+/*! \brief fill a 3D polyhedron with spheres.
+ *
+ * zPH3DFillSphere() finds spheres that approximately fill a 3D polyhedron \a ph for collision checking.
+ * The result is stored as a list of spheres pointed by \a list.
+ * \a fillratio is the ratio of the volume of \a ph to be covered by the union of the spheres, which has to
+ * be larger than 0 and not larger than 1. The volume is numerically measured, so that the actual ratio
+ * might be less than \a fillratio by a few percent of the volume.
+ * \a tol is the tolerance of depth by which spheres stick out of \a ph. It is a ratio to half of the longest
+ * side of the axis-aligned bounding box of \a ph. If it is zero or negative, all spheres are inside of
+ * \a ph, while many more spheres are required than those for a positive value.
+ * The spheres are chosen one after another in order to newly fill the volume as much as possible with less
+ * overlap. zListForEach() visits them in this order. The result is always the same for the same arguments.
+ * The number of spheres is limited to ZEO_FILL_SPHERE_NUM_MAX. If the volume filled with them does not
+ * reach \a fillratio, zPH3DFillSphere() warns it, and the spheres found so far are stored in \a list.
+ * \a ph can be non-convex, but has to be closed.
+ *
+ * zPH3DFillSphereDefault() does the same with zPH3DFillSphere() with ZEO_FILL_SPHERE_RATIO_DEFAULT and
+ * ZEO_FILL_SPHERE_TOL_DEFAULT for \a fillratio and \a tol, respectively.
+ * \return
+ * zPH3DFillSphere() and zPH3DFillSphereDefault() return the number of spheres, which is always the size
+ * of \a list. If \a fillratio is invalid, if \a ph does not have volume, or if they fail to allocate
+ * memory, they return zero and make \a list empty.
+ */
+__ZEO_EXPORT int zPH3DFillSphere(const zPH3D *ph, double fillratio, double tol, zSphere3DList *list);
+#define zPH3DFillSphereDefault(ph,list) \
+  zPH3DFillSphere( ph, ZEO_FILL_SPHERE_RATIO_DEFAULT, ZEO_FILL_SPHERE_TOL_DEFAULT, list )
+
 /*! \brief volume of a 3D polyhedron.
  *
  * zPH3DVolume() calculates the volume of a polyhedron \a ph.
@@ -472,6 +508,8 @@ inline double zPH3D::signedDistanceFromPoint(const zVec3D *point) const { return
 inline double zPH3D::signedDistanceFromPoint(const zVec3D &point) const { return zPH3DSignedDistFromPoint( this, &point ); }
 inline bool zPH3D::pointIsInside(const zVec3D *point, double margin = zTOL) const { return zPH3DPointIsInside( this, point, margin ); }
 inline bool zPH3D::pointIsInside(const zVec3D &point, double margin = zTOL) const { return zPH3DPointIsInside( this, &point, margin ); }
+inline int zPH3D::fillSphere(zSphere3DList *list, double fillratio = ZEO_FILL_SPHERE_RATIO_DEFAULT, double tol = ZEO_FILL_SPHERE_TOL_DEFAULT) const { list->destroy(); return zPH3DFillSphere( this, fillratio, tol, list ); }
+inline int zPH3D::fillSphere(zSphere3DList &list, double fillratio = ZEO_FILL_SPHERE_RATIO_DEFAULT, double tol = ZEO_FILL_SPHERE_TOL_DEFAULT) const { return fillSphere( &list, fillratio, tol ); }
 inline double zPH3D::volume() const { return zPH3DVolume( this ); }
 inline zVec3D *zPH3D::barycenter(zVec3D *center) const { return zPH3DBarycenter( this, center ); }
 inline zVec3D zPH3D::barycenter() const { zVec3D center; zPH3DBarycenter( this, &center ); return center; }

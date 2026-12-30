@@ -332,6 +332,384 @@ bool zPH3DPointIsInside(const zPH3D *ph, const zVec3D *point, double margin)
   return margin > 0 && zPH3DBoundaryClosest( ph, point, &cp ) < margin;
 }
 
+/* number of cells of the grid in a polyhedron to measure volumes */
+#define ZEO_PH3D_FILL_CELL_NUM     12000
+/* maximum number of cells of the whole grid */
+#define ZEO_PH3D_FILL_CELL_NUM_MAX 4000000
+/* number of variations of displacements of representative points in cells */
+#define ZEO_PH3D_FILL_SHIFT_NUM    4093
+/* ratio of radii of successive candidates of spheres at the same center */
+#define ZEO_PH3D_FILL_RADIUS_RATIO 0.8
+/* weights of the overlapping volume and the volume that sticks out against the newly filled volume */
+#define ZEO_PH3D_FILL_WEIGHT_OVERLAP     0.3
+#define ZEO_PH3D_FILL_WEIGHT_OVERLAP_MIN 0.01
+#define ZEO_PH3D_FILL_WEIGHT_OUT         0.3
+
+/* candidate of a sphere to fill a polyhedron */
+typedef struct{
+  int i[3];      /* indices of the cell at the center */
+  double radius; /* radius */
+  double gain;   /* the latest gain or the upper limit of it, which never increases by adding other spheres */
+} _zPH3DFillCandidate;
+
+/* bounding sphere of a face */
+typedef struct{
+  zVec3D center;
+  double radius;
+} _zPH3DFillFaceBall;
+
+/* a grid of cubic cells over a polyhedron. The volume is measured by counting representative points of
+ * cells, each of which is shifted from the center of the cell differently, since faces of a polyhedron
+ * parallel to the grid would cause a large error otherwise. */
+typedef struct{
+  const zPH3D *ph;
+  double h;       /* edge length of a cell */
+  zVec3D org;     /* center of the first cell */
+  int size[3];    /* number of cells in each direction */
+  int total;      /* total number of cells */
+  int inside_num; /* number of the representative points inside of the polyhedron */
+  int center_num; /* number of the centers of cells inside of the polyhedron */
+  int filled_num; /* number of the representative points filled with spheres */
+  float *depth;   /* depths of the centers of cells, which are zero outside */
+  int *count;     /* numbers of spheres that cover the representative points, -1 outside */
+  zVec3D *shift;  /* displacements of representative points */
+  int *face;      /* indices of faces */
+  _zPH3DFillFaceBall *ball;
+} _zPH3DFillGrid;
+
+#define _zPH3DFillGridIndex(grid,i,j,k) ( ( (i) * (grid)->size[1] + (j) ) * (grid)->size[2] + (k) )
+
+/* displacement of the representative point of a cell from the center of the cell. */
+#define _zPH3DFillGridShift(grid,index) ( &(grid)->shift[(index)%ZEO_PH3D_FILL_SHIFT_NUM] )
+
+/* create displacements of representative points by an additive recurrence. */
+static void _zPH3DFillGridInitShift(_zPH3DFillGrid *grid)
+{
+  const double step[] = { 0.8191725133961645, 0.6710436067037893, 0.5497004779019703 };
+  double s;
+  int i, j;
+
+  for( i=0; i<ZEO_PH3D_FILL_SHIFT_NUM; i++ )
+    for( j=0; j<3; j++ ){
+      s = step[j] * i;
+      grid->shift[i].e[j] = grid->h * ( s - floor(s) - 0.5 );
+    }
+}
+
+/* free memory of a grid. */
+static void _zPH3DFillGridDestroy(_zPH3DFillGrid *grid)
+{
+  free( grid->depth );
+  free( grid->count );
+  free( grid->shift );
+  free( grid->face );
+  free( grid->ball );
+}
+
+/* the closest face to a point out of listed ones, which is moved to the head of the list. */
+static double _zPH3DFillGridClosest(_zPH3DFillGrid *grid, int face_num, const zVec3D *point)
+{
+  zVec3D cp;
+  _zPH3DFillFaceBall *ball;
+  double d, r, dist_min = HUGE_VAL;
+  int i, i_min = 0;
+
+  for( i=0; i<face_num; i++ ){
+    ball = &grid->ball[grid->face[i]];
+    r = dist_min + ball->radius;
+    if( zVec3DSqrDist( &ball->center, point ) >= r * r ) continue;
+    if( ( d = zTri3DClosest( zPH3DFace(grid->ph,grid->face[i]), point, &cp ) ) < dist_min ){
+      dist_min = d;
+      i_min = i;
+    }
+  }
+  zSwap( int, grid->face[0], grid->face[i_min] );
+  return dist_min;
+}
+
+/* find depths of a block of cells recursively. The first face_num faces of the list are those that are
+ * possibly the closest to a point in the block. The order of them is changed. side is positive if the
+ * whole block is known to be inside of the polyhedron, or zero if it is unknown. */
+static void _zPH3DFillGridSetBlock(_zPH3DFillGrid *grid, const int begin[], const int size[], int face_num, int side)
+{
+  zVec3D center, point;
+  _zPH3DFillFaceBall *ball;
+  double dist, radius, r;
+  int i, axis, index, next_begin[3], next_size[3];
+
+  for( radius=0, axis=0, i=0; i<3; i++ ){
+    center.e[i] = grid->org.e[i] + grid->h * ( begin[i] + 0.5 * ( size[i] - 1 ) );
+    radius += zSqr( size[i] );
+    if( size[i] > size[axis] ) axis = i;
+  }
+  radius = 0.5 * grid->h * sqrt( radius );
+  dist = _zPH3DFillGridClosest( grid, face_num, &center );
+  if( side == 0 && dist > radius ){
+    if( !_zPH3DWindingIsInside( grid->ph, &center ) ) return;
+    side = 1;
+  }
+  if( size[axis] == 1 ){
+    index = _zPH3DFillGridIndex( grid, begin[0], begin[1], begin[2] );
+    if( side > 0 || _zPH3DWindingIsInside( grid->ph, &center ) ){
+      grid->depth[index] = dist;
+      grid->center_num++;
+    }
+    zVec3DAdd( &center, _zPH3DFillGridShift(grid,index), &point );
+    r = zVec3DDist( &point, &center );
+    if( side > 0 || ( r < dist ? grid->depth[index] > 0 : _zPH3DWindingIsInside( grid->ph, &point ) ) ){
+      grid->count[index] = 0;
+      grid->inside_num++;
+    }
+    return;
+  }
+  for( index=0, i=0; i<face_num; i++ ){ /* faces possibly the closest to a point in the block */
+    ball = &grid->ball[grid->face[i]];
+    r = dist + 2 * radius + ball->radius;
+    if( zVec3DSqrDist( &ball->center, &center ) > r * r ) continue;
+    zSwap( int, grid->face[index], grid->face[i] );
+    index++;
+  }
+  for( i=0; i<3; i++ ){
+    next_begin[i] = begin[i];
+    next_size[i] = size[i];
+  }
+  next_size[axis] = size[axis] / 2;
+  _zPH3DFillGridSetBlock( grid, next_begin, next_size, index, side );
+  next_begin[axis] += next_size[axis];
+  next_size[axis] = size[axis] - next_size[axis];
+  _zPH3DFillGridSetBlock( grid, next_begin, next_size, index, side );
+}
+
+/* create a grid over a polyhedron. */
+static bool _zPH3DFillGridCreate(_zPH3DFillGrid *grid, const zPH3D *ph, const zAABox3D *box, double volume)
+{
+  const int begin[] = { 0, 0, 0 };
+  double total;
+  int i, j;
+
+  grid->ph = ph;
+  for( grid->h = pow( volume / ZEO_PH3D_FILL_CELL_NUM, 1.0/3 ); ; grid->h *= 1.1 ){
+    for( total=1, i=0; i<3; i++ )
+      total *= ceil( ( box->max.e[i] - box->min.e[i] ) / grid->h );
+    if( total <= ZEO_PH3D_FILL_CELL_NUM_MAX ) break;
+  }
+  for( grid->total=1, i=0; i<3; i++ ){
+    grid->size[i] = ceil( ( box->max.e[i] - box->min.e[i] ) / grid->h );
+    grid->total *= grid->size[i];
+    grid->org.e[i] = 0.5 * ( box->min.e[i] + box->max.e[i] - grid->h * ( grid->size[i] - 1 ) );
+  }
+  grid->inside_num = grid->center_num = grid->filled_num = 0;
+  grid->depth = zAlloc( float, grid->total );
+  grid->count = zAlloc( int, grid->total );
+  grid->shift = zAlloc( zVec3D, ZEO_PH3D_FILL_SHIFT_NUM );
+  grid->face = zAlloc( int, zPH3DFaceNum(ph) );
+  grid->ball = zAlloc( _zPH3DFillFaceBall, zPH3DFaceNum(ph) );
+  if( !grid->depth || !grid->count || !grid->shift || !grid->face || !grid->ball ){
+    ZALLOCERROR();
+    _zPH3DFillGridDestroy( grid );
+    return false;
+  }
+  _zPH3DFillGridInitShift( grid );
+  for( i=0; i<grid->total; i++ ) grid->count[i] = -1;
+  for( i=0; i<zPH3DFaceNum(ph); i++ ){
+    grid->face[i] = i;
+    zTri3DBarycenter( zPH3DFace(ph,i), &grid->ball[i].center );
+    for( j=0; j<3; j++ )
+      grid->ball[i].radius = zMax( grid->ball[i].radius, zVec3DDist( zPH3DFaceVert(ph,i,j), &grid->ball[i].center ) );
+    grid->ball[i].radius *= 1 + 1.0e-12;
+  }
+  _zPH3DFillGridSetBlock( grid, begin, grid->size, zPH3DFaceNum(ph), 0 );
+  return true;
+}
+
+/* count representative points covered by a candidate of a sphere. The numbers of points not covered yet
+ * and that of spheres that cover the others are put into fresh and overlap, respectively. If update is the
+ * true value, the sphere is added. */
+static int _zPH3DFillGridCount(_zPH3DFillGrid *grid, const _zPH3DFillCandidate *cand, int *fresh, int *overlap, bool update)
+{
+  zVec3D d, *shift;
+  double r, r2, w;
+  int i, j, k, l, index, n = 0, min[3], max[3];
+
+  r = cand->radius / grid->h;
+  r2 = zSqr( cand->radius );
+  /* cells farther than the radius plus half of the edge have no points in the sphere. */
+  for( i=0; i<3; i++ ){
+    l = zMin( r + 0.5, grid->size[i] );
+    min[i] = zMax( cand->i[i] - l, 0 );
+    max[i] = zMin( cand->i[i] + l, grid->size[i] - 1 );
+  }
+  *fresh = *overlap = 0;
+  for( i=min[0]; i<=max[0]; i++ )
+    for( j=min[1]; j<=max[1]; j++ ){
+      w = r * r - zSqr( zMax( abs( i - cand->i[0] ) - 0.5, 0 ) ) - zSqr( zMax( abs( j - cand->i[1] ) - 0.5, 0 ) );
+      if( w <= 0 ) continue;
+      l = zMin( sqrt( w ) + 0.5, grid->size[2] );
+      min[2] = zMax( cand->i[2] - l, 0 );
+      max[2] = zMin( cand->i[2] + l, grid->size[2] - 1 );
+      for( k=min[2]; k<=max[2]; k++ ){
+        index = _zPH3DFillGridIndex( grid, i, j, k );
+        if( grid->count[index] < 0 ) continue;
+        shift = _zPH3DFillGridShift( grid, index );
+        d.e[0] = shift->e[0] + grid->h * ( i - cand->i[0] );
+        d.e[1] = shift->e[1] + grid->h * ( j - cand->i[1] );
+        d.e[2] = shift->e[2] + grid->h * ( k - cand->i[2] );
+        if( _zVec3DSqrNorm( &d ) >= r2 ) continue;
+        n++;
+        if( grid->count[index] == 0 )
+          (*fresh)++;
+        else
+          *overlap += grid->count[index];
+        if( update ) grid->count[index]++;
+      }
+    }
+  return n;
+}
+
+/* gain of a candidate of a sphere, namely, the volume newly filled with it subtracted by the weighted
+ * volumes overlapping with the others and sticking out of the polyhedron in the unit of the cell. */
+static double _zPH3DFillGridGain(_zPH3DFillGrid *grid, const _zPH3DFillCandidate *cand, double weight)
+{
+  double out;
+  int n, fresh, overlap;
+
+  n = _zPH3DFillGridCount( grid, cand, &fresh, &overlap, false );
+  out = 4.0 * zPI / 3.0 * pow( cand->radius / grid->h, 3 ) - n;
+  return fresh - weight * overlap - ZEO_PH3D_FILL_WEIGHT_OUT * zMax( out, 0 );
+}
+
+/* reset gains of candidates of spheres to the upper limits of them, namely, the number of cells that can
+ * have points in each sphere. */
+static void _zPH3DFillGridResetGain(const _zPH3DFillGrid *grid, _zPH3DFillCandidate *cand, int num)
+{
+  int i;
+
+  for( i=0; i<num; i++ )
+    cand[i].gain = 4.0 * zPI / 3.0 * pow( cand[i].radius / grid->h + sqrt(3), 3 );
+}
+
+/* create candidates of spheres at all centers of cells inside of a polyhedron. */
+static _zPH3DFillCandidate *_zPH3DFillGridCreateCandidate(const _zPH3DFillGrid *grid, double tol, int *num)
+{
+  _zPH3DFillCandidate *cand = NULL;
+  double radius, radius_min;
+  int i, j, k, pass;
+
+  radius_min = grid->h; /* smaller spheres are not measurable */
+  for( pass=0; pass<2; pass++ ){
+    *num = 0;
+    for( i=0; i<grid->size[0]; i++ )
+      for( j=0; j<grid->size[1]; j++ )
+        for( k=0; k<grid->size[2]; k++ ){
+          if( ( radius = grid->depth[_zPH3DFillGridIndex(grid,i,j,k)] ) <= 0 ) continue;
+          for( radius+=tol; radius>=radius_min; radius*=ZEO_PH3D_FILL_RADIUS_RATIO ){
+            if( cand ){
+              cand[*num].i[0] = i;
+              cand[*num].i[1] = j;
+              cand[*num].i[2] = k;
+              cand[*num].radius = radius;
+            }
+            (*num)++;
+          }
+        }
+    if( *num == 0 || cand ) break;
+    if( !( cand = zAlloc( _zPH3DFillCandidate, *num ) ) ){
+      ZALLOCERROR();
+      break;
+    }
+  }
+  return cand;
+}
+
+/* find the best candidate. Since the gain never increases unless the weight is changed, candidates with
+ * the latest gains less than the best are skipped. */
+static _zPH3DFillCandidate *_zPH3DFillGridBestCandidate(_zPH3DFillGrid *grid, _zPH3DFillCandidate *cand, int num, double weight)
+{
+  _zPH3DFillCandidate *best = NULL;
+  double gain = 0;
+  int i;
+
+  for( i=0; i<num; i++ ){
+    if( cand[i].gain <= gain ) continue;
+    cand[i].gain = _zPH3DFillGridGain( grid, &cand[i], weight );
+    if( cand[i].gain > gain ){
+      gain = cand[i].gain;
+      best = &cand[i];
+    }
+  }
+  return best;
+}
+
+/* fill a grid with spheres one after another in the descending order of gain. */
+static bool _zPH3DFillGridSphere(_zPH3DFillGrid *grid, double fillratio, double tol, zSphere3DList *list)
+{
+  _zPH3DFillCandidate *cand, *best;
+  zSphere3D sphere;
+  zVec3D center;
+  double weight = ZEO_PH3D_FILL_WEIGHT_OVERLAP;
+  int i, num, fresh, overlap;
+  bool ret = true;
+
+  if( !( cand = _zPH3DFillGridCreateCandidate( grid, tol, &num ) ) ) return num == 0;
+  _zPH3DFillGridResetGain( grid, cand, num );
+  while( grid->filled_num < fillratio * grid->inside_num && zListSize(list) < ZEO_FILL_SPHERE_NUM_MAX ){
+    if( !( best = _zPH3DFillGridBestCandidate( grid, cand, num, weight ) ) ){
+      if( weight == 0 ) break;
+      /* allow more overlap to increase the filled volume. */
+      if( ( weight *= 0.5 ) < ZEO_PH3D_FILL_WEIGHT_OVERLAP_MIN ) weight = 0;
+      _zPH3DFillGridResetGain( grid, cand, num );
+      continue;
+    }
+    _zPH3DFillGridCount( grid, best, &fresh, &overlap, true );
+    grid->filled_num += fresh;
+    for( i=0; i<3; i++ )
+      center.e[i] = grid->org.e[i] + grid->h * best->i[i];
+    zSphere3DCreate( &sphere, &center, best->radius, 0 );
+    if( !zSphere3DListAdd( list, &sphere ) ){
+      zSphere3DListDestroy( list );
+      ret = false;
+      break;
+    }
+  }
+  free( cand );
+  return ret;
+}
+
+/* fill a 3D polyhedron with spheres. */
+int zPH3DFillSphere(const zPH3D *ph, double fillratio, double tol, zSphere3DList *list)
+{
+  _zPH3DFillGrid grid;
+  zAABox3D box;
+  double volume, length;
+
+  zListInit( list );
+  if( !( fillratio > 0 && fillratio <= 1 ) ){
+    ZRUNERROR( ZEO_ERR_PH_INVALID_FILLRATIO, fillratio );
+    return 0;
+  }
+  if( zPH3DFaceNum(ph) == 0 ){
+    ZRUNERROR( ZEO_ERR_NOFACE );
+    return 0;
+  }
+  zPH3DAABB( ph, &box );
+  length = zMax3( box.max.c.x - box.min.c.x, box.max.c.y - box.min.c.y, box.max.c.z - box.min.c.z );
+  volume = fabs( zPH3DVolume( ph ) );
+  if( !( volume > zTOL * length * length * length ) ){
+    ZRUNERROR( ZEO_ERR_PH_NOVOLUME );
+    return 0;
+  }
+  if( !_zPH3DFillGridCreate( &grid, ph, &box, volume ) ) return 0;
+  if( _zPH3DFillGridSphere( &grid, fillratio, 0.5 * length * zMax( tol, 0 ), list ) ){
+    if( zListIsEmpty( list ) )
+      ZRUNERROR( ZEO_ERR_PH_NOVOLUME );
+    else
+    if( grid.filled_num < fillratio * grid.inside_num )
+      ZRUNWARN( ZEO_WARN_PH_FILLRATIO, zListSize(list), (double)grid.filled_num / grid.inside_num, fillratio );
+  }
+  _zPH3DFillGridDestroy( &grid );
+  return zListSize(list);
+}
+
 /* volume of a 3D polyhedron.
  * It is measured from a vertex instead of the origin to avoid cancellation. */
 double zPH3DVolume(const zPH3D *ph)

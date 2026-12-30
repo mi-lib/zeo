@@ -906,6 +906,130 @@ void assert_ph3d_create_torus(void)
   zAssert( zPH3DCreateTorus, result );
 }
 
+/* check if spheres in a list are in a polyhedron within a tolerance and fill it by a specified ratio. */
+bool check_fill_sphere(const zPH3D *ph, const zSphere3DList *list, double fillratio, double tol)
+{
+  zAABox3D box;
+  zSphere3DListCell *cp;
+  zVec3D p;
+  double length;
+  int i, n = 0, filled = 0;
+
+  zPH3DAABB( ph, &box );
+  length = zMax3( box.max.c.x-box.min.c.x, box.max.c.y-box.min.c.y, box.max.c.z-box.min.c.z );
+  zListForEach( list, cp )
+    if( zSphere3DRadius(&cp->data) <= 0 ||
+        zPH3DSignedDistFromPoint( ph, zSphere3DCenter(&cp->data) ) + zSphere3DRadius(&cp->data) > ( 0.5 * tol + 1.0e-6 ) * length ) return false;
+  for( i=0; i<10000; i++ ){
+    zVec3DCreate( &p, zRandF(box.min.c.x,box.max.c.x), zRandF(box.min.c.y,box.max.c.y), zRandF(box.min.c.z,box.max.c.z) );
+    if( !zPH3DPointIsInside( ph, &p, zTOL ) ) continue;
+    n++;
+    zListForEach( list, cp )
+      if( zSphere3DPointIsInside( &cp->data, &p, zTOL ) ){
+        filled++;
+        break;
+      }
+  }
+  return filled > ( fillratio - 0.05 ) * n;
+}
+
+/* create a box, an L-shaped prism or a torus in a random frame. */
+void create_shape_to_fill(zPH3D *ph, int type, double scale)
+{
+  const double xy[][2] = { { 0, 0 }, { 2, 0 }, { 2, 1 }, { 1, 1 }, { 1, 3 }, { 0, 3 } };
+  zVec3D loop[12], v, axis;
+  zBox3D box;
+  zFrame3D frame;
+  int i;
+
+  switch( type ){
+  case 0:
+    zBox3DCreateAlign( &box, ZVEC3DZERO, zRandF(1,3), zRandF(1,3), zRandF(1,3) );
+    zBox3DToPH( &box, ph );
+    break;
+  case 1:
+    for( i=0; i<6; i++ ) zVec3DCreate( &loop[i], xy[i][0], xy[i][1], 0 );
+    zVec3DCreate( &v, 0, 0, 1 );
+    zPH3DCreatePrism( ph, loop, 6, &v );
+    break;
+  default:
+    for( i=0; i<12; i++ ) zVec3DCreate( &loop[i], 3+cos(zPIx2*i/12), 0, sin(zPIx2*i/12) );
+    zVec3DCreate( &axis, 0, 0, 1 );
+    zPH3DCreateTorus( ph, loop, 12, 12, ZVEC3DZERO, &axis );
+  }
+  zPH3DScaleDRC( ph, scale );
+  zFrame3DFromPosZYX( &frame, zRandF(-10,10)*scale, zRandF(-10,10)*scale, zRandF(-10,10)*scale, zRandF(-zPI,zPI), zRandF(-zPI_2,zPI_2), zRandF(-zPI,zPI) );
+  zPH3DXform( ph, &frame, ph );
+}
+
+void assert_ph3d_fill_sphere(void)
+{
+  const double scale[] = { 0.001, 1, 1000 };
+  zPH3D ph, ph_flip;
+  zSphere3DList list, list2;
+  zSphere3DListCell *cp1, *cp2;
+  int i, n;
+  bool result = true, result_inside = true, result_default = true, result_limit = true, result_flip = true;
+
+  zEchoOff();
+  for( i=0; i<6; i++ ){
+    create_shape_to_fill( &ph, i%3, scale[zRandI(0,2)] );
+    n = zPH3DFillSphere( &ph, 0.8, 0.1, &list );
+    if( n <= 1 || n != zListSize(&list) || !check_fill_sphere( &ph, &list, 0.8, 0.1 ) ) result = false;
+    /* the direction of faces does not matter */
+    zPH3DClone( &ph, &ph_flip );
+    zPH3DFlipDRC( &ph_flip );
+    if( zPH3DFillSphere( &ph_flip, 0.8, 0.1, &list2 ) != n ) result_flip = false;
+    zPH3DDestroy( &ph_flip );
+    for( cp1=zListTail(&list), cp2=zListTail(&list2); result_flip && cp1!=zListRoot(&list); cp1=zListCellNext(cp1), cp2=zListCellNext(cp2) )
+      if( !zVec3DMatch( zSphere3DCenter(&cp1->data), zSphere3DCenter(&cp2->data) ) ||
+          zSphere3DRadius(&cp1->data) != zSphere3DRadius(&cp2->data) ) result_flip = false;
+    zSphere3DListDestroy( &list );
+    zSphere3DListDestroy( &list2 );
+    /* spheres completely inside */
+    n = zPH3DFillSphere( &ph, 0.6, 0, &list );
+    if( n <= 1 || n != zListSize(&list) || !check_fill_sphere( &ph, &list, 0.6, 0 ) ) result_inside = false;
+    zSphere3DListDestroy( &list );
+    n = zPH3DFillSphereDefault( &ph, &list );
+    if( n <= 1 || n != zListSize(&list) ||
+        !check_fill_sphere( &ph, &list, n < ZEO_FILL_SPHERE_NUM_MAX ? ZEO_FILL_SPHERE_RATIO_DEFAULT : 0.8, ZEO_FILL_SPHERE_TOL_DEFAULT ) ) result_default = false;
+    zSphere3DListDestroy( &list );
+    /* unreachable ratio */
+    n = zPH3DFillSphere( &ph, 1, 0, &list );
+    if( n != ZEO_FILL_SPHERE_NUM_MAX || n != zListSize(&list) || !check_fill_sphere( &ph, &list, 0.6, 0 ) ) result_limit = false;
+    zSphere3DListDestroy( &list );
+    zPH3DDestroy( &ph );
+  }
+  zEchoOn();
+  zAssert( zPH3DFillSphere, result );
+  zAssert( zPH3DFillSphere (flipped faces), result_flip );
+  zAssert( zPH3DFillSphere (zero tolerance), result_inside );
+  zAssert( zPH3DFillSphere (maximum number), result_limit );
+  zAssert( zPH3DFillSphereDefault, result_default );
+}
+
+void assert_ph3d_fill_sphere_invalid(void)
+{
+  zPH3D ph;
+  zSphere3DList list;
+  int i;
+  bool result = true;
+
+  create_shape_to_fill( &ph, 0, 1 );
+  zEchoOff();
+  if( zPH3DFillSphere( &ph, 0, 0.1, &list ) != 0 || !zListIsEmpty(&list) ) result = false;
+  if( zPH3DFillSphere( &ph, -1, 0.1, &list ) != 0 || !zListIsEmpty(&list) ) result = false;
+  if( zPH3DFillSphere( &ph, 1.1, 0.1, &list ) != 0 || !zListIsEmpty(&list) ) result = false;
+  for( i=0; i<zPH3DVertNum(&ph); i++ ) /* flattened */
+    zPH3DVert(&ph,i)->c.z = 0;
+  if( zPH3DFillSphere( &ph, 0.9, 0.1, &list ) != 0 || !zListIsEmpty(&list) ) result = false;
+  zPH3DDestroy( &ph );
+  zPH3DInit( &ph );
+  if( zPH3DFillSphere( &ph, 0.9, 0.1, &list ) != 0 || !zListIsEmpty(&list) ) result = false;
+  zEchoOn();
+  zAssert( zPH3DFillSphere (invalid cases), result );
+}
+
 int main(int argc, char *argv[])
 {
   zRandInit();
@@ -922,6 +1046,8 @@ int main(int argc, char *argv[])
   assert_ph3d_is_convex_degenerate();
   assert_ph3d_volume_barycenter_far();
   assert_ph3d_inertia();
+  assert_ph3d_fill_sphere();
+  assert_ph3d_fill_sphere_invalid();
   assert_ph3d_read_ply();
   assert_ph3d_read_stl();
   assert_ph3d_stl_bin();

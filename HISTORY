@@ -1,3 +1,5 @@
+2026.12.30. Added tests of zPH3DFillSphere to ph3d_test and cpp_ph3d_test. [test]
+2026.12.30. Added zPH3DFillSphere and zPH3DFillSphereDefault. [zeo_ph3d, zeo_errmsg]
 2026.12.30. Added tests of zSphere3DList to sphere_test and cpp_list_test. [test]
 2026.12.30. Added zSphere3DList, zSphere3DListAdd and zSphere3DListDestroy. [zeo_elem3d_sphere]
 2026.12.30. Debugged _zShape3DPHClone and _zShape3DPHMirror to free memory if they fail. [zeo_shape3d_ph]
