@@ -43,6 +43,14 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zMultiShape3D ){
   zOpticalInfo *addOptic(const zOpticalInfo *oi);
   zOpticalInfo *addOptic(const zOpticalInfo &oi);
   bool setShapeOptic(const char *shapename, const char *oiname);
+  zShape3D *addShape(const zShape3D *shape);
+  zShape3D *addShape(const zShape3D &shape);
+  zMultiShape3D *merge(const zMultiShape3D *subms);
+  zMultiShape3D *merge(const zMultiShape3D &subms);
+  zMultiShape3D *addPH3DList(const zPH3DList *list, const char *basename, const zOpticalInfo *oi);
+  zMultiShape3D *addPH3DList(const zPH3DList &list, const char *basename, const zOpticalInfo *oi);
+  zMultiShape3D *fromPH3DList(const zPH3DList *list, const char *basename, const zOpticalInfo *oi);
+  zMultiShape3D *fromPH3DList(const zPH3DList &list, const char *basename, const zOpticalInfo *oi);
   const zVec3D *contigVert(const zVec3D *point, double *distance) const;
   const zVec3D *contigVert(const zVec3D &point, double *distance) const;
   double closest(const zVec3D *point, zVec3D *closestpoint) const;
@@ -152,6 +160,50 @@ __ZEO_EXPORT zShape3D *zMultiShape3DFindShape(const zMultiShape3D *ms, const cha
 __ZEO_EXPORT zOpticalInfo *zMultiShape3DAddOptic(zMultiShape3D *ms, const zOpticalInfo *oi);
 __ZEO_EXPORT bool zMultiShape3DSetShapeOptic(zMultiShape3D *ms, const char *shapename, const char *oiname);
 
+/*! \brief add a shape and other multiple shapes to multiple 3D shapes.
+ *
+ * zMultiShape3DAddShape() adds a copy of a shape \a shape to multiple 3D shapes \a ms. The set of optical
+ * information and the texture of \a shape are also added to \a ms, if they are not in \a ms.
+ *
+ * zMultiShape3DMerge() adds copies of all shapes, sets of optical information and textures of multiple 3D
+ * shapes \a subms to \a ms. Sets of optical information and textures that are out of \a subms are not copied
+ * but shared by the shapes in \a subms and \a ms.
+ *
+ * In the both functions, a set of optical information is not added but shared, if \a ms already has that with
+ * the same name and the same parameters.
+ * \return
+ * zMultiShape3DAddShape() returns a pointer to the added shape in \a ms.
+ * zMultiShape3DMerge() returns a pointer \a ms.
+ * They return the null pointer without changing the contents of \a ms, if \a ms has a shape or a texture with
+ * the same name, if \a ms has a set of optical information with the same name but different parameters, or if
+ * they fail to allocate memory. zMultiShape3DAddShape() also fails if either the shape, the optical
+ * information, or the texture to be added is not named.
+ * \notes
+ * The arrays in \a ms might be reallocated. Pointers to shapes, optical information and textures in \a ms might
+ * become invalid, except those from shapes in \a ms. This also applies to zMultiShape3DAddPH3DList().
+ */
+__ZEO_EXPORT zShape3D *zMultiShape3DAddShape(zMultiShape3D *ms, const zShape3D *shape);
+__ZEO_EXPORT zMultiShape3D *zMultiShape3DMerge(zMultiShape3D *ms, const zMultiShape3D *subms);
+
+/*! \brief convert a list of polyhedra to multiple 3D shapes.
+ *
+ * zMultiShape3DAddPH3DList() adds copies of polyhedra in a list \a list to multiple 3D shapes \a ms.
+ * The added shapes are named as \a basename followed by numbers from 0.
+ * \a oi is a set of optical information for all the added shapes, which is added to \a ms in the same way with
+ * zMultiShape3DAddOptic(). If it is the null pointer, no optical information is associated with them.
+ *
+ * zMultiShape3DFromPH3DList() initializes \a ms, and then, converts \a list to \a ms in the same way.
+ * \return
+ * zMultiShape3DAddPH3DList() and zMultiShape3DFromPH3DList() return a pointer \a ms.
+ * They return the null pointer if \a ms has a shape with the same name with any of those to be added, if \a oi
+ * cannot be added to \a ms, or if they fail to allocate memory. In these cases, zMultiShape3DAddPH3DList() does
+ * not change the contents of \a ms, and zMultiShape3DFromPH3DList() makes \a ms empty.
+ * \sa
+ * zMultiShape3DAddOptic, zMultiShape3DSetShapeOptic, zPH3DConvexDecomp
+ */
+__ZEO_EXPORT zMultiShape3D *zMultiShape3DAddPH3DList(zMultiShape3D *ms, const zPH3DList *list, const char *basename, const zOpticalInfo *oi);
+__ZEO_EXPORT zMultiShape3D *zMultiShape3DFromPH3DList(zMultiShape3D *ms, const zPH3DList *list, const char *basename, const zOpticalInfo *oi);
+
 /*! \brief contiguous vertex, the closest point, and inside check of multiple shapes.
  *
  * zMultiShape3DContigVert() finds the closest vertex of polyhedra in multiple shapes \a ms to a point
@@ -233,6 +285,22 @@ inline const zShape3D *zMultiShape3D::findShape(const char *name) const { return
 inline zOpticalInfo *zMultiShape3D::addOptic(const zOpticalInfo *oi){ return zMultiShape3DAddOptic( this, oi ); }
 inline zOpticalInfo *zMultiShape3D::addOptic(const zOpticalInfo &oi){ return zMultiShape3DAddOptic( this, &oi ); }
 inline bool zMultiShape3D::setShapeOptic(const char *shapename, const char *oiname){ return zMultiShape3DSetShapeOptic( this, shapename, oiname ); }
+inline zShape3D *zMultiShape3D::addShape(const zShape3D *shape){ return zMultiShape3DAddShape( this, shape ); }
+inline zShape3D *zMultiShape3D::addShape(const zShape3D &shape){ return zMultiShape3DAddShape( this, &shape ); }
+inline zMultiShape3D *zMultiShape3D::merge(const zMultiShape3D *subms){ return zMultiShape3DMerge( this, subms ); }
+inline zMultiShape3D *zMultiShape3D::merge(const zMultiShape3D &subms){ return zMultiShape3DMerge( this, &subms ); }
+inline zMultiShape3D *zMultiShape3D::addPH3DList(const zPH3DList *list, const char *basename, const zOpticalInfo *oi = NULL){ return zMultiShape3DAddPH3DList( this, list, basename, oi ); }
+inline zMultiShape3D *zMultiShape3D::addPH3DList(const zPH3DList &list, const char *basename, const zOpticalInfo *oi = NULL){ return zMultiShape3DAddPH3DList( this, &list, basename, oi ); }
+/* The previous contents are replaced only if the conversion succeeds. */
+inline zMultiShape3D *zMultiShape3D::fromPH3DList(const zPH3DList *list, const char *basename, const zOpticalInfo *oi = NULL){
+  zMultiShape3D ms;
+  if( !zMultiShape3DFromPH3DList( &ms, list, basename, oi ) ) return NULL;
+  zMultiShape3DDestroy( this );
+  ms.shape_array.moveto( shape_array );
+  ms.optic_array.moveto( optic_array );
+  return this;
+}
+inline zMultiShape3D *zMultiShape3D::fromPH3DList(const zPH3DList &list, const char *basename, const zOpticalInfo *oi = NULL){ return fromPH3DList( &list, basename, oi ); }
 inline const zVec3D *zMultiShape3D::contigVert(const zVec3D *point, double *distance = NULL) const { return zMultiShape3DContigVert( this, point, distance ); }
 inline const zVec3D *zMultiShape3D::contigVert(const zVec3D &point, double *distance = NULL) const { return zMultiShape3DContigVert( this, &point, distance ); }
 inline double zMultiShape3D::closest(const zVec3D *point, zVec3D *closestpoint) const { return zMultiShape3DClosest( this, point, closestpoint ); }

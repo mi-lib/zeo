@@ -7,6 +7,9 @@
 #include <zeo/zeo_multishape3d.h>
 #include <zeo/zeo_bv3d.h>
 
+/* maximum number of characters added to the base name of shapes for identifiers of them. */
+#define _ZEO_MULTISHAPE_NAME_DIGIT 16
+
 /* initialize multiple shapes. */
 zMultiShape3D *zMultiShape3DInit(zMultiShape3D *ms)
 {
@@ -45,13 +48,13 @@ static zOpticalInfo *_zMultiShape3DFindClonedOptic(const zOpticalInfoArray *org,
   return optic;
 }
 
-/* find the clone of a texture referred to by a shape. A texture out of the original multiple shapes is shared. */
-static zTexture *_zMultiShape3DFindClonedTexture(const zMultiShape3D *org, const zMultiShape3D *cln, zTexture *texture)
+/* find the counterpart in an array of a texture referred to by a shape in the same way. */
+static zTexture *_zMultiShape3DFindClonedTexture(const zTextureArray *org, const zTextureArray *cln, zTexture *texture)
 {
   int i;
 
-  for( i=0; i<zMultiShape3DTextureNum(org); i++ )
-    if( texture == zMultiShape3DTexture(org,i) ) return zMultiShape3DTexture(cln,i);
+  for( i=0; i<zArraySize(org); i++ )
+    if( texture == zArrayElemNC(org,i) ) return zArrayElemNC(cln,i);
   return texture;
 }
 
@@ -83,7 +86,7 @@ zMultiShape3D *zMultiShape3DClone(const zMultiShape3D *org)
     if( !zShape3DClone( zMultiShape3DShape(org,i), zMultiShape3DShape(cln,i),
           _zMultiShape3DFindClonedOptic( zMultiShape3DOpticArray(org), zMultiShape3DOpticArray(cln), zShape3DOptic(zMultiShape3DShape(org,i)) ) ) ) goto FAILURE;
     zShape3DSetTexture( zMultiShape3DShape(cln,i),
-      _zMultiShape3DFindClonedTexture( org, cln, zShape3DTexture(zMultiShape3DShape(org,i)) ) );
+      _zMultiShape3DFindClonedTexture( zMultiShape3DTextureArray(org), zMultiShape3DTextureArray(cln), zShape3DTexture(zMultiShape3DShape(org,i)) ) );
   }
   return cln;
 
@@ -152,6 +155,70 @@ static bool _zMultiShape3DExpandOpticArray(zMultiShape3D *ms, int num)
   return true;
 }
 
+/* expand the array of textures of multiple shapes by a number in the same way. */
+static bool _zMultiShape3DExpandTextureArray(zMultiShape3D *ms, int num)
+{
+  zTextureArray array;
+  zShape3D *shape;
+  int i, size;
+
+  size = zMultiShape3DTextureNum(ms);
+  if( size + num <= zArrayCapacity(zMultiShape3DTextureArray(ms)) ){
+    zMultiShape3DSetTextureNum( ms, size + num );
+  } else{
+    if( zArrayIsBorrowed(zMultiShape3DTextureArray(ms)) ){
+      ZRUNERROR( ZEDA_ERR_ARRAY_BORROWED );
+      return false;
+    }
+    zArrayInit( &array );
+    zArrayExpand( &array, zTexture, size + num );
+    if( zArraySize(&array) != size + num ) return false;
+    if( size > 0 )
+      memcpy( (void *)zArrayBuf(&array), (void *)zMultiShape3DTextureBuf(ms), sizeof(zTexture)*size );
+    for( i=0; i<zMultiShape3DShapeNum(ms); i++ ){
+      shape = zMultiShape3DShape(ms,i);
+      zShape3DSetTexture( shape, _zMultiShape3DFindClonedTexture( zMultiShape3DTextureArray(ms), &array, zShape3DTexture(shape) ) );
+    }
+    zArrayMoveTo( &array, zMultiShape3DTextureArray(ms) );
+  }
+  for( i=size; i<zMultiShape3DTextureNum(ms); i++ )
+    zTextureInit( zMultiShape3DTexture(ms,i) );
+  return true;
+}
+
+/* expand the array of shapes of multiple shapes by a number. The new ones are initialized. */
+static bool _zMultiShape3DExpandShapeArray(zMultiShape3D *ms, int num)
+{
+  int i, size;
+
+  size = zMultiShape3DShapeNum(ms);
+  zArrayExpand( zMultiShape3DShapeArray(ms), zShape3D, size + num );
+  if( zMultiShape3DShapeNum(ms) != size + num ) return false;
+  for( i=size; i<zMultiShape3DShapeNum(ms); i++ )
+    zShape3DInit( zMultiShape3DShape(ms,i) );
+  return true;
+}
+
+/* remove shapes, sets of optical information and textures added to multiple shapes, so that the numbers of
+ * them are restored. */
+static void _zMultiShape3DRestore(zMultiShape3D *ms, int num_shape, int num_optic, int num_texture)
+{
+  int i;
+
+  for( i=num_shape; i<zMultiShape3DShapeNum(ms); i++ )
+    zShape3DDestroy( zMultiShape3DShape(ms,i) );
+  zMultiShape3DSetShapeNum( ms, num_shape );
+  for( i=num_optic; i<zMultiShape3DOpticNum(ms); i++ )
+    zOpticalInfoDestroy( zMultiShape3DOptic(ms,i) );
+  zMultiShape3DSetOpticNum( ms, num_optic );
+  for( i=num_texture; i<zMultiShape3DTextureNum(ms); i++ )
+    zTextureDestroy( zMultiShape3DTexture(ms,i) );
+  zMultiShape3DSetTextureNum( ms, num_texture );
+}
+
+/* check if an instance of a named class is named. */
+#define _zNameIsValid(c) ( zNamePtr(c) && strcmp( zNamePtr(c), ZNONAME ) != 0 )
+
 /* check if two sets of optical information have the same parameters. */
 static bool _zMultiShape3DOpticIsSame(const zOpticalInfo *oi1, const zOpticalInfo *oi2)
 {
@@ -173,7 +240,7 @@ zOpticalInfo *zMultiShape3DAddOptic(zMultiShape3D *ms, const zOpticalInfo *oi)
 
   for( i=0; i<zMultiShape3DOpticNum(ms); i++ )
     if( oi == ( optic = zMultiShape3DOptic(ms,i) ) ) return optic;
-  if( !zNamePtr(oi) || strcmp( zNamePtr(oi), ZNONAME ) == 0 ){
+  if( !_zNameIsValid(oi) ){
     ZRUNERROR( ZEO_ERR_MULTISHAPE_UNNAMED_OPTIC );
     return NULL;
   }
@@ -207,6 +274,196 @@ bool zMultiShape3DSetShapeOptic(zMultiShape3D *ms, const char *shapename, const 
   }
   zShape3DSetOptic( shape, optic );
   return true;
+}
+
+/* add a texture to multiple shapes. If it is already in the multiple shapes, nothing is added. */
+static zTexture *_zMultiShape3DAddTexture(zMultiShape3D *ms, const zTexture *src)
+{
+  zTexture *texture;
+  int i;
+
+  for( i=0; i<zMultiShape3DTextureNum(ms); i++ )
+    if( src == ( texture = zMultiShape3DTexture(ms,i) ) ) return texture;
+  if( !_zNameIsValid(src) ){
+    ZRUNERROR( ZEO_ERR_MULTISHAPE_UNNAMED_TEXTURE );
+    return NULL;
+  }
+  if( zMultiShape3DFindTexture( ms, zName(src) ) ){
+    ZRUNERROR( ZEO_ERR_MULTISHAPE_DUP_TEXTURE, zName(src) );
+    return NULL;
+  }
+  if( !_zMultiShape3DExpandTextureArray( ms, 1 ) ) return NULL;
+  texture = zArrayHead(zMultiShape3DTextureArray(ms));
+  if( !zTextureClone( src, texture ) ){
+    zMultiShape3DSetTextureNum( ms, zMultiShape3DTextureNum(ms)-1 );
+    return NULL;
+  }
+  return texture;
+}
+
+/* add a shape to multiple shapes. */
+zShape3D *zMultiShape3DAddShape(zMultiShape3D *ms, const zShape3D *shape)
+{
+  zShape3D *cln;
+  zOpticalInfo *optic = NULL;
+  zTexture *texture = NULL;
+  int num_shape, num_optic, num_texture;
+
+  if( !_zNameIsValid(shape) ){
+    ZRUNERROR( ZEO_ERR_MULTISHAPE_UNNAMED_SHAPE );
+    return NULL;
+  }
+  if( zMultiShape3DFindShape( ms, zName(shape) ) ){
+    ZRUNERROR( ZEO_ERR_MULTISHAPE_DUP_SHAPE, zName(shape) );
+    return NULL;
+  }
+  num_shape = zMultiShape3DShapeNum(ms);
+  num_optic = zMultiShape3DOpticNum(ms);
+  num_texture = zMultiShape3DTextureNum(ms);
+  if( zShape3DOptic(shape) && !( optic = zMultiShape3DAddOptic( ms, zShape3DOptic(shape) ) ) ) goto FAILURE;
+  if( zShape3DTexture(shape) && !( texture = _zMultiShape3DAddTexture( ms, zShape3DTexture(shape) ) ) ) goto FAILURE;
+  if( !_zMultiShape3DExpandShapeArray( ms, 1 ) ) goto FAILURE;
+  cln = zArrayHead(zMultiShape3DShapeArray(ms));
+  if( !zShape3DClone( shape, cln, optic ) ) goto FAILURE;
+  zShape3DSetTexture( cln, texture );
+  return cln;
+
+ FAILURE:
+  _zMultiShape3DRestore( ms, num_shape, num_optic, num_texture );
+  return NULL;
+}
+
+/* check if multiple shapes can be merged to another without any conflicts of names. */
+static bool _zMultiShape3DIsMergeable(const zMultiShape3D *ms, const zMultiShape3D *subms)
+{
+  zOpticalInfo *optic;
+  int i;
+
+  for( i=0; i<zMultiShape3DShapeNum(subms); i++ )
+    if( zMultiShape3DFindShape( ms, zName(zMultiShape3DShape(subms,i)) ) ){
+      ZRUNERROR( ZEO_ERR_MULTISHAPE_DUP_SHAPE, zName(zMultiShape3DShape(subms,i)) );
+      return false;
+    }
+  for( i=0; i<zMultiShape3DOpticNum(subms); i++ )
+    if( ( optic = zMultiShape3DFindOptic( ms, zName(zMultiShape3DOptic(subms,i)) ) ) &&
+        !_zMultiShape3DOpticIsSame( optic, zMultiShape3DOptic(subms,i) ) ){
+      ZRUNERROR( ZEO_ERR_MULTISHAPE_DUP_OPTIC, zName(optic) );
+      return false;
+    }
+  for( i=0; i<zMultiShape3DTextureNum(subms); i++ )
+    if( zMultiShape3DFindTexture( ms, zName(zMultiShape3DTexture(subms,i)) ) ){
+      ZRUNERROR( ZEO_ERR_MULTISHAPE_DUP_TEXTURE, zName(zMultiShape3DTexture(subms,i)) );
+      return false;
+    }
+  return true;
+}
+
+/* merge multiple shapes to another. */
+zMultiShape3D *zMultiShape3DMerge(zMultiShape3D *ms, const zMultiShape3D *subms)
+{
+  zShape3D *shape;
+  zOpticalInfo *optic;
+  int num_shape, num_optic, num_texture, i, j, n;
+
+  if( ms == subms ){
+    ZRUNERROR( ZEO_ERR_MULTISHAPE_SELFMERGE );
+    return NULL;
+  }
+  if( !_zMultiShape3DIsMergeable( ms, subms ) ) return NULL;
+  num_shape = zMultiShape3DShapeNum(ms);
+  num_optic = zMultiShape3DOpticNum(ms);
+  num_texture = zMultiShape3DTextureNum(ms);
+  /* the clones of shapes refer to the original optical information and textures at first, and are updated
+   * whenever the arrays are reallocated */
+  if( !_zMultiShape3DExpandShapeArray( ms, zMultiShape3DShapeNum(subms) ) ) goto FAILURE;
+  for( i=0; i<zMultiShape3DShapeNum(subms); i++ ){
+    shape = zMultiShape3DShape(subms,i);
+    if( !zShape3DClone( shape, zMultiShape3DShape(ms,num_shape+i), zShape3DOptic(shape) ) ) goto FAILURE;
+  }
+  /* optical info. array, where those with the same names and parameters are shared */
+  for( n=0, i=0; i<zMultiShape3DOpticNum(subms); i++ )
+    if( !zMultiShape3DFindOptic( ms, zName(zMultiShape3DOptic(subms,i)) ) ) n++;
+  if( !_zMultiShape3DExpandOpticArray( ms, n ) ) goto FAILURE;
+  for( n=num_optic, i=0; i<zMultiShape3DOpticNum(subms); i++ ){
+    zNameFind( zMultiShape3DOpticBuf(ms), num_optic, zName(zMultiShape3DOptic(subms,i)), optic );
+    if( !optic ){
+      optic = zMultiShape3DOptic(ms,n);
+      n++;
+      if( !zOpticalInfoClone( zMultiShape3DOptic(subms,i), optic ) ) goto FAILURE;
+    }
+    for( j=num_shape; j<zMultiShape3DShapeNum(ms); j++ )
+      if( zShape3DOptic(zMultiShape3DShape(ms,j)) == zMultiShape3DOptic(subms,i) )
+        zShape3DSetOptic( zMultiShape3DShape(ms,j), optic );
+  }
+  /* texture array */
+  if( !_zMultiShape3DExpandTextureArray( ms, zMultiShape3DTextureNum(subms) ) ) goto FAILURE;
+  for( i=0; i<zMultiShape3DTextureNum(subms); i++ ){
+    if( !zTextureClone( zMultiShape3DTexture(subms,i), zMultiShape3DTexture(ms,num_texture+i) ) ) goto FAILURE;
+    for( j=num_shape; j<zMultiShape3DShapeNum(ms); j++ )
+      if( zShape3DTexture(zMultiShape3DShape(ms,j)) == zMultiShape3DTexture(subms,i) )
+        zShape3DSetTexture( zMultiShape3DShape(ms,j), zMultiShape3DTexture(ms,num_texture+i) );
+  }
+  return ms;
+
+ FAILURE:
+  _zMultiShape3DRestore( ms, num_shape, num_optic, num_texture );
+  return NULL;
+}
+
+/* add a list of polyhedra to multiple shapes. */
+zMultiShape3D *zMultiShape3DAddPH3DList(zMultiShape3D *ms, const zPH3DList *list, const char *basename, const zOpticalInfo *oi)
+{
+  zPH3DListCell *cp;
+  zShape3D *shape;
+  zOpticalInfo *optic = NULL;
+  char *name;
+  int num_shape, num_optic, i;
+
+  if( !basename ){
+    ZRUNERROR( ZEO_ERR_MULTISHAPE_UNNAMED_SHAPE );
+    return NULL;
+  }
+  if( !( name = zAlloc( char, strlen(basename)+_ZEO_MULTISHAPE_NAME_DIGIT ) ) ){
+    ZALLOCERROR();
+    return NULL;
+  }
+  num_shape = zMultiShape3DShapeNum(ms);
+  num_optic = zMultiShape3DOpticNum(ms);
+  for( i=0; i<zListSize(list); i++ ){
+    sprintf( name, "%s%d", basename, i );
+    if( zMultiShape3DFindShape( ms, name ) ){
+      ZRUNERROR( ZEO_ERR_MULTISHAPE_DUP_SHAPE, name );
+      free( name );
+      return NULL;
+    }
+  }
+  if( oi && !( optic = zMultiShape3DAddOptic( ms, oi ) ) ) goto FAILURE;
+  if( !_zMultiShape3DExpandShapeArray( ms, zListSize(list) ) ) goto FAILURE;
+  i = 0;
+  zListForEach( list, cp ){
+    shape = zMultiShape3DShape(ms,num_shape+i);
+    sprintf( name, "%s%d", basename, i );
+    if( !zNameSet( shape, name ) ||
+        !( shape->body = ( shape->com = &zeo_shape3d_ph_com )->_clone( &cp->data ) ) ) goto FAILURE;
+    zShape3DSetOptic( shape, optic );
+    i++;
+  }
+  free( name );
+  return ms;
+
+ FAILURE:
+  free( name );
+  _zMultiShape3DRestore( ms, num_shape, num_optic, zMultiShape3DTextureNum(ms) );
+  return NULL;
+}
+
+/* convert a list of polyhedra to multiple shapes. */
+zMultiShape3D *zMultiShape3DFromPH3DList(zMultiShape3D *ms, const zPH3DList *list, const char *basename, const zOpticalInfo *oi)
+{
+  zMultiShape3DInit( ms );
+  if( zMultiShape3DAddPH3DList( ms, list, basename, oi ) ) return ms;
+  zMultiShape3DDestroy( ms );
+  return NULL;
 }
 
 /* find contiguous vertex of multiple shapes to a point. */

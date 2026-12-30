@@ -253,6 +253,39 @@ void assert_multishape_optic(void)
   zAssert( C++::zMultiShape3D::addOptic + setShapeOptic, result );
 }
 
+void assert_multishape_add(void)
+{
+  zMultiShape3D ms, sub;
+  zShape3D shape;
+  zPH3D ph;
+  zPH3DList list;
+  zOpticalInfo oi;
+  char name[] = "optic";
+  bool result, result_list = true;
+
+  oi.create( 0.1, 0.2, 0.3, name );
+  shape.createBox( { 0, 0, 0 }, 1, 2, 3 );
+  zNameSet( &shape, "shape0" );
+  shape.optic = &oi;
+  result = ms.addShape( shape ) == ms.shape(0) && ms.shape(0)->optic == ms.optic(0) && ms.optic(0) != &oi;
+  zNameFree( &shape );
+  zNameSet( &shape, "shape1" );
+  if( sub.addShape( &shape ) != sub.shape(0) || ms.merge( sub ) != &ms || ms.shapeNum() != 2 || ms.opticNum() != 1 || ms.shape(1)->optic != ms.optic(0) ) result = false;
+  zAssert( C++::zMultiShape3D::addShape + merge, result );
+  /* L-shaped prism */
+  zVec3D bottom[] = { { 0, 0, 0 }, { 2, 0, 0 }, { 2, 1, 0 }, { 1, 1, 0 }, { 1, 3, 0 }, { 0, 3, 0 } };
+  zVec3D shift( 0, 0, 1 );
+  zPH3DCreatePrism( &ph, bottom, 6, &shift );
+  if( !zeo::cc3d::convexDecomp( &ph, &list, 0 ) || zListSize(&list) != 2 ) result_list = false;
+  if( ms.addPH3DList( list, "part", ms.optic(0) ) != &ms || ms.shapeNum() != 4 || ms.shape(3)->optic != ms.optic(0) ||
+      fabs( ms.shape(2)->volume() + ms.shape(3)->volume() - 4 ) > 1e-9 ) result_list = false;
+  /* the previous contents are replaced */
+  if( ms.fromPH3DList( list, "shape", ms.optic(0) ) != &ms || ms.shapeNum() != 2 || ms.opticNum() != 1 || !ms.findShape( "shape1" ) ||
+      ms.shape(1)->optic != ms.optic(0) || strcmp( zName(ms.optic(0)), "optic" ) != 0 ) result_list = false;
+  if( ms.fromPH3DList( &list, "part" ) != &ms || ms.shapeNum() != 2 || ms.opticNum() != 0 || ms.shape(0)->optic ) result_list = false;
+  zAssert( C++::zMultiShape3D::addPH3DList + fromPH3DList, result_list );
+}
+
 int main(int argc, char *argv[])
 {
   assert_class();
@@ -268,5 +301,6 @@ int main(int argc, char *argv[])
   assert_multishape_boundingball();
   assert_multishape_to_ph();
   assert_multishape_optic();
+  assert_multishape_add();
   return 0;
 }

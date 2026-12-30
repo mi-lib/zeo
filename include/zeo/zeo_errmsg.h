@@ -139,6 +139,11 @@
 
 #define ZEO_ERR_MULTISHAPE_UNNAMED_OPTIC      "cannot add an unnamed optical info set"
 #define ZEO_ERR_MULTISHAPE_DUP_OPTIC          "%s: a different optical info set with the same name already exists"
+#define ZEO_ERR_MULTISHAPE_UNNAMED_TEXTURE    "cannot add an unnamed texture"
+#define ZEO_ERR_MULTISHAPE_DUP_TEXTURE        "%s: a texture with the same name already exists"
+#define ZEO_ERR_MULTISHAPE_SELFMERGE          "cannot merge multiple shapes to itself"
+#define ZEO_ERR_MULTISHAPE_UNNAMED_SHAPE      "cannot add an unnamed shape"
+#define ZEO_ERR_MULTISHAPE_DUP_SHAPE          "%s: a shape with the same name already exists"
 
 #define ZEO_ERR_EMPTYSET                      "empty set assigned"
 

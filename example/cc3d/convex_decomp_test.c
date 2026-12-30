@@ -117,21 +117,20 @@ bool create_shape(zPH3D *ph, const char *name)
 bool output_original(const zPH3D *ph, const char filename[])
 {
   zMultiShape3D ms;
-  zShape3D *shape;
+  zShape3D shape;
+  zOpticalInfo oi;
   char name[] = "gray";
-  bool ret = false;
+  bool ret;
 
   zMultiShape3DInit( &ms );
-  zMultiShape3DAllocShapeArray( &ms, 1 );
-  zMultiShape3DAllocOpticArray( &ms, 1 );
-  if( zMultiShape3DShapeNum(&ms) != 1 || zMultiShape3DOpticNum(&ms) != 1 ) goto TERMINATE;
-  shape = zMultiShape3DShape(&ms,0);
-  zOpticalInfoCreateSimple( zMultiShape3DOptic(&ms,0), 0.8, 0.8, 0.8, name );
-  if( !zShape3DQueryAssign( shape, "polyhedron" ) || !zPH3DClone( ph, zShape3DPH(shape) ) ) goto TERMINATE;
-  zNameSet( shape, "original" );
-  zShape3DSetOptic( shape, zMultiShape3DOptic(&ms,0) );
-  ret = zMultiShape3DWriteZTK( &ms, filename );
- TERMINATE:
+  zOpticalInfoCreateSimple( &oi, 0.8, 0.8, 0.8, name );
+  zShape3DInit( &shape );
+  zNameSet( &shape, "original" );
+  zShape3DSetOptic( &shape, &oi );
+  ret = zShape3DQueryAssign( &shape, "polyhedron" ) && zPH3DClone( ph, zShape3DPH(&shape) ) &&
+        zMultiShape3DAddShape( &ms, &shape ) && zMultiShape3DWriteZTK( &ms, filename );
+  zShape3DDestroy( &shape );
+  zOpticalInfoDestroy( &oi );
   zMultiShape3DDestroy( &ms );
   return ret;
 }
@@ -141,37 +140,33 @@ bool output_parts(zPH3DList *list, const zVec3D *center, const char filename[])
 {
   zMultiShape3D ms;
   zShape3D *shape;
-  zPH3DListCell *cp;
+  zOpticalInfo oi, *optic;
   zVec3D shift;
   zHSV hsv;
   zRGB rgb;
   char name[BUFSIZ];
-  int i = 0, j;
+  int i, j;
   bool ret = false;
 
-  zMultiShape3DInit( &ms );
-  zMultiShape3DAllocShapeArray( &ms, zListSize(list) );
-  zMultiShape3DAllocOpticArray( &ms, zListSize(list) );
-  if( zMultiShape3DShapeNum(&ms) != zListSize(list) || zMultiShape3DOpticNum(&ms) != zListSize(list) ) goto TERMINATE;
-  zListForEach( list, cp ){
+  if( !zMultiShape3DFromPH3DList( &ms, list, "part", NULL ) ) return false;
+  for( i=0; i<zMultiShape3DShapeNum(&ms); i++ ){
     shape = zMultiShape3DShape(&ms,i);
-    hsv.hue = 360.0 * i / zListSize(list);
+    hsv.hue = 360.0 * i / zMultiShape3DShapeNum(&ms);
     hsv.sat = 0.6;
     hsv.val = 1.0;
     zHSV2RGB( &hsv, &rgb );
     sprintf( name, "color%d", i );
-    zOpticalInfoCreateSimple( zMultiShape3DOptic(&ms,i), rgb.r, rgb.g, rgb.b, name );
-    zOpticalInfoSetOpacity( zMultiShape3DOptic(&ms,i), OPACITY );
-    if( !zShape3DQueryAssign( shape, "polyhedron" ) || !zPH3DClone( &cp->data, zShape3DPH(shape) ) ) goto TERMINATE;
-    zPH3DBarycenter( &cp->data, &shift );
+    zOpticalInfoCreateSimple( &oi, rgb.r, rgb.g, rgb.b, name );
+    zOpticalInfoSetOpacity( &oi, OPACITY );
+    optic = zMultiShape3DAddOptic( &ms, &oi );
+    zOpticalInfoDestroy( &oi );
+    if( !optic ) goto TERMINATE;
+    zShape3DSetOptic( shape, optic );
+    zShape3DBarycenter( shape, &shift );
     zVec3DSubDRC( &shift, center );
     zVec3DMulDRC( &shift, SCALE );
     for( j=0; j<zShape3DVertNum(shape); j++ )
       zVec3DAddDRC( zShape3DVert(shape,j), &shift );
-    sprintf( name, "part%d", i );
-    zNameSet( shape, name );
-    zShape3DSetOptic( shape, zMultiShape3DOptic(&ms,i) );
-    i++;
   }
   ret = zMultiShape3DWriteZTK( &ms, filename );
  TERMINATE:
