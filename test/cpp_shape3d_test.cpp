@@ -229,6 +229,30 @@ void assert_multishape_to_ph(void)
     ms.shape(0)->com == &zeo_shape3d_ph_com && ms.shape(1)->com == &zeo_shape3d_ph_com && zIsTol( ms.shape(0)->volume() - 32, 1e-9 ) );
 }
 
+void assert_multishape_optic(void)
+{
+  zMultiShape3D ms;
+  const zMultiShape3D &c = ms;
+  zOpticalInfo oi;
+  char name[] = "added";
+  bool result = true;
+
+  if( !ms.allocShapeArray( 1 ) || !ms.allocOpticArray( 1 ) || !ms.allocTextureArray( 1 ) ) result = false;
+  ms.shape(0)->createSphere( { 0, 0, 0 }, 1 );
+  zNameSet( ms.shape(0), "shape" );
+  zNameSet( ms.optic(0), "optic" );
+  zNameSet( ms.texture(0), "texture" );
+  zAssert( C++::zMultiShape3D::findOptic + findTexture + findShape, result &&
+    ms.findOptic( "optic" ) == ms.optic(0) && c.findOptic( "optic" ) == c.optic(0) && !c.findOptic( "shape" ) &&
+    ms.findTexture( "texture" ) == ms.texture(0) && c.findTexture( "texture" ) == c.texture(0) && !c.findTexture( "shape" ) &&
+    ms.findShape( "shape" ) == ms.shape(0) && c.findShape( "shape" ) == c.shape(0) && !c.findShape( "optic" ) );
+  if( !ms.setShapeOptic( "shape", "optic" ) || ms.shape(0)->optic != ms.optic(0) ) result = false;
+  oi.create( 0.1, 0.2, 0.3, name );
+  if( ms.addOptic( oi ) != ms.optic(1) || ms.addOptic( &oi ) != ms.optic(1) || ms.opticNum() != 2 || ms.shape(0)->optic != ms.optic(0) ) result = false;
+  if( !ms.setShapeOptic( "shape", "added" ) || ms.shape(0)->optic != ms.optic(1) ) result = false;
+  zAssert( C++::zMultiShape3D::addOptic + setShapeOptic, result );
+}
+
 int main(int argc, char *argv[])
 {
   assert_class();
@@ -243,5 +267,6 @@ int main(int argc, char *argv[])
   assert_to_nurbs();
   assert_multishape_boundingball();
   assert_multishape_to_ph();
+  assert_multishape_optic();
   return 0;
 }

@@ -34,6 +34,15 @@ ZDEF_STRUCT( __ZEO_CLASS_EXPORT, zMultiShape3D ){
   bool allocTextureArray(int num);
   bool allocShapeArray(int num);
   zMultiShape3D *clone() const;
+  zOpticalInfo *findOptic(const char *name);
+  const zOpticalInfo *findOptic(const char *name) const;
+  zTexture *findTexture(const char *name);
+  const zTexture *findTexture(const char *name) const;
+  zShape3D *findShape(const char *name);
+  const zShape3D *findShape(const char *name) const;
+  zOpticalInfo *addOptic(const zOpticalInfo *oi);
+  zOpticalInfo *addOptic(const zOpticalInfo &oi);
+  bool setShapeOptic(const char *shapename, const char *oiname);
   const zVec3D *contigVert(const zVec3D *point, double *distance) const;
   const zVec3D *contigVert(const zVec3D &point, double *distance) const;
   double closest(const zVec3D *point, zVec3D *closestpoint) const;
@@ -110,6 +119,39 @@ __ZEO_EXPORT void zMultiShape3DDestroy(zMultiShape3D *ms);
  */
 __ZEO_EXPORT zMultiShape3D *zMultiShape3DClone(const zMultiShape3D *org);
 
+/*! \brief find a set of optical information, a texture, and a shape of multiple 3D shapes by a name.
+ *
+ * zMultiShape3DFindOptic(), zMultiShape3DFindTexture() and zMultiShape3DFindShape() find a set of optical
+ * information, a texture and a shape with a name \a name in multiple 3D shapes \a ms, respectively.
+ * \return
+ * These functions return a pointer to the found one, or the null pointer if it is not found. If there are
+ * more than one with the same name, the first one is returned.
+ */
+__ZEO_EXPORT zOpticalInfo *zMultiShape3DFindOptic(const zMultiShape3D *ms, const char *name);
+__ZEO_EXPORT zTexture *zMultiShape3DFindTexture(const zMultiShape3D *ms, const char *name);
+__ZEO_EXPORT zShape3D *zMultiShape3DFindShape(const zMultiShape3D *ms, const char *name);
+
+/*! \brief add a set of optical information to multiple 3D shapes, and associate it with a shape.
+ *
+ * zMultiShape3DAddOptic() adds a copy of a set of optical information \a oi to multiple 3D shapes \a ms.
+ * If \a oi is already in \a ms, or if \a ms has that with the same name and the same parameters, nothing is
+ * added. \a oi has to be named.
+ * The array of optical information might be reallocated. Shapes in \a ms are updated to refer to the new
+ * one, while the other pointers to optical information in \a ms might become invalid.
+ *
+ * zMultiShape3DSetShapeOptic() associates a shape named \a shapename in \a ms with a set of optical
+ * information named \a oiname in \a ms.
+ * \return
+ * zMultiShape3DAddOptic() returns a pointer to the set of optical information in \a ms. It returns the null
+ * pointer without changing \a ms if \a oi is not named, if \a ms has that with the same name but different
+ * parameters, or if it fails to allocate memory.
+ *
+ * zMultiShape3DSetShapeOptic() returns the true value if it succeeds. If either the shape or the set of
+ * optical information is not found, it returns the false value.
+ */
+__ZEO_EXPORT zOpticalInfo *zMultiShape3DAddOptic(zMultiShape3D *ms, const zOpticalInfo *oi);
+__ZEO_EXPORT bool zMultiShape3DSetShapeOptic(zMultiShape3D *ms, const char *shapename, const char *oiname);
+
 /*! \brief contiguous vertex, the closest point, and inside check of multiple shapes.
  *
  * zMultiShape3DContigVert() finds the closest vertex of polyhedra in multiple shapes \a ms to a point
@@ -182,6 +224,15 @@ inline bool zMultiShape3D::allocTextureArray(int num){ this->texture_array.alloc
 inline bool zMultiShape3D::allocShapeArray(int num){ this->shape_array.alloc( num ); return zMultiShape3DShapeNum(this) == num; }
 inline zMultiShape3D *zMultiShape3D::toPH(){ return zMultiShape3DToPH( this ); }
 inline zMultiShape3D *zMultiShape3D::clone() const { return zMultiShape3DClone( this ); }
+inline zOpticalInfo *zMultiShape3D::findOptic(const char *name){ return zMultiShape3DFindOptic( this, name ); }
+inline const zOpticalInfo *zMultiShape3D::findOptic(const char *name) const { return zMultiShape3DFindOptic( this, name ); }
+inline zTexture *zMultiShape3D::findTexture(const char *name){ return zMultiShape3DFindTexture( this, name ); }
+inline const zTexture *zMultiShape3D::findTexture(const char *name) const { return zMultiShape3DFindTexture( this, name ); }
+inline zShape3D *zMultiShape3D::findShape(const char *name){ return zMultiShape3DFindShape( this, name ); }
+inline const zShape3D *zMultiShape3D::findShape(const char *name) const { return zMultiShape3DFindShape( this, name ); }
+inline zOpticalInfo *zMultiShape3D::addOptic(const zOpticalInfo *oi){ return zMultiShape3DAddOptic( this, oi ); }
+inline zOpticalInfo *zMultiShape3D::addOptic(const zOpticalInfo &oi){ return zMultiShape3DAddOptic( this, &oi ); }
+inline bool zMultiShape3D::setShapeOptic(const char *shapename, const char *oiname){ return zMultiShape3DSetShapeOptic( this, shapename, oiname ); }
 inline const zVec3D *zMultiShape3D::contigVert(const zVec3D *point, double *distance = NULL) const { return zMultiShape3DContigVert( this, point, distance ); }
 inline const zVec3D *zMultiShape3D::contigVert(const zVec3D &point, double *distance = NULL) const { return zMultiShape3DContigVert( this, &point, distance ); }
 inline double zMultiShape3D::closest(const zVec3D *point, zVec3D *closestpoint) const { return zMultiShape3DClosest( this, point, closestpoint ); }

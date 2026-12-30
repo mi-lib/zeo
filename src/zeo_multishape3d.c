@@ -33,14 +33,15 @@ void zMultiShape3DDestroy(zMultiShape3D *ms)
   zArrayFree( zMultiShape3DTextureArray(ms) );
 }
 
-/* find the clone of a set of optical information referred to by a shape. That out of the original multiple
- * shapes is shared. */
-static zOpticalInfo *_zMultiShape3DFindClonedOptic(const zMultiShape3D *org, const zMultiShape3D *cln, zOpticalInfo *optic)
+/* find the counterpart in an array of a set of optical information referred to by a shape, where the array has
+ * copies of the elements of the original one in the same order. That out of the original array is returned as
+ * it is. */
+static zOpticalInfo *_zMultiShape3DFindClonedOptic(const zOpticalInfoArray *org, const zOpticalInfoArray *cln, zOpticalInfo *optic)
 {
   int i;
 
-  for( i=0; i<zMultiShape3DOpticNum(org); i++ )
-    if( optic == zMultiShape3DOptic(org,i) ) return zMultiShape3DOptic(cln,i);
+  for( i=0; i<zArraySize(org); i++ )
+    if( optic == zArrayElemNC(org,i) ) return zArrayElemNC(cln,i);
   return optic;
 }
 
@@ -80,7 +81,7 @@ zMultiShape3D *zMultiShape3DClone(const zMultiShape3D *org)
   if( zMultiShape3DShapeNum(cln) != zMultiShape3DShapeNum(org) ) goto FAILURE;
   for( i=0; i<zMultiShape3DShapeNum(cln); i++ ){
     if( !zShape3DClone( zMultiShape3DShape(org,i), zMultiShape3DShape(cln,i),
-          _zMultiShape3DFindClonedOptic( org, cln, zShape3DOptic(zMultiShape3DShape(org,i)) ) ) ) goto FAILURE;
+          _zMultiShape3DFindClonedOptic( zMultiShape3DOpticArray(org), zMultiShape3DOpticArray(cln), zShape3DOptic(zMultiShape3DShape(org,i)) ) ) ) goto FAILURE;
     zShape3DSetTexture( zMultiShape3DShape(cln,i),
       _zMultiShape3DFindClonedTexture( org, cln, zShape3DTexture(zMultiShape3DShape(org,i)) ) );
   }
@@ -90,6 +91,122 @@ zMultiShape3D *zMultiShape3DClone(const zMultiShape3D *org)
   zMultiShape3DDestroy( cln );
   free( cln );
   return NULL;
+}
+
+/* find a set of optical information of multiple shapes by a name. */
+zOpticalInfo *zMultiShape3DFindOptic(const zMultiShape3D *ms, const char *name)
+{
+  zOpticalInfo *optic;
+
+  zArrayFindName( zMultiShape3DOpticArray(ms), name, optic );
+  return optic;
+}
+
+/* find a texture of multiple shapes by a name. */
+zTexture *zMultiShape3DFindTexture(const zMultiShape3D *ms, const char *name)
+{
+  zTexture *texture;
+
+  zArrayFindName( zMultiShape3DTextureArray(ms), name, texture );
+  return texture;
+}
+
+/* find a shape of multiple shapes by a name. */
+zShape3D *zMultiShape3DFindShape(const zMultiShape3D *ms, const char *name)
+{
+  zShape3D *shape;
+
+  zArrayFindName( zMultiShape3DShapeArray(ms), name, shape );
+  return shape;
+}
+
+/* expand the array of sets of optical information of multiple shapes by a number. The new ones are
+ * initialized. The shapes are updated to refer to the moved ones if the array is reallocated. */
+static bool _zMultiShape3DExpandOpticArray(zMultiShape3D *ms, int num)
+{
+  zOpticalInfoArray array;
+  zShape3D *shape;
+  int i, size;
+
+  size = zMultiShape3DOpticNum(ms);
+  if( size + num <= zArrayCapacity(zMultiShape3DOpticArray(ms)) ){
+    zMultiShape3DSetOpticNum( ms, size + num );
+  } else{
+    if( zArrayIsBorrowed(zMultiShape3DOpticArray(ms)) ){
+      ZRUNERROR( ZEDA_ERR_ARRAY_BORROWED );
+      return false;
+    }
+    zArrayInit( &array );
+    zArrayExpand( &array, zOpticalInfo, size + num );
+    if( zArraySize(&array) != size + num ) return false;
+    if( size > 0 )
+      memcpy( (void *)zArrayBuf(&array), (void *)zMultiShape3DOpticBuf(ms), sizeof(zOpticalInfo)*size );
+    for( i=0; i<zMultiShape3DShapeNum(ms); i++ ){
+      shape = zMultiShape3DShape(ms,i);
+      zShape3DSetOptic( shape, _zMultiShape3DFindClonedOptic( zMultiShape3DOpticArray(ms), &array, zShape3DOptic(shape) ) );
+    }
+    zArrayMoveTo( &array, zMultiShape3DOpticArray(ms) );
+  }
+  for( i=size; i<zMultiShape3DOpticNum(ms); i++ )
+    zOpticalInfoInit( zMultiShape3DOptic(ms,i) );
+  return true;
+}
+
+/* check if two sets of optical information have the same parameters. */
+static bool _zMultiShape3DOpticIsSame(const zOpticalInfo *oi1, const zOpticalInfo *oi2)
+{
+#define _zRGBIsSame(c1,c2) ( (c1)->r == (c2)->r && (c1)->g == (c2)->g && (c1)->b == (c2)->b )
+  return _zRGBIsSame( &oi1->ambient, &oi2->ambient ) &&
+         _zRGBIsSame( &oi1->diffuse, &oi2->diffuse ) &&
+         _zRGBIsSame( &oi1->specular, &oi2->specular ) &&
+         _zRGBIsSame( &oi1->reflectivity, &oi2->reflectivity ) &&
+         oi1->roughness == oi2->roughness && oi1->opacity == oi2->opacity &&
+         oi1->transmission == oi2->transmission && oi1->ior == oi2->ior;
+#undef _zRGBIsSame
+}
+
+/* add a set of optical information to multiple shapes. */
+zOpticalInfo *zMultiShape3DAddOptic(zMultiShape3D *ms, const zOpticalInfo *oi)
+{
+  zOpticalInfo *optic;
+  int i;
+
+  for( i=0; i<zMultiShape3DOpticNum(ms); i++ )
+    if( oi == ( optic = zMultiShape3DOptic(ms,i) ) ) return optic;
+  if( !zNamePtr(oi) || strcmp( zNamePtr(oi), ZNONAME ) == 0 ){
+    ZRUNERROR( ZEO_ERR_MULTISHAPE_UNNAMED_OPTIC );
+    return NULL;
+  }
+  if( ( optic = zMultiShape3DFindOptic( ms, zName(oi) ) ) ){
+    if( _zMultiShape3DOpticIsSame( oi, optic ) ) return optic;
+    ZRUNERROR( ZEO_ERR_MULTISHAPE_DUP_OPTIC, zName(oi) );
+    return NULL;
+  }
+  if( !_zMultiShape3DExpandOpticArray( ms, 1 ) ) return NULL;
+  optic = zArrayHead(zMultiShape3DOpticArray(ms));
+  if( !zOpticalInfoClone( oi, optic ) ){
+    zMultiShape3DSetOpticNum( ms, zMultiShape3DOpticNum(ms)-1 );
+    return NULL;
+  }
+  return optic;
+}
+
+/* associate a shape with a set of optical information of multiple shapes. */
+bool zMultiShape3DSetShapeOptic(zMultiShape3D *ms, const char *shapename, const char *oiname)
+{
+  zShape3D *shape;
+  zOpticalInfo *optic;
+
+  if( !( shape = zMultiShape3DFindShape( ms, shapename ) ) ){
+    ZRUNWARN( ZEO_ERR_SHAPE_UNDEF, shapename ? shapename : ZNONAME );
+    return false;
+  }
+  if( !( optic = zMultiShape3DFindOptic( ms, oiname ) ) ){
+    ZRUNWARN( ZEO_WARN_SHAPE_UNKNOWNOPTIC, oiname ? oiname : ZNONAME );
+    return false;
+  }
+  zShape3DSetOptic( shape, optic );
+  return true;
 }
 
 /* find contiguous vertex of multiple shapes to a point. */

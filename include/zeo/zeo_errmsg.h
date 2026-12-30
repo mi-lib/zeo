@@ -137,6 +137,9 @@
 #define ZEO_ERR_SHAPE_UNDEF                   "undefined shape %s referred"
 #define ZEO_ERR_SHAPE_INVALID_MIRRORAXIS      "cannot mirror about axis: %s"
 
+#define ZEO_ERR_MULTISHAPE_UNNAMED_OPTIC      "cannot add an unnamed optical info set"
+#define ZEO_ERR_MULTISHAPE_DUP_OPTIC          "%s: a different optical info set with the same name already exists"
+
 #define ZEO_ERR_EMPTYSET                      "empty set assigned"
 
 #define ZEO_ERR_CH_DEG1                       "point set degenerated into a single point"
